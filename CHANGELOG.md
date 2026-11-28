@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.322 — 2026-11-28
+
+- **Fewer GPU pipelines (WebGPU): 179 down to 154 at the start.** Glows, beams and sparks (see-through, two-sided, additive) were drawn in two passes, back faces and then front faces, each with a pipeline of its own. For additive light the order cannot change the picture, so they are drawn in one pass now: one pipeline instead of two or three each, and half their draw calls.
+- All water shares one wave function and all materials of a texture set share its tile-size table, so look-alike shaders have the same text.
+- Admin: `nodeBuilds.list` also says each pipeline's colour, opacity, map and geometry, to find its owner.
+
 ## 0.321 — 2026-11-28
 
 - **Fire stations.** A few per city, in low blocks and in warehouse halls out in the industrial and port districts: a red **FIRE STATION** board over the door, a fire engine parked outside and an **F** on the map once you have been near it.
