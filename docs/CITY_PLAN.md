@@ -1,6 +1,6 @@
 # City improvements and the pocket — plan
 
-Status: **the pocket and police stations built** (v0.313, v0.314, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+Status: **the pocket and police stations built** (v0.313, v0.316, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
 the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
 to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
 he has not ruled on yet.
@@ -70,7 +70,7 @@ Three arcs, in this order. Each step is one change that merges on its own.
 
 Ambulances, fire engines and police cars come from nowhere today; the hospital is a sealed room off the map.
 
-1. **Police stations** *(built, v0.314)*: not one landmark but one station per neighbourhood, a handful in an
+1. **Police stations** *(built, v0.316)*: not one landmark but one station per neighbourhood, a handful in an
    ordinary city, each in a fitting block that is there anyway (the pattern the hospital choice already used).
    A board over the door, patrol cars at the kerb, a mark on the map. Stolen goods can be handed in at the door,
    and patrol cars answering a call leave from the nearest station. Still to come: a front desk and cells inside
@@ -113,7 +113,7 @@ dumps first; new big visuals and anything touching performance get a GPU check.
 
 ## Built
 
-- **v0.314, arc A step 1: police stations.** `plan/services.ts` picks the building (pure, in `CellPlan.police`,
+- **v0.316, arc A step 1: police stations.** `plan/services.ts` picks the building (pure, in `CellPlan.police`,
   `BuildingDesc.service`), `future/Signs` hangs the board, `Game.addParked` makes the two nearest parked cars
   patrol cars, `game/services/Stations` knows the loaded ones (map, hand-in, dispatch).
 - **v0.313, step 1: the pocket.** §2 as written. Stolen goods, a lost wallet and the second shard go into the

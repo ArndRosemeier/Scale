@@ -36,6 +36,8 @@ import { voice } from '../../ui/voices';
 
 export interface PoliceHost {
   time: number;
+  /** A street the police do not go into (the lawless district, game/lawless): calls from there are dropped, a wanted player in there is let go. */
+  noGo?(x: number, z: number): boolean;
   player: PlayerView;
   traffic: Traffic;
   combat: Combat;
@@ -160,11 +162,13 @@ export class Police {
 
   /** A crime was reported: a unit goes after `delay` seconds (phone call, dispatch). */
   call(crime: Crime, delay: number): void {
+    if (this.h.noGo?.(crime.x, crime.z)) return;
     this.calls.push({ crime, at: this.h.time + delay });
   }
 
   /** The player is wanted: make sure `level` units (1–3) are on them. */
   pursuePlayer(level: number): void {
+    if (this.h.noGo?.(this.h.player.x, this.h.player.z)) return;
     const want = Math.max(1, Math.min(3, level));
     let have = this.units.filter((u) => u.job.kind === 'player' && u.state !== 'leaving').length + this.calls.filter((c) => c.crime === null).length;
     // Units at a crime scene nearby join in.
@@ -220,6 +224,7 @@ export class Police {
       this.calls.splice(i, 1);
       if (c.crime && !c.crime.active) continue;
       if (!c.crime && H.wanted() <= 0) continue;
+      if (!c.crime && H.noGo?.(H.player.x, H.player.z)) continue;
       this.dispatch(c.crime ? { kind: 'crime', crime: c.crime } : { kind: 'player', swat: c.swat });
     }
     for (let i = this.units.length - 1; i >= 0; i--) {
@@ -599,6 +604,11 @@ export class Police {
   private workPlayer(officers: PedAgent[], car: Vehicle | null, swat: boolean, dt: number): boolean {
     const H = this.h, p = H.player;
     if (H.wanted() <= 0) return false;
+    // They do not follow into the lawless district: weapons down, back to the car.
+    if (H.noGo?.(p.x, p.z)) {
+      for (const o of officers) { const act = o.actor; if (!o.alive || !act || o.state === PState.Down) continue; act.hostile = false; act.mood = 'neutral'; lowerAny(act); endPursuit(act); stand(act); }
+      return false;
+    }
     let any = false;
     for (const o of officers) {
       const act = o.actor;

@@ -3,7 +3,8 @@
  * as places. Known for the loaded part of the city only (like the arcades): the ones around the
  * hero are on the map, stolen goods can be handed in at the door (CrimeSystem), and patrol cars
  * answering a call leave from the nearest one (Police). The board over the door is future/Signs;
- * the patrol cars at the kerb are Game.addParked.
+ * the patrol cars at the kerb are Game.addParked. A station inside the lawless district (game/lawless)
+ * is shut while its block is held: not on the map, no hand-in, no cars from it.
  */
 import type { Game } from '../Game';
 import type { BuildingRef } from '../../world/WorldIndex';
@@ -41,7 +42,9 @@ export class Stations {
     const p = this.g.player.pos, R = STATIONS.r;
     this.list = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R)
       .filter((b) => b.alive && b.desc.service === 'police')
-      .map((ref) => ({ ref, ...stationDoor(ref) }));
+      .map((ref) => ({ ref, ...stationDoor(ref) }))
+      // A station in a block the lawless district holds stands empty until the block is free.
+      .filter((s) => !this.g.city?.lawless.heldAt(s.x, s.z));
     const key = this.list.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
     if (key === this.markKey) return;
     this.markKey = key;
