@@ -64,8 +64,8 @@ export function mallItems(type: RoomType, A: Area, r: Rng): Item[] {
       const m = fromMiddle(A), [x0, z0, x1] = polyBounds(A.poly), cx = (x0 + x1) / 2;
       return [
         { kind: 'fountain', at: 'free', sym: true, w: 4.4, d: 4.4, h: 2.4, color: C, front: 1.5, score: (c) => -m(c) },
-        // The information desk about 7 m in from the entrance, facing it.
-        { kind: 'reception', at: 'free', w: 3.0, d: 0.9, h: 1.15, color: C, use: 'stand', front: 1.0, kids: [], score: (c) => -Math.abs(c.z - z0 - 7) - Math.abs(c.x - cx) * 0.15 - Math.cos(c.yaw) },
+        // The information desk about 7 m in from the entrance, beside the way in, facing the door.
+        { kind: 'reception', at: 'free', w: 3.0, d: 0.9, h: 1.15, color: C, use: 'stand', front: 1.0, kids: [], score: (c) => -Math.abs(c.z - z0 - 7) - Math.abs(Math.abs(c.x - cx) - 5) * 0.3 - Math.cos(c.yaw) },
         ...many(Math.min(8, area / 110), { kind: 'palm', at: 'free', sym: true, w: 1.4, d: 1.4, h: 6, color: C, front: 0.6, score: (c) => -Math.abs(Math.abs(c.x - cx) - (x1 - x0) * 0.3) - Math.abs((m(c) % 12) - 6) * 0.2 }),
         ...many(Math.min(10, area / 90), bench(A, 5)),
         planter, planter, planter, planter,
