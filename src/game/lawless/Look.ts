@@ -46,7 +46,7 @@ export const LOOK = {
   /** Tags per door of a house without a shop (either side), and the most tags drawn. */
   tagChance: 0.7, maxTags: 4000,
   /** Houses measured for the first time per planning pass (each costs a terrain and a ground query). */
-  frontsPerPass: 400,
+  frontsPerPass: 200,
 };
 
 interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
@@ -76,6 +76,7 @@ export class LawlessLook {
   /** The fire drums standing now (the crews gather at them: Lawless.crews). */
   get fireSpots(): readonly { x: number; y: number; z: number; seed: number }[] { return this.fires; }
   private netVer = -1;
+  private sig = '';
   private dirty = true;
   private wait = 0;
 
@@ -120,6 +121,25 @@ export class LawlessLook {
     g.peds.thin = (seed, ax, az, bx, bz) => (this.held(ax, az) || this.held(bx, bz)) && hashToFloat(hash32(seed ^ 0x1a77)) < LOOK.fewerWalks;
   }
 
+  /** What the plan is made from: the loaded blocks in and round the district (a far block coming or going is nothing to it). */
+  private inputs(): string {
+    const g = this.g, Z = g.city?.lawless.zone;
+    if (!Z) return '';
+    if (!this.watched) {
+      // The district's blocks and the ones that touch them (their streets end at its barricades).
+      const W = this.watched = new Set<number>(), C = g.macro.cells;
+      for (const i of Z.cells) {
+        W.add(i);
+        for (let k = 0; k < C.length; k++) if (Math.hypot(C[k].centroid[0] - C[i].centroid[0], C[k].centroid[1] - C[i].centroid[1]) < C[k].radius + C[i].radius + 20) W.add(k);
+      }
+    }
+    // (Order-free: the same blocks give the same answer however they came.)
+    let n = 0, sum = 0;
+    for (const c of g.streamer.cells.values()) if (c.status === 'ready' && this.watched.has(c.id)) { n++; sum += (c.id + 1) * (c.id + 7); }
+    return `${n}:${sum}`;
+  }
+  private watched: Set<number> | null = null;
+
   /** A block was freed (or a save loaded): plan again. */
   invalidate(): void { this.dirty = true; }
 
@@ -132,9 +152,15 @@ export class LawlessLook {
     this.wait -= dt;
     if ((this.dirty || g.net.version !== this.netVer) && this.wait <= 0) {
       this.wait = 1.5;
-      this.dirty = false;
       this.netVer = g.net.version;
-      this.rebuild();
+      // (The road graph's version moves for many reasons: plan again only when what the plan is
+      // made from has changed: the blocks loaded in and round the district, or a block freed.)
+      const sig = this.inputs();
+      if (this.dirty || sig !== this.sig) {
+        this.dirty = false;
+        this.sig = sig;
+        this.rebuild();
+      }
     }
     // Fire light: the nearest drums, flickering, after dusk.
     const night = G.uNight.value;
