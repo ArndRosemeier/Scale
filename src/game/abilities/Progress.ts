@@ -83,6 +83,10 @@ export class Progress {
     return this.sandbox ? (r ?? def.maxRank) : (r ?? 0);
   }
   unlocked(id: AbilityId): boolean { return this.rank(id) > 0; }
+  /** Has any power been bought yet (Normal mode)? */
+  get boughtAny(): boolean { return Object.values(this.d.ranks).some((r) => (r ?? 0) > 0); }
+  /** Can the karma at hand pay for the next rank of anything? */
+  get canBuyAny(): boolean { return ABILITIES.some((a) => !a.granted && this.canBuy(a.id)); }
 
   onKarma(fn: KarmaListener): void { this.listeners.push(fn); }
 

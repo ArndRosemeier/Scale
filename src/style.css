@@ -173,6 +173,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e12; fon
 }
 #hint { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 8px 16px; background: rgba(15, 20, 26, 0.75); border-radius: 20px; font-size: 13px; color: #d8dee6; z-index: 6; transition: opacity 1.5s; pointer-events: none; }
 #hint.fade { opacity: 0; }
+#firstpowers { position: fixed; left: 50%; bottom: 214px; transform: translateX(-50%); padding: 9px 18px; border-radius: 20px; background: rgba(15, 20, 26, 0.88); border: 1px solid rgba(255, 211, 107, 0.7); color: #e9e4d8; font-size: 14px; z-index: 6; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .6s; white-space: nowrap; max-width: 92vw; }
+#firstpowers.on { opacity: 1; pointer-events: auto; animation: firstpowers 2.4s ease-in-out infinite; }
+#firstpowers b { color: #ffd36b; }
+@keyframes firstpowers { 0%, 100% { box-shadow: 0 0 0 rgba(255, 211, 107, 0); } 50% { box-shadow: 0 0 22px rgba(255, 211, 107, 0.45); } }
 #crosshair { display: none; position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 2px; background: rgba(255,255,255,0.7); z-index: 5; pointer-events: none; }
 body.looking #crosshair { display: block; }
 #crosshair.hot { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 6px; background: transparent; border: 2px solid rgba(255, 210, 120, 0.95); }
