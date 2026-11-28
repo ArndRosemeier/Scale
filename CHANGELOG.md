@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.333 — 2026-11-28
+
+- **The lawless district's last blocks end with a fight.** The blocks deeper inside each have a lieutenant: you cannot free one until you beat him and his crew, who wait by a fire there once the block starts to give. The heart is held by the gang's boss in person, and it falls only when the boss does.
+- **Lookouts at the barricades.** One of the gang keeps watch in the gap of a barricade. If they see you, they whistle, and for a while more crews stand at the fires, with more people each.
+
 ## 0.332 — 2026-11-28
 
 - **No more waking up in a café.** When the city's hospitals were too far away, the rescue drones fell back to any big flat-roofed block, and that could be one with a café or shop on the ground floor: you walked out of the café. They now pick a block without a shop downstairs whenever there is one, and they look for the real hospitals twice as far away as before.

@@ -90,11 +90,15 @@ A zone of seven blocks is about 25 stopped crimes.
    group stand at six of ten fire drums near the hero (`Lawless.crews`, at most two crews at once,
    posted out of sight; they are hideout guards, `CrimeSystem.postGuards`), two or three at the
    edge, one more per ring. They square up at 16 m and fight. A crew the hero beats counts as a
-   crime stopped in that block, and its drum stays empty for ten game hours. Still to come:
-   Crews that go for the hero on sight inside (more so the more the hero
-   has hurt them). Lookouts at the entrances. More and better-armed crews by ring. A lieutenant
-   per inner block and the boss in the heart, so the last blocks end with a fight and not with a
-   count. Good deeds for the few residents count more. A freed block visibly fills with street
+   crime stopped in that block, and its drum stays empty for ten game hours.
+   Second part (v0.333): **lookouts, lieutenants, the boss.** A lone lookout stands in the walking
+   gap of the barricade nearest the hero (`dressing` `gates`); when it sees the hero the crews are
+   warned for 150 s (one more crew at once, one more member each). An inner block is not freed
+   while its lieutenant stands: its grip stops at 0.05 until the lieutenant's crew, posted at a fire
+   in that block once it gives, is beaten (counts two crimes). The heart is held the same way by
+   the ruling group's named boss (`Bosses`), unless the boss is in jail. Beaten leaders are saved.
+   Still to come:
+   Better-armed crews by ring. Good deeds for the few residents count more. A freed block visibly fills with street
    life again and repair crews move in.
 4. **Elsewhere, later.** Once the district is free: a neighbourhood whose index stays very high
    for days has a small chance to tip over, one block at first, with rumours and signs before it.

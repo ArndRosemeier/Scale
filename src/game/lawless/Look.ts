@@ -69,10 +69,12 @@ function burnt(body: THREE.BufferGeometry): THREE.BufferGeometry {
 export class LawlessLook {
   readonly group = new THREE.Group();
   private batches = new Map<BatchKind, Batch>();
-  private plan: Dressing = { items: [], inside: new Set(), stats: { barricades: 0, wrecks: 0, fires: 0, checkpoints: 0 } };
+  private plan: Dressing = { items: [], inside: new Set(), stats: { barricades: 0, wrecks: 0, fires: 0, checkpoints: 0 }, gates: [] };
   private solids: Obstacle[] = [];
   private grid = new Map<number, Obstacle[]>();
   private fires: { x: number; y: number; z: number; seed: number }[] = [];
+  /** The barricades' walking gaps (lookouts stand there: Lawless.crews). */
+  get gates(): Dressing['gates'] { return this.plan.gates; }
   /** The fire drums standing now (the crews gather at them: Lawless.crews). */
   get fireSpots(): readonly { x: number; y: number; z: number; seed: number }[] { return this.fires; }
   private netVer = -1;

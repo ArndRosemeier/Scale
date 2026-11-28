@@ -4619,6 +4619,7 @@ section('lawless district: street dressing', async () => {
   check([...D.inside].every((i) => held(mid(edges[i])[0], mid(edges[i])[1])), 'dressing: only streets inside are closed to cars');
   // Every inside street ends on the border here: eight ways in, one barricade each.
   check(D.stats.barricades === 8, `dressing: a barricade at every way in (${D.stats.barricades} of 8)`);
+  check(D.gates.length === D.stats.barricades && D.gates.every((q) => held(q.x + q.nx * 3, q.z + q.nz * 3)), `dressing: a lookout's post in every barricade's gap, facing in (${D.gates.length})`);
   const inZone = (it: { x: number; z: number }) => it.x > 160 - 1 && it.x < 400 + 1 && it.z > 160 - 1 && it.z < 400 + 1;
   const street = D.items.filter((it) => it.kind !== 'policeCar' && it.kind !== 'barrier');
   check(street.length > 20 && street.every(inZone), `dressing: wrecks, fires and junk stand inside only (${street.length})`);

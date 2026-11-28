@@ -35,6 +35,8 @@ export interface Dressing {
   /** Edges (indices) inside the district: no traffic on them. */
   inside: Set<number>;
   stats: { barricades: number; wrecks: number; fires: number; checkpoints: number };
+  /** The walking gaps of the barricades, a step inside, (nx, nz) pointing into the district: where a lookout stands. */
+  gates: { x: number; z: number; nx: number; nz: number }[];
 }
 
 export const DRESS = {
@@ -86,6 +88,7 @@ export function planDressing(edges: readonly DressEdge[], nodes: readonly { x: n
   side.forEach((v, i) => { if (v === 'in') inside.add(i); });
   const items: DressItem[] = [];
   const stats = { barricades: 0, wrecks: 0, fires: 0, checkpoints: 0 };
+  const posts: Dressing['gates'] = [];
   const put = (it: DressItem, must = false) => { if (must || items.length < DRESS.maxItems) items.push(it); };
   const edgeSeed = (e: DressEdge) => { const m = at(e, e.len / 2, 0); return hash32((seed ^ 0x1a771e55) + Math.round(m.x) * 73856093 + Math.round(m.z) * 19349663) >>> 0; };
   const gates: { x: number; z: number; out: number }[] = [];
@@ -127,6 +130,9 @@ export function planDressing(edges: readonly DressEdge[], nodes: readonly { x: n
           o += 0.95;
         }
       }
+      // The walking gap, a step inside: the lookout's post.
+      const inward = s0 === 0 ? 1 : -1, gp = at(e, s + inward * 2.5, gapSide * (half - 0.6 - DRESS.gap / 2));
+      posts.push({ x: gp.x, z: gp.z, nx: gp.dx * inward, nz: gp.dz * inward });
       // A fire behind it, where the crew would stand.
       const f = at(e, s + (s0 === 0 ? 3.2 : -3.2), -gapSide * (e.width / 2 + e.sidewalk * 0.5));
       put({ kind: 'fire', x: f.x, z: f.z, yaw: r.range(0, 6.28), seed: r.nextU32(), hx: 0.3, hz: 0.3, h: 0.95 });
@@ -189,5 +195,5 @@ export function planDressing(edges: readonly DressEdge[], nodes: readonly { x: n
     taken.push({ x: g.x, z: g.z });
     stats.checkpoints++;
   }
-  return { items, inside, stats };
+  return { items, inside, stats, gates: posts };
 }
