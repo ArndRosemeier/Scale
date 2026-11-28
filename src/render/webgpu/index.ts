@@ -233,8 +233,11 @@ function shareInstancedShaders(renderer: THREE.WebGPURenderer): void {
 export const nodeBuilds = {
   count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>(), pipes: new Map<string, number>(),
   /** Every pipeline: its kind, shader pair (hashes), render state and who asked for it first. */
-  list: [] as { kind: string; vs: string; fs: string; state: string; who: string }[],
+  list: [] as { kind: string; vs: string; fs: string; state: string; who: string; code?: { vertex: string; fragment: string } }[],
 };
+
+/** `&pipecode`: `nodeBuilds.list` keeps every pipeline's shader text, to compare look-alikes. */
+const KEEP_CODE = /[?&]pipecode\b/.test((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.name ?? location.href);
 
 function hash(s: string): string {
   let h = 2166136261;
@@ -460,7 +463,7 @@ function watchVertexBuffers(renderer: THREE.WebGPURenderer): void {
       const st = renderObject.getNodeBuilderState?.();
       const names: string[] = [];
       for (let a = o; a && names.length < 4; a = a.parent) names.push(a.name || a.type);
-      nodeBuilds.list.push({ kind: k, vs: hash(st?.vertexShader ?? ''), fs: hash(st?.fragmentShader ?? ''), state: stateOf(m) + ` ctx${renderObject.context?.id ?? ''}`, who: names.join(' < ') });
+      nodeBuilds.list.push({ kind: k, vs: hash(st?.vertexShader ?? ''), fs: hash(st?.fragmentShader ?? ''), state: stateOf(m) + ` ctx${renderObject.context?.id ?? ''}`, who: names.join(' < '), code: KEEP_CODE ? { vertex: st?.vertexShader ?? '', fragment: st?.fragmentShader ?? '' } : undefined });
     }
     building = `${o.type} "${o.name}" (parent "${o.parent?.name ?? ''}") ${m.type} "${m.name}"`;
     const state = renderObject.getNodeBuilderState?.();

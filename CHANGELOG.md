@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.318 — 2026-11-28
+
+- **The loading bar is honest about shaders.** "Preparing shaders" was the last 3% of the bar and took about a third of the time. It now has the last 30%, moves while the shaders build, and says how many are ready.
+- **Shader preparation wastes less time (WebGPU).** While one shader's GPU pipeline was being compiled, the next shader waited; now the next ones are built meanwhile and all pipelines are awaited together at the end (`&waitpipes` gives the old behaviour to compare). Shaders that do not depend on the city (interiors, countryside trees, ambulances) start compiling while the first streets are still being built.
+- Admin: `nodeBuilds.list` in the console lists every GPU pipeline with its render state and owner (`&pipecode` keeps the shader text too), to find look-alike shaders.
+
 ## 0.317 — 2026-11-28
 
 - **Far fewer shaders to prepare (WebGPU).** Loading built the same few shaders hundreds of times: once for every batch of a car model, every tree species and every kind of street furniture. All cars now share one, all trees and shrubs a handful, street furniture one, and every species' leaves use the same leaf shader (it was 23 look-alikes). In a test city the count went from 681 shader builds to 212 and from 162 pipelines to 127, so "Preparing shaders" has much less to do, and a car model or tree species showing up for the first time in play no longer needs a shader of its own.
