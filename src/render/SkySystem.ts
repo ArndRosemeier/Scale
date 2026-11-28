@@ -237,6 +237,9 @@ export class SkySystem {
     const park = this.shadowsOn ? 0 : 1e6;
     const fx = Math.round(focus.x / texel) * texel + park, fz = Math.round(focus.z / texel) * texel;
     if (!this.shadowsOn && this.parkShadow > 0 && --this.parkShadow === 0) this.sun.shadow.autoUpdate = false;
+    // Fully underground the sun is off (see below): its shadow map is not rendered (it keeps its
+    // last picture, which nothing reads; the frame it comes back the map is drawn again).
+    else if (this.shadowsOn) this.sun.shadow.autoUpdate = this.underground < 1;
     this.sun.target.position.set(fx, focus.y, fz);
     this.sun.position.set(fx + lightDir.x * ext * 3, focus.y + lightDir.y * ext * 3, fz + lightDir.z * ext * 3);
     const sc = this.sun.shadow.camera as THREE.OrthographicCamera;

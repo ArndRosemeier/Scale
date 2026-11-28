@@ -2,12 +2,18 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.322 — 2026-11-28
+## 0.323 — 2026-11-28
 
 - **Fewer GPU pipelines (WebGPU): 179 down to 154 at the start.** Glows, beams and sparks (see-through, two-sided, additive) were drawn in two passes, back faces and then front faces, each with a pipeline of its own. For additive light the order cannot change the picture, so they are drawn in one pass now: one pipeline instead of two or three each, and half their draw calls.
 - All water shares one wave function and all materials of a texture set share its tile-size table, so look-alike shaders have the same text.
 - Admin: `nodeBuilds.list` also says each pipeline's colour, opacity, map and geometry, to find its owner.
 
+## 0.322 — 2026-11-28
+
+- **Underground, the city above is no longer drawn.** In the sewers, the metro and the slime caves the game used to draw the whole city overhead (buildings, trees, cars, the people on the street, the sky) and render its sun shadows, all hidden behind the ground. Now only what can be seen is drawn: in a sewer about a quarter of the draw calls and a twentieth of the triangles of before. Through an opening (a metro entrance's stairs, an open manhole, a sinkhole) the street shows as before, and it is back in the same frame you climb out: it keeps loading while you are below.
+- **On the street, the tunnels below are no longer drawn** unless an entrance, an open manhole or a sinkhole is near (about a fifth fewer draw calls on an ordinary street).
+- **Cave floors and walls appear at once (WebGPU).** Arriving in a slime Hall or the Heart, the floor and walls could be missing for ten seconds or more: their pieces waited in line behind every new piece of the city overhead. Now a piece whose shader is already built never waits, and what is in view goes before what the ground hides.
+- Admin: `game.zones.enabled = false` in the console draws everything again, to compare; `game.zones.state()` says which side is drawn. New surface-only things belong in `game.zones.surface` (docs/CONVENTIONS.md, "What is drawn").
 ## 0.321 — 2026-11-28
 
 - **Fire stations.** A few per city, in low blocks and in warehouse halls out in the industrial and port districts: a red **FIRE STATION** board over the door, a fire engine parked outside and an **F** on the map once you have been near it.
