@@ -5,7 +5,8 @@
  */
 import * as THREE from 'three';
 import { lightPool } from '../render/lightPool';
-import { treeModel, shrubModel, createBarkMaterial, createLeafMaterial, createFarTreeMaterial, applyVegetationShadow, batchCap, vegetationUniforms, vegetationWarmup, TREE_SPECIES, type TreeSpecies } from './vegetation';
+import { makeInstBatch, singleInst, type InstBatch } from '../render/geoInstances';
+import { treeModel, shrubModel, createBarkMaterial, sharedLeafMaterial, createFarTreeMaterial, applyVegetationShadow, batchCap, vegetationUniforms, vegetationWarmup, TREE_SPECIES, type TreeSpecies } from './vegetation';
 import { furnitureModel, createFurnitureMaterial, furnitureUniforms, type FurnitureKind } from './furniture';
 import { PropType } from '../plan/cell';
 import type { CellState } from '../stream/CityStreamer';
@@ -46,7 +47,7 @@ interface Prop {
   light?: boolean;
 }
 
-interface Batch { meshes: THREE.InstancedMesh[]; attrs: { color?: THREE.InstancedBufferAttribute; state?: THREE.InstancedBufferAttribute }; cap: number; n: number }
+interface Batch { meshes: InstBatch[]; attrs: { color?: THREE.InstancedBufferAttribute; state?: THREE.InstancedBufferAttribute }; cap: number; n: number }
 
 const SHADOW_TREE = 70;
 const NEAR_TREE = 150;
@@ -269,7 +270,7 @@ export class PropRenderer {
   warmupObject(): THREE.Object3D {
     const leaf = (k: string, sp: TreeSpecies | undefined): THREE.Material => {
       let lm = this.leafMats.get(k);
-      if (!lm) { lm = createLeafMaterial(sp); this.leafMats.set(k, lm); }
+      if (!lm) { lm = sharedLeafMaterial(sp); this.leafMats.set(k, lm); }
       return lm;
     };
     const g = vegetationWarmup(this.bark, this.farMat, (sp) => leaf(sp, sp), TREE_SPECIES, [0, 1, 2, 3].map((k) => leaf(String(k), undefined)));
@@ -277,7 +278,7 @@ export class PropRenderer {
     const fg = furnitureModel('bench', 0).geometry.clone();
     fg.setAttribute('iColor', new THREE.InstancedBufferAttribute(new Float32Array(3), 3));
     fg.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
-    const im = new THREE.InstancedMesh(fg, this.furnMat, 1);
+    const im = singleInst(fg, this.furnMat).object;
     im.castShadow = true;
     g.add(im);
     return g;
@@ -286,8 +287,10 @@ export class PropRenderer {
   private batch(key: string, cap: number): Batch {
     let b = this.batches.get(key);
     if (b && b.cap >= cap) return b;
-    if (b) { for (const m of b.meshes) { this.group.remove(m); m.dispose(); } }
-    const meshes: THREE.InstancedMesh[] = [];
+    // (WebGPU: the outgrown batch is only dropped; its geometry shares the model's buffers, and
+    // disposing it would free those too. The renderer lets go of dropped meshes, releaseDropped.ts.)
+    if (b) { for (const m of b.meshes) { this.group.remove(m.object); (m.object as THREE.InstancedMesh).dispose?.(); } }
+    const meshes: InstBatch[] = [];
     const attrs: Batch['attrs'] = {};
     const midTier = key.startsWith('mid:');
     const [type, a, v] = (midTier ? key.slice(4) : key).split(':');
@@ -296,20 +299,18 @@ export class PropRenderer {
       for (const n of Object.keys(geo.attributes)) g.setAttribute(n, geo.attributes[n]);
       g.setIndex(geo.index);
       g.boundingSphere = geo.boundingSphere;
-      const im = new THREE.InstancedMesh(g, mat, cap);
-      im.count = 0;
-      im.frustumCulled = false;
+      const batch = makeInstBatch(g, mat, cap);
+      const im = batch.object;
       im.castShadow = shadow;
       im.receiveShadow = true;
-      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      meshes.push(im);
+      meshes.push(batch);
       this.group.add(im);
       return im;
     };
     if (type === 'tree' || type === 'shrub') {
       const m = type === 'tree' ? treeModel(a as TreeSpecies, Number(v)) : shrubModel(Number(a));
       let lm = this.leafMats.get(a);
-      if (!lm) { lm = createLeafMaterial(type === 'tree' ? (a as TreeSpecies) : undefined); this.leafMats.set(a, lm); }
+      if (!lm) { lm = sharedLeafMaterial(type === 'tree' ? (a as TreeSpecies) : undefined); this.leafMats.set(a, lm); }
       const w = mk(m.wood, this.bark, !midTier);
       const l = mk(m.leaves, lm, !midTier);
       applyVegetationShadow(w);
@@ -403,7 +404,7 @@ export class PropRenderer {
   }
 
   private fill(groups: Map<string, Prop[]>, owns: (k: string) => boolean): void {
-    for (const [k, b] of this.batches) if (owns(k)) { b.n = 0; (b as Batch & { list?: Prop[] }).list = undefined; for (const m of b.meshes) m.count = 0; }
+    for (const [k, b] of this.batches) if (owns(k)) { b.n = 0; (b as Batch & { list?: Prop[] }).list = undefined; for (const m of b.meshes) m.setCount(0); }
     let drawn = 0;
     for (const [k, list] of groups) {
       const b = this.batch(k, batchCap(list.length));
@@ -415,7 +416,7 @@ export class PropRenderer {
         b.attrs.state?.setXYZW(i, p.dark ? 0 : 1, p.node !== undefined ? this.phase(p) : 0, 0, 0);
       });
       b.n = list.length;
-      for (const m of b.meshes) { m.count = list.length; m.instanceMatrix.needsUpdate = true; }
+      for (const m of b.meshes) m.setCount(list.length);
       if (b.attrs.color) b.attrs.color.needsUpdate = true;
       if (b.attrs.state) b.attrs.state.needsUpdate = true;
       (b as Batch & { list?: Prop[] }).list = list;
@@ -542,7 +543,7 @@ export class PropRenderer {
       if (i < 0) continue;
       this.q.setFromAxisAngle(_up, p.yaw);
       this.m4.compose(this.v.set(p.x, p.y, p.z), this.q, this.s.setScalar(p.scale));
-      for (const m of b.meshes) { m.setMatrixAt(i, this.m4); m.instanceMatrix.needsUpdate = true; }
+      for (const m of b.meshes) { m.setMatrixAt(i, this.m4); m.setCount(b.n); }
       if (b.attrs.state) { b.attrs.state.setX(i, p.dark ? 0 : 1); b.attrs.state.needsUpdate = true; }
     }
   }
@@ -588,8 +589,7 @@ export class PropRenderer {
     const b = this.batch(p.kind, 64);
     const obj = new THREE.Group();
     for (const m of b.meshes) {
-      const one = new THREE.InstancedMesh(m.geometry, m.material, 1);
-      one.setMatrixAt(0, new THREE.Matrix4().makeScale(p.scale, p.scale, p.scale));
+      const one = singleInst(m.geometry, m.object.material as THREE.Material, new THREE.Matrix4().makeScale(p.scale, p.scale, p.scale)).object;
       one.castShadow = true;
       one.frustumCulled = false;
       obj.add(one);

@@ -15,6 +15,7 @@ import {
   screenCoordinate,
 } from 'three/tsl';
 import { shared } from './common';
+import { geometryInstancingCast } from './fx';
 import { setDiffuse } from './ground';
 import { noise3 as fn, instanceTranslationOf } from './propsCommon';
 
@@ -195,5 +196,6 @@ export function createFurnitureNodeMaterial(
     });
     return nrm;
   })();
+  geometryInstancingCast(m);
   return m;
 }
