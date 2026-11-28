@@ -71,6 +71,7 @@ export function afterInit(renderer: THREE.WebGPURenderer): void {
   noPerFrameUploads();
   oneNodeBuildAtATime(renderer);
   asyncDrawPipelines(renderer);
+  singlePassAdditive(renderer);
   // From AssetGenerator's shared shader policy (vendor/futuremagic/stage): per-object textures of
   // shared graphs (Actors' skin photos and eyes) really switch, and casters alike share one shadow shader.
   const missing = [
@@ -118,6 +119,24 @@ function asyncDrawPipelines(renderer: THREE.WebGPURenderer): void {
   pipelines.updateForRender = function (this: { get(ro: unknown): { pipeline?: unknown }; getForRender(ro: unknown, p: unknown): unknown }, renderObject: unknown) {
     if (drawPipesInFlight >= MAX_DRAW_PIPES && this.get(renderObject).pipeline === undefined) return;
     this.getForRender(renderObject, drawSink);
+  };
+}
+
+/**
+ * three draws a see-through, two-sided material in two passes, back faces and then front faces,
+ * each with a pipeline of its own (plus a third where it is compiled ahead as two-sided). For
+ * additive blending without depth writes the order of the faces cannot change the picture, so
+ * those are drawn in one pass (`material.forceSinglePass`, three's own switch): one pipeline
+ * instead of two or three for every glow, beam and spark material, and half their draw calls.
+ */
+function singlePassAdditive(renderer: THREE.WebGPURenderer): void {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r = renderer as any;
+  const draw = r.renderObject;
+  if (typeof draw !== 'function') return;
+  r.renderObject = function (this: unknown, object: unknown, scene: unknown, camera: unknown, geometry: unknown, material: THREE.Material, group: unknown, lightsNode: unknown, clippingContext: unknown = null, passId: unknown = null) {
+    if (material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass && material.blending === THREE.AdditiveBlending && !material.depthWrite) material.forceSinglePass = true;
+    return draw.call(this, object, scene, camera, geometry, material, group, lightsNode, clippingContext, passId);
   };
 }
 
@@ -455,7 +474,7 @@ function watchVertexBuffers(renderer: THREE.WebGPURenderer): void {
       const st = renderObject.getNodeBuilderState?.();
       const names: string[] = [];
       for (let a = o; a && names.length < 4; a = a.parent) names.push(a.name || a.type);
-      nodeBuilds.list.push({ kind: k, vs: hash(st?.vertexShader ?? ''), fs: hash(st?.fragmentShader ?? ''), state: stateOf(m) + ` ctx${renderObject.context?.id ?? ''}`, who: names.join(' < '), code: KEEP_CODE ? { vertex: st?.vertexShader ?? '', fragment: st?.fragmentShader ?? '' } : undefined });
+      nodeBuilds.list.push({ kind: k, vs: hash(st?.vertexShader ?? ''), fs: hash(st?.fragmentShader ?? ''), state: stateOf(m) + ` ctx${renderObject.context?.id ?? ''}`, who: `${names.join(' < ')} | ${m.color?.getHexString?.() ?? ''} op${m.opacity} ${m.map ? 'map' : ''}${m.vertexColors ? ' vcol' : ''}${m.fog === false ? ' nofog' : ''}${o.receiveShadow ? ' recv' : ''} ${o.geometry?.type ?? ''}/${o.geometry?.attributes?.position?.count ?? 0}`, code: KEEP_CODE ? { vertex: st?.vertexShader ?? '', fragment: st?.fragmentShader ?? '' } : undefined });
     }
     building = `${o.type} "${o.name}" (parent "${o.parent?.name ?? ''}") ${m.type} "${m.name}"`;
     const state = renderObject.getNodeBuilderState?.();

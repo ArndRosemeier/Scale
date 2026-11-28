@@ -37,8 +37,22 @@ function fogColor() {
 const GroundSurf = struct({ alb: 'vec3', rough: 'float', pud: 'float', tuv: 'vec2', tn: 'vec2' }, 'GroundSurf');
 const TerrainSurf = struct({ albedo: 'vec3', rough: 'float', tn: 'vec2', tuv: 'vec2' }, 'TerrainSurf');
 
+/**
+ * The tile sizes of a texture set as one uniform array node per set and length, shared by every
+ * material that reads it: a node of its own per material gives the buffer a name of its own in
+ * the shader text, and with it a shader and pipeline of its own for otherwise identical code.
+ */
+const tileNodes = new WeakMap<MaterialArrays, Map<number, ReturnType<typeof uniformArray>>>();
+export function tileMetersNode(arrays: MaterialArrays, n: number) {
+  let byN = tileNodes.get(arrays);
+  if (!byN) tileNodes.set(arrays, byN = new Map());
+  let node = byN.get(n);
+  if (!node) byN.set(n, node = uniformArray(arrays.tileMeters.slice(0, n).concat(new Array(Math.max(0, n - arrays.tileMeters.length)).fill(2)), 'float').setName('uTile'));
+  return node;
+}
+
 function tiles(arrays: MaterialArrays) {
-  return uniformArray(arrays.tileMeters.slice(0, 16).concat(new Array(Math.max(0, 16 - arrays.tileMeters.length)).fill(2)), 'float').setName('uTile');
+  return tileMetersNode(arrays, 16);
 }
 
 let holes: { A: unknown; B: unknown; N: unknown; under: unknown } | null = null;
@@ -247,14 +261,11 @@ export function createTerrainNodeMaterial(arrays: MaterialArrays, P: ParcelParam
   return mat;
 }
 
-/** Animated water: procedural normal waves, fresnel reflection of the environment, depth tint. */
-export function createWaterNodeMaterial(murky = false): THREE.MeshPhysicalNodeMaterial {
-  const mat = new THREE.MeshPhysicalNodeMaterial({
-    color: 0x1d3b44, roughness: 0.06, metalness: 0.0, clearcoat: 0.0, envMapIntensity: 1.0,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-  });
-  const { uTime } = GN;
-  const waveGrad = Fn(([p, t]) => {
+/** The water's wave slope, one function for every water material (one of its own each gave each its own shader text). */
+let waves: ReturnType<typeof Fn> | null = null;
+function waterWaves() {
+  if (waves) return waves;
+  waves = Fn(([p, t]) => {
     const g = vec2(0.0).toVar();
     const a = float(0.5).toVar();
     const dir = vec2(1.0, 0.3).toVar();
@@ -270,6 +281,17 @@ export function createWaterNodeMaterial(murky = false): THREE.MeshPhysicalNodeMa
     });
     return g;
   }, { p: 'vec2', t: 'float', return: 'vec2' });
+  return waves;
+}
+
+/** Animated water: procedural normal waves, fresnel reflection of the environment, depth tint. */
+export function createWaterNodeMaterial(murky = false): THREE.MeshPhysicalNodeMaterial {
+  const mat = new THREE.MeshPhysicalNodeMaterial({
+    color: 0x1d3b44, roughness: 0.06, metalness: 0.0, clearcoat: 0.0, envMapIntensity: 1.0,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const { uTime } = GN;
+  const waveGrad = waterWaves();
   mat.normalNode = Fn(() => {
     const wg = waveGrad(positionWorld.xz, uTime).mul(0.16);
     const nW = normalize(vec3(wg.x.negate(), 1.0, wg.y.negate()));

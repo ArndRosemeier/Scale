@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.324 — 2026-11-28
+
+- **Fewer GPU pipelines (WebGPU): 181 down to 164 at the start on the PC, about 30 fewer after using the powers.** Glows, beams and sparks (see-through, two-sided, additive) were drawn in two passes, back faces and then front faces, each with a pipeline of its own. For additive light the order cannot change the picture, so they are drawn in one pass now: one pipeline instead of two or three each, and half their draw calls.
+- All water shares one wave function and all materials of a texture set share its tile-size table, so look-alike shaders have the same text.
+- Admin: `nodeBuilds.list` also says each pipeline's colour, opacity, map and geometry, to find its owner.
+
 ## 0.323 — 2026-11-28
 
 - **More kinds of shop.** Nearly half of the general stores are now something else inside: a **bank** (teller counters, advisers' desks, a cash machine, a vault door at the back, safes in the back room), a **jeweller** (glass cases full of gold, a safe), a **pharmacy** (the counter in front of walls of shelves), a **bookshop** (book walls, aisles, reading chairs) or a **bakery** (a glass counter, bread shelves, a few tables).
