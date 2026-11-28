@@ -44,7 +44,11 @@ export type RoomFn = 'quarters' | 'lab' | 'mess' | 'lounge' | 'storage' | 'contr
 export interface DFloor { q: [P2, P2, P2, P2]; y: number; th: number; fn: RoomFn }
 
 /** A straight wall from a to b; doors are [t0, t1] spans along it left open. */
-export interface DWall { a: P2; b: P2; y0: number; y1: number; th: number; kind: 'wall' | 'glass' | 'rail'; doors: [number, number][] }
+export interface DWall {
+  a: P2; b: P2; y0: number; y1: number; th: number; kind: 'wall' | 'glass' | 'rail'; doors: [number, number][];
+  /** Glazed openings [t0, t1, sill, head] (spans along the wall, heights above y0): a shop front's windows. */
+  windows?: [number, number, number, number][];
+}
 
 /** A room: its outline, floor height and clear height, what it is for, where its door is (facing: the way out) and its furniture (fill/place, x/z = u/v). */
 export interface DRoom { fn: RoomFn; poly: P2[]; y: number; h: number; door: P2; facing: P2; seed: number; furniture: Furn[] }

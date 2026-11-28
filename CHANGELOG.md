@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.325 — 2026-11-28
+
+- **Shopping malls.** Every city of some size now has one, big cities two, in the commercial districts: a long glazed block behind its own car park, with a lit sign over the entrance and a glass roof along its middle. You can walk in. A tall concourse runs from the door to the back, with palms, benches, an information desk and a fountain where the cross arcade meets it; smaller arcades lead off it. Along all of them are about thirty shop units behind shop windows, each under its own lit sign: fashion, jewellery, electronics, books and gifts, general stores, a café or two.
+- One level for now. An upper gallery, escalators and crowds by the hour are still to come (docs/CITY_PLAN.md).
+
 ## 0.324 — 2026-11-28
 
 - **Fewer GPU pipelines (WebGPU): 181 down to 164 at the start on the PC, about 30 fewer after using the powers.** Glows, beams and sparks (see-through, two-sided, additive) were drawn in two passes, back faces and then front faces, each with a pipeline of its own. For additive light the order cannot change the picture, so they are drawn in one pass now: one pipeline instead of two or three each, and half their draw calls.

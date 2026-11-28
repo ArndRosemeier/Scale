@@ -109,6 +109,12 @@ function facadeGraph(arrays: MaterialArrays, elemInit: THREE.Texture, backPlaste
     tn.assign(nh.xy.mul(2.0).sub(1.0));
     ao.assign(mix(1.0, nh.a, 0.8));
     If(layer.equal(10), () => { metal.assign(0.6); });
+    // A lit sign or panel: its own light, day and night.
+    If(flags.bitAnd(8192).notEqual(0), () => {
+      emis.assign(albedo.mul(1.5));
+      ao.assign(1.0);
+      done.assign(true);
+    });
     // Stained glass: daylight shines through it (a faint glow at night, lit from inside).
     If(flags.bitAnd(4096).notEqual(0), () => {
       emis.assign(albedo.mul(add(0.06, mul(0.5, uDayLight))));

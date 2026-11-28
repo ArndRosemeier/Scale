@@ -283,7 +283,7 @@ function landmarkWords(kind: string): string[] {
     townhall: ['town hall', 'city hall', 'townhall'], stadium: ['stadium', 'football ground', 'arena'], airport: ['airport', 'airfield', 'terminal'],
     tower: ['tower', 'observation tower', 'tv tower'], cathedral: ['cathedral', 'church'], wheel: ['big wheel', 'ferris wheel', 'wheel'],
     monument: ['monument', 'statue', 'memorial'], museum: ['museum', 'gallery'], lighthouse: ['lighthouse'], fortress: ['castle', 'fortress', 'keep'],
-    glasshouse: ['glasshouse', 'greenhouse', 'palm house', 'botanical garden'], marvel: [],
+    glasshouse: ['glasshouse', 'greenhouse', 'palm house', 'botanical garden'], marvel: [], mall: ['mall', 'shopping mall', 'shopping centre', 'galleria'],
   };
   return W[kind] ?? [];
 }
