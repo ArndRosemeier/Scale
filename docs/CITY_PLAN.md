@@ -1,0 +1,114 @@
+# City improvements and the pocket — plan
+
+Status: **step 1 built** (v0.310: the pocket, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
+to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
+he has not ruled on yet.
+
+The survey behind it (about 35 gaps in eight themes, read from the code at v0.309) is the project document "What
+the city still lacks". This plan is what we build from it, and in which order.
+
+Builds on: street crime and its loot (game/crime), small deeds (game/deeds), rescues (game/aftermath/Rescues), the
+sidekick's shard (game/sidekick), people and their favours (game/people), the interior filler (interior/fill,
+INTERIORS_PLAN), landmark sites (plan/landmarks), the tracker (game/story), supervillains (SUPERVILLAINS_PLAN).
+
+## 1. Decisions
+
+1. **Gameplay decides, not realism.** A piece of city is worth building when it gives the hero something to do,
+   something to defend, a stage for the villains that exist, or a place the hero uses. Scenery alone comes last.
+2. **No fire fighting.** Putting out fires would need powers made for it ("you can't punch that out"). Fires are
+   off the list. A burning building as a place to pull people out of, with the fire crew doing the extinguishing,
+   stays a possible later idea and is not planned.
+3. **Shopping malls.** A real city has commercial centres with huge malls. The mall is the flagship of the
+   commercial arc (§4).
+4. **A light inventory instead of carrying things on the body.** The old way showed stolen goods in the hero's
+   arms, too big for the figure, and there was no way to let go of them: the hero had to bring them back. Small
+   things now go into the **pocket** (§2). The pocket is meant to serve other things too (§3).
+5. **Living things stay in the arms.** A cat or an injured person cannot go in a pocket, and carrying them is the
+   visible heroic part. They can always be put down with one key.
+
+## 2. The pocket (step 1, built)
+
+- **What it is.** A short row of icons above the energy bar, one per thing the hero has on them. Nothing is drawn
+  on the hero's body. It is empty most of the time and then takes no room.
+- **Looking at it.** A click or tap on an icon, or the **Pocket** key (I), shows a small card: what it is, what to
+  do with it, and a **Drop** button where dropping makes sense. The Pocket key steps through the things and
+  closes after the last one.
+- **Dropping.** The **Drop / put down** key (X) drops the thing whose card is open. With no card open it puts down
+  whoever or whatever is in the hero's arms (a rescued cat, an injured person). E no longer puts things down as a
+  side effect, which used to fail next to a bench, a person or a manhole.
+- **What goes in today.** Stolen goods taken off criminals (handbag, wallet, cash bag, envelope), a wallet someone
+  lost, and the second shard (its old badge at the top left is gone).
+- **Things left in the pocket look after themselves.** Stolen goods not brought back within ten minutes find
+  their own way back: no reward, no penalty. A lost wallet's deed ends as before.
+- **Not saved yet.** Everything in it today belongs to something that is not saved either (a running crime, a
+  small deed) or saves itself (the shard). Saving comes with the first things the pocket owns (§3).
+- **Code.** `game/pocket/Pocket.ts` is the list (pure, in the selftest). A system that hands the hero something
+  calls `pocket.put({ id, icon, name, note, drop? })` and `pocket.take(id)` when it is gone; the note may be a
+  function, so "where it goes" stays current. `ui/PocketHud.ts` draws it. **A new thing the hero picks up goes
+  through the pocket, not into the arms**, unless it is alive.
+
+## 3. What the pocket is for next
+
+Each of these is a later step, in this order *(default)*, and each needs the pocket to own its items and save
+them (a small table of item kinds, one save field):
+
+1. **Evidence.** Things a crew leaves behind (a marked tool, a note, a villain's token) are picked up and handed
+   in at the police station or to an officer. They add lines to the tracker and move a group's or a
+   supervillain's story on.
+2. **Errands.** People who like the hero already ask favours; some become "take this to …" with something to
+   carry.
+3. **Keys and passes.** Taken off a boss or found, they open a lair or a vault door.
+4. **Food.** A roll from the bakery or a coffee restores energy. This gives shops a use and karma a small sink.
+5. **Bigger hauls.** A bank's or jeweller's takings come back as several things at once.
+
+## 4. City arcs
+
+Three arcs, in this order. Each step is one change that merges on its own.
+
+### Arc A: the services get homes
+
+Ambulances, fire engines and police cars come from nowhere today; the hospital is a sealed room off the map.
+
+1. **Police station** as a landmark site in every city: a building with a yard of patrol cars, signage, a front
+   desk inside. Stolen goods and evidence can be handed in there, criminals the hero stopped are driven there,
+   patrol cars start from it. Later: cells, and a jailbreak as a villain operation.
+2. **Hospital**: a large building with an emergency entrance, ambulances and signage. The injured can be carried
+   there when no triage tent stands, the hero's and the sidekick's revival ward is shown to be inside it, and a
+   bonded sidekick in the ward can be visited.
+3. **Fire station**: bays, a hose tower, engines that leave from it for rescues (the floating man's ladder, dug-out
+   crews).
+4. The wardens' station interior follows the same pattern (known open item).
+
+### Arc B: the mall and the shops
+
+1. **More shop kinds inside**, on the interior filler: bank (counter, vault door), jeweller, pharmacy, bookshop,
+   bakery counter. The signs outside already name them. Robberies pick banks and jewellers first.
+2. **The shopping mall**: one or two per city in the commercial districts, by city size. A landmark site with a
+   car park, a glazed atrium over two or three galleries, shop units on the filler, escalators, crowds by the
+   hour. Fights, hostage scenes and a monster indoors get a stage; the atrium roof breaks.
+3. **A vault job**: the boss operation that goes for the bank in the mall or on the high street, with the
+   takings going through the pocket.
+
+### Arc C: the water
+
+1. **A working port**: container stacks, gantry cranes, quays, moored ships. A stage for smugglers (ALIENS_PLAN
+   phase 3 can use it).
+2. **Boats that move**: ferries and barges on the river and sea, tour boats. A ferry in trouble is the first
+   "stop something huge" rescue.
+
+### Later, not ordered
+
+Railway and main station, construction sites with standing cranes, two-wheelers, parks with paths and ponds,
+schools, night venues, petrol stations, industry beyond warehouses, the countryside's edge. See the survey.
+
+## 5. Checks
+
+The pocket changes the HUD, so it gets a look on the PC when a lane is free; its rules are covered by the
+selftest and a headless run. Buildings and interiors of arcs A and B are checked with headless renders and plan
+dumps first; new big visuals and anything touching performance get a GPU check.
+
+## Built
+
+- **v0.310, step 1: the pocket.** §2 as written. Stolen goods, a lost wallet and the second shard go into the
+  pocket; I looks, X drops or puts down; stolen goods left for ten minutes go back by themselves.

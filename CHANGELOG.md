@@ -2,6 +2,14 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.310 — 2026-11-28
+
+- **A pocket.** Small things you pick up no longer ride in your arms. Stolen goods taken off criminals (a handbag, a wallet, a cash bag, an envelope of money), a wallet someone lost and the second shard now go into your pocket: a short row of icons above the energy bar, empty most of the time. Click or tap an icon, or press **I**, to see what a thing is and where it goes; **I** again steps to the next thing.
+- **You can let go.** Stolen goods used to stay on you until you had brought them back. Now the card has a **Drop** button, and **X** drops the thing you are looking at. Stolen goods you keep in your pocket for ten minutes find their own way back, with no reward and no penalty.
+- **X puts down who you carry.** With no pocket thing looked at, **X** puts down the cat or the injured person in your arms. E no longer does this as a side effect (it used to fail next to a bench, a person or a manhole). Both keys can be changed in Help › Keys; on a touch screen "Put down" is under ⋯.
+- The badge for the second shard at the top left is gone; the shard shows in the pocket.
+- Behind the scenes: a plan for city improvements built around gameplay (docs/CITY_PLAN.md): the services get real buildings (police station, hospital, fire station), then more shop kinds and a shopping mall, then a working port and boats. Admin: `dev.pocket`.
+
 ## 0.309 — 2026-11-06
 
 - **Flying is full speed by default too.** Like running on foot, flight now boosts without any key held; hold **Shift** to cruise slower. Autorun/autoflight (R) keeps the pace you had: full speed, or the slower one if Shift was held. In the Keys tab Shift is now "Walk / cruise". Touch stick unchanged (pushed all the way boosts).

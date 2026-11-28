@@ -1511,6 +1511,16 @@ the plan runs at the day's speed, far faster). `Pedestrians.placeFor` lets their
 within `PEOPLE.backR` of the hero `Pedestrians.bringBack` puts them back in the street there (the schedule offers each walk once a day). Kept per city in
 localStorage (`scale.people.v1.*`) and in saves (`SaveData.people`). `dev.people.list()` / `.forget()`.
 
+### The pocket (`src/game/pocket`, `src/ui/PocketHud.ts`, docs/CITY_PLAN.md §2)
+The small things the hero has on them: a list (`Pocket`, pure), drawn as a row of icons above the energy bar with a
+card for the thing looked at. Nothing in it is drawn on the hero's body. A system that hands the hero something calls
+`g.pocket.put({ id, icon, name, note, drop? })` and `take(id)` when it is gone; the systems sync every frame from their
+own state, so the pocket never holds a stale thing: `CrimeSystem.pocketLoot` (stolen goods; back by themselves after
+`POCKET_LOOT_S`), `SmallDeeds.syncPocket` (a lost wallet), `Sidekick.update` (the second shard, no drop). Keys
+(`Game.pocketKeys`): I looks at the next thing, X drops it, or with none looked at puts down who is in the hero's arms
+(`Rescues.putDown`, `SmallDeeds.putDown`: a cat). Not saved: its things belong to systems that are not saved (crimes,
+small deeds) or save themselves (the shard).
+
 ### Fame (`src/game/fame`)
 
 The reputation made visible (rules and thresholds in `fameRules.ts`, pure, tested). `Fame` (game.fame) sends people to the

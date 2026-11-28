@@ -693,6 +693,8 @@ export class Aftermath {
   // ---------------------------------------------------------------- the player (E)
 
   use(): boolean { return this.rescues.use(); }
+  /** The Drop key: put the carried person down where the hero stands. True when someone was carried. */
+  putDown(): boolean { return this.rescues.putDown(); }
   hint(): string | null { return this.rescues.hint(); }
 
   // ---------------------------------------------------------------- saves
