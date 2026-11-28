@@ -122,12 +122,12 @@ export class Lawless {
     if (G.done) {
       g.story?.close(this.info, 'The law is back', `<b>${Z.name} is free.</b> The last block has fallen, the police are coming back, and ${this.rulerName()} have lost their stronghold.`, { kind: 'karma', ms: 9000, x, z });
       g.story?.place(this.info.id, null);
-      g.crime?.rep.add(8, 'freed a district');
+      g.crime?.reward({ rep: 8, why: 'freed a district' });
     } else {
       const left = G.left;
       const more = left === 1 ? ': only the heart of it is left' : !innerWas && G.freeShare(0) >= LAWLESS.open && Z.cells.some((i) => Z.ring[i] === 1) ? '. The blocks deeper in can be taken now' : '';
       g.story?.tell(this.info, `<b>A block of ${Z.name} is free again.</b> ${G.freed} of ${Z.cells.length} taken back${more}.`, { kind: 'karma', ms: 6500, x, z });
-      g.crime?.rep.add(2, 'freed a block');
+      g.crime?.reward({ rep: 2, why: 'freed a block' });
     }
     this.syncMap();
   }
