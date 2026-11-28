@@ -2,6 +2,14 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.316 — 2026-11-28
+
+- **Police stations.** Every city now has police stations: a handful in an ordinary city, one in the middle of even a small town. Each is a solid block in its neighbourhood with a blue **POLICE** board over the door, two patrol cars parked outside and a **P** on the map once you have been near it.
+- **Hand stolen goods in at the station.** At a station's door, **E** hands in whatever stolen goods are in your pocket, even while their owner is still about. When the owner is gone, the pocket card and the green mark point to the nearest station or officer, whichever is closer.
+- **Patrol cars come from somewhere.** A patrol car called to a crime now leaves from the neighbourhood's station when there is one and you are not looking at it, instead of appearing at a random spot nearby.
+- A station inside the lawless district stands empty until you have freed its block.
+- Inside, a station is plain offices for now; a front desk and cells come later (docs/CITY_PLAN.md). Admin: `dev.stations.list()`, `dev.stations.go(0)`.
+
 ## 0.315 — 2026-11-28
 
 - **The slimes have real bodies now.** They were plain squashed balls in one flat colour. The Lumen and the colony slimes are jelly: see-through in the middle and thick at the rim, with a wet highlight, a nucleus and bubbles glowing inside, a foot that spreads in lobes, two dark bead eyes that blink, and a pool of their own light on the floor. Their bodies ripple and sway, more when they move. Colony slimes face where they go, turn to look at you when they notice you, and the talking circle looks at each other. The Lumen council, guards and sentries wear a crown of stalks with glowing bulbs.

@@ -111,6 +111,8 @@ const pickLine = (l: readonly string[]): string => l[Math.floor(Math.random() * 
 
 /** Seconds stolen goods may stay in the hero's pocket before they go back by themselves. */
 const POCKET_LOOT_S = 600;
+/** A police station this near takes stolen goods whose owner is gone (m). */
+const STATION_R = 700;
 const LOOT_ICON: Record<Loot['kind'], string> = { bag: '👜', wallet: '👛', cash: '💰', envelope: '✉️' };
 const lootId = (l: Loot): string => `loot:${l.crime}`;
 const lootName = (l: Loot): string => l.kind === 'bag' ? 'handbag' : l.kind === 'cash' ? 'cash bag' : l.kind === 'envelope' ? 'envelope of money' : 'wallet';
@@ -246,6 +248,7 @@ export class CrimeSystem {
       traffic: g.traffic,
       combat: this.combat,
       spawnOfficer: (s, x, z, h) => this.spawn(s, x, z, h, 'police'),
+      station: (x, z) => g.stations?.nearest(x, z, 450) ?? null,
       route: (ax, az, bx, bz) => g.peds.buildRoute(ax, az, bx, bz),
       visible: (x, y, z) => this.visible(x, y, z),
       sound: (id, x, y, z, gain, pitch) => this.sound(id, x, y, z, gain, pitch),
@@ -2071,7 +2074,7 @@ export class CrimeSystem {
     if (K.has(id)) return;
     K.put({
       id, icon: LOOT_ICON[l.kind], name: `Stolen ${lootName(l)}`,
-      note: () => { const T = this.returnTarget(L); return `Bring it ${T.kind === 'police' ? 'to the police' : T.kind === 'site' ? 'back to where it was taken' : l.kind === 'cash' || l.kind === 'envelope' ? 'back to the shop' : 'back to its owner'}: the green mark on your map and compass`; },
+      note: () => { const T = this.returnTarget(L); return `Bring it ${T.kind === 'police' ? 'to the police' : T.kind === 'station' ? 'to the police station' : T.kind === 'site' ? 'back to where it was taken' : l.kind === 'cash' || l.kind === 'envelope' ? 'back to the shop' : 'back to its owner'}: the green mark on your map and compass`; },
       drop: () => {
         const P = this.g.player, p = P.pos;
         l.carrier = null;
@@ -2090,13 +2093,17 @@ export class CrimeSystem {
 
   /**
    * Where carried loot goes back: its owner / the shopkeeper; with nobody waiting any more, the
-   * police (the nearest officer, else a patrol car near by); else the spot of the crime (the shop).
+   * police (the nearest officer or police station, else a patrol car near by); else the spot of
+   * the crime (the shop).
    */
-  private returnTarget(L: { loot: Loot; crime: Crime }): { x: number; z: number; who: PedAgent | null; kind: 'owner' | 'police' | 'site' } {
+  private returnTarget(L: { loot: Loot; crime: Crime }): { x: number; z: number; who: PedAgent | null; kind: 'owner' | 'police' | 'station' | 'site' } {
     const who = this.returnTo(L);
     if (who) return { x: who.x, z: who.z, who, kind: 'owner' };
     const p = this.g.player.pos;
     const o = this.police.nearestOfficer(p.x, p.z, Infinity);
+    // A police station (it stays where it is), unless an officer is nearer.
+    const st = this.g.stations?.nearest(p.x, p.z, STATION_R);
+    if (st && (!o || Math.hypot(o.x - p.x, o.z - p.z) > Math.hypot(st.x - p.x, st.z - p.z))) return { x: st.x, z: st.z, who: null, kind: 'station' };
     if (o) return { x: o.x, z: o.z, who: o, kind: 'police' };
     const car = this.police.nearestCar(p.x, p.z, 400);
     if (car) return { x: car.x, z: car.z, who: null, kind: 'police' };
@@ -2121,7 +2128,8 @@ export class CrimeSystem {
         const T = this.returnTarget(L);
         const d = Math.hypot(T.x - p.x, T.z - p.z);
         if (T.kind === 'owner' && d < 2.8) return `Press <b>E</b> to give the ${what} back`;
-        if (T.kind === 'police' && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4))) return `Press <b>E</b> to hand the ${what} to the police`;
+        if (T.kind !== 'owner' && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4))) return `Press <b>E</b> to hand the ${what} to the police`;
+        if (this.g.stations?.at(p.x, p.z)) return `Press <b>E</b> to hand the ${what} in at the police station`;
         if (T.kind === 'site' && d < 4) return `Press <b>E</b> to leave the ${what} ${l.kind === 'cash' || l.kind === 'envelope' ? 'at the shop' : 'here'}`;
         // On the way: its card in the pocket says where it goes (pocketLoot).
       }
@@ -2147,7 +2155,8 @@ export class CrimeSystem {
       if (l.carrier === 'player') {
         const T = this.returnTarget(L);
         const who = T.kind === 'owner' ? T.who : null;
-        const officer = T.kind === 'police' && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4)) ? true : null;
+        // The police take it when the owner is gone, and a police station takes it any time.
+        const officer = (T.kind !== 'owner' && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4))) || this.g.stations?.at(p.x, p.z) ? true : null;
         if ((who && Math.hypot(who.x - p.x, who.z - p.z) < 2.8) || officer || (T.kind === 'site' && Math.hypot(T.x - p.x, T.z - p.z) < 4)) {
           l.carrier = null;
           l.returned = true;
