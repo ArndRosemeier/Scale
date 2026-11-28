@@ -110,7 +110,7 @@ import { LINES, CHAT, type Topic } from '../src/game/people/lines';
 import { planHoods, LiveIndex, LIVE, policePresence, policeCarWeight, beatPairs, responseFactor, safeStart, rollOffScreen, safetyOf, type Safety } from '../src/game/news/pulse';
 import { headline, gossip, whenWord, localRemark } from '../src/game/news/headlines';
 import { Pocket } from '../src/game/pocket/Pocket';
-import { policeCell, centralCells, frontOf } from '../src/plan/services';
+import { policeCell, hospitalCell, centralCells, frontOf } from '../src/plan/services';
 import { PEOPLE, onTheirWay, newKnown, applyDeed, remember, opinionOf, savePeople, restorePeople, addSaid } from '../src/game/people/memory';
 import { rescueAllowed, pickHospital, hospitalFit, planFlight, flightAt, wardInside, wardExit, hospitalName, padSpot, WARD, type HospitalCandidate } from '../src/game/defeat/rules';
 
@@ -4568,6 +4568,43 @@ section('lawless district', async () => {
   check(/if \(!H\.lawless\?\.\(e\.x, e\.z\)\) this\.heat \+= heat/.test(read('crime/Justice.ts')), 'lawless: no heat for what happens there (Justice)');
 });
 
+// The lawless district's streets (src/game/lawless/dressing.ts): barricades where a street runs in
+// from the free side, wrecks and fires along the streets inside, checkpoints outside, nothing in
+// free streets, and the same plan every time.
+section('lawless district: street dressing', async () => {
+  const { planDressing, edgeSide, DRESS } = await import('../src/game/lawless/dressing');
+  // A grid of streets 80 m apart, x and z from 0 to 480; the district is the square 160..400 (its
+  // border streets run along x = 160 / 400 and z = 160 / 400).
+  const N = 7, step = 80;
+  const nodes: { x: number; z: number; edges: number[] }[] = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) nodes.push({ x: i * step, z: j * step, edges: [] });
+  const edges: { a: number; b: number; pts: number[]; len: number; width: number; sidewalk: number; cls: number }[] = [];
+  const link = (a: number, b: number) => { const id = edges.length; edges.push({ a, b, pts: [nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z], len: step, width: 9, sidewalk: 3, cls: 2 }); nodes[a].edges.push(id); nodes[b].edges.push(id); };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (i + 1 < N) link(j * N + i, j * N + i + 1); if (j + 1 < N) link(j * N + i, (j + 1) * N + i); }
+  const held = (x: number, z: number) => x > 160 && x < 400 && z > 160 && z < 400;
+  const D = planDressing(edges, nodes, held, 42), D2 = planDressing(edges, nodes, held, 42), D3 = planDressing(edges, nodes, held, 43);
+  check(JSON.stringify(D.items) === JSON.stringify(D2.items) && JSON.stringify(D.items) !== JSON.stringify(D3.items), 'dressing: the same streets every time, other streets for another seed');
+  const mid = (e: typeof edges[0]) => [(e.pts[0] + e.pts[2]) / 2, (e.pts[1] + e.pts[3]) / 2];
+  const sides = edges.map((e) => edgeSide(e, held));
+  check(sides.filter((s) => s === 'in').length === D.inside.size && D.inside.size === 12 && sides.filter((s) => s === 'edge').length === 12, `dressing: streets inside, along the border and outside told apart (${D.inside.size} in, ${sides.filter((s) => s === 'edge').length} border)`);
+  check([...D.inside].every((i) => held(mid(edges[i])[0], mid(edges[i])[1])), 'dressing: only streets inside are closed to cars');
+  // Every inside street ends on the border here: eight ways in, one barricade each.
+  check(D.stats.barricades === 8, `dressing: a barricade at every way in (${D.stats.barricades} of 8)`);
+  const inZone = (it: { x: number; z: number }) => it.x > 160 - 1 && it.x < 400 + 1 && it.z > 160 - 1 && it.z < 400 + 1;
+  const street = D.items.filter((it) => it.kind !== 'policeCar' && it.kind !== 'barrier');
+  check(street.length > 20 && street.every(inZone), `dressing: wrecks, fires and junk stand inside only (${street.length})`);
+  const wrecksAcross = D.items.filter((it) => it.kind === 'wreck' || it.kind === 'junk').filter((it) => Math.min(Math.abs(it.x - 160), Math.abs(it.x - 400), Math.abs(it.z - 160), Math.abs(it.z - 400)) < DRESS.setBack + 2);
+  check(wrecksAcross.length >= 8, `dressing: the barricades are made of wrecks and junk walls (${wrecksAcross.length} pieces)`);
+  // A gap to walk through at every barricade: across the street some stretch of DRESS.gap is free.
+  check(D.stats.fires >= 8 && D.items.filter((it) => it.kind === 'fire').length === D.stats.fires, `dressing: a fire burns behind each barricade (${D.stats.fires} fires)`);
+  const cps = D.items.filter((it) => it.kind === 'policeCar');
+  check(cps.length === D.stats.checkpoints && cps.length >= 1 && cps.length <= DRESS.checkpoints && cps.every((c) => !held(c.x, c.z)) && D.items.filter((it) => it.kind === 'barrier').length === cps.length * 2, `dressing: police checkpoints stand outside the district (${cps.length})`);
+  check(cps.every((c, i) => cps.every((d, k) => k === i || Math.hypot(c.x - d.x, c.z - d.z) > 60)), 'dressing: checkpoints are spread out');
+  const none = planDressing(edges, nodes, () => false, 42);
+  check(none.items.length === 0 && none.inside.size === 0, 'dressing: a freed district has nothing left in its streets');
+  check(D.items.every((it) => Number.isFinite(it.x + it.z + it.yaw) && it.hx > 0 && it.hz > 0 && it.h > 0), 'dressing: every piece has a place and a size');
+});
+
 // Screen overlays (health tags, target brackets, speech bubbles): one projection for all of them,
 // right in front of and behind the camera with either depth convention (src/render/screen.ts).
 section('screen overlays', async () => {
@@ -5370,21 +5407,51 @@ section('police stations: which building', async () => { for (const [seed, size]
   let stations = 0, bad = 0, inward = 0;
   for (const c of chosen) {
     const p = planCell(macro, c, terrain);
-    if (p.police < 0) { if (p.buildings.some((b) => b.service)) bad++; continue; }
+    if (p.police < 0) { if (p.buildings.some((b) => b.service === 'police')) bad++; continue; }
     stations++;
     const b = p.buildings[p.police];
     if (b.service !== 'police' || b.use !== 'civic' || b.shopfront || b.eatery || b.landmark || b.units !== 0 || b.floors < 2 || b.floors > 9) bad++;
-    if (p.buildings.filter((q) => q.service).length !== 1) bad++;
+    if (p.buildings.filter((q) => q.service === 'police').length !== 1) bad++;
     if (p.eateries.some((e) => e.b === p.police)) bad++;
     const f = frontOf(b);
     if (pointInPoly(b.poly, f.x + f.nx, f.z + f.nz) || !pointInPoly(b.poly, f.x - f.nx, f.z - f.nz)) inward++;
     if (c === chosen[0]) check(planCell(macro, c, terrain).police === p.police, `seed ${seed} cell ${c.id}: the station is the same building every time`);
   }
-  for (const c of others) { const p = planCell(macro, c, terrain); if (p.police !== -1 || p.buildings.some((b) => b.service)) bad++; }
+  for (const c of others) { const p = planCell(macro, c, terrain); if (p.police !== -1 || p.buildings.some((b) => b.service === 'police')) bad++; }
   check(bad === 0, `seed ${seed}: stations are civic blocks without a shop or café, one per chosen cell, none elsewhere (${bad} wrong)`);
   check(inward === 0, `seed ${seed}: a station's front normal points out to the street (${inward} wrong)`);
   check(central.size === Math.min(3, macro.cells.filter((c) => c.district !== 'water' && c.district !== 'park').length), `seed ${seed}: three central cells always try`);
   if (size > 0.3) check(stations >= 3 && stations <= 14, `seed ${seed} size ${size}: a handful of police stations (${stations} in ${chosen.length} chosen cells)`);
+} });
+
+section('hospitals: which building', async () => { for (const [seed, size] of [[42, 0.35], [3, 0.1]] as const) {
+  const terrain = new Terrain(makeProfile({ seed, size }));
+  const macro = buildMacroPlan(terrain);
+  const central = [...centralCells(macro)].slice(0, 2);
+  const chosen = macro.cells.filter((c) => hospitalCell(seed, c, central.includes(c.id)));
+  let hospitals = 0, bad = 0;
+  for (const c of chosen) {
+    const p = planCell(macro, c, terrain);
+    if (p.hospital < 0) { if (p.buildings.some((b) => b.service === 'hospital')) bad++; continue; }
+    hospitals++;
+    const b = p.buildings[p.hospital];
+    if (b.service !== 'hospital' || b.use !== 'civic' || b.shopfront || b.eatery || b.landmark || (!central.includes(c.id) && (b.roof !== 'flat' || b.floors < 4)) || p.hospital === p.police) bad++;
+    if (p.buildings.filter((q) => q.service === 'hospital').length !== 1) bad++;
+    if (c === chosen[0]) check(planCell(macro, c, terrain).hospital === p.hospital, `seed ${seed} cell ${c.id}: the hospital is the same building every time`);
+  }
+  check(bad === 0, `seed ${seed}: hospitals are big flat-roofed civic blocks, not the station (${bad} wrong)`);
+  if (size > 0.3) check(hospitals >= 1 && hospitals <= 8, `seed ${seed} size ${size}: a few hospitals (${hospitals} in ${chosen.length} chosen cells)`);
+  console.log(`  seed ${seed} size ${size}: ${hospitals} hospitals in ${chosen.length} chosen cells`);
+} {
+  // The defeat's choice goes to a planned hospital when one is loaded.
+  const blocks: HospitalCandidate[] = [
+    { id: 1, x: 100, z: 0, base: 0, top: 30, area: 600, use: 'office', roof: 'flat', alive: true },
+    { id: 2, x: 400, z: 0, base: 0, top: 30, area: 600, use: 'civic', roof: 'flat', alive: true, hospital: true },
+    { id: 3, x: 500, z: 0, base: 0, top: 30, area: 600, use: 'civic', roof: 'flat', alive: false, hospital: true },
+  ];
+  check(pickHospital(blocks, 0, 0, 5) === 1, 'defeat: the planned hospital wins over nearer fitting blocks');
+  blocks[1].alive = false;
+  check(pickHospital(blocks, 0, 0, 5) === 0, 'defeat: no hospital standing: a fitting block');
 } });
 
 section('pocket: put, look, drop', async () => {

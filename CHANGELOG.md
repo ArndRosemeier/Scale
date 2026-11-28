@@ -2,12 +2,25 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.318 — 2026-11-28
+## 0.320 — 2026-11-28
 
 - **Underground, the city above is no longer drawn.** In the sewers, the metro and the slime caves the game used to draw the whole city overhead (buildings, trees, cars, the people on the street, the sky) and render its sun shadows, all hidden behind the ground. Now only what can be seen is drawn: in a sewer about a quarter of the draw calls and a twentieth of the triangles of before. Through an opening (a metro entrance's stairs, an open manhole, a sinkhole) the street shows as before, and it is back in the same frame you climb out: it keeps loading while you are below.
 - **On the street, the tunnels below are no longer drawn** unless an entrance, an open manhole or a sinkhole is near (about a fifth fewer draw calls on an ordinary street).
 - **Cave floors and walls appear at once (WebGPU).** Arriving in a slime Hall or the Heart, the floor and walls could be missing for ten seconds or more: their pieces waited in line behind every new piece of the city overhead. Now a piece whose shader is already built never waits, and what is in view goes before what the ground hides.
 - Admin: `game.zones.enabled = false` in the console draws everything again, to compare; `game.zones.state()` says which side is drawn. New surface-only things belong in `game.zones.surface` (docs/CONVENTIONS.md, "What is drawn").
+## 0.319 — 2026-11-28
+
+- **The lawless district now looks the part.** Where a street runs in from the free side a barricade stands across it: burnt-out cars and walls of pallets, sheet iron, drums and sandbags, with a gap to squeeze through on one pavement. Inside, wrecks sit at the kerb or slewed across a lane, fires burn in oil drums, and tyres and junk line the pavements. All of it is solid.
+- **Its streets are empty.** No car drives inside any more, and far fewer people walk in or out. Most street lamps there are dead, so at night the fire drums are the light.
+- **Police hold the line outside.** On the free side of a few ways in, a patrol car stands with its lights on behind two barriers.
+- A block you free loses its barricades and wrecks, and gets its lamps and its traffic back.
+
+## 0.318 — 2026-11-28
+
+- **Hospitals.** The city's hospital now has real homes: a few big blocks across the city, each with a white **HOSPITAL** board and red cross over the door, an ambulance parked outside and a red **H** on the map once you have been near it.
+- **The drones take you to a real hospital.** When you go down, the rescue drones fly you to the nearest of these, and you walk out of its door afterwards.
+- **Carry the injured to the hospital.** After a disaster you can carry someone injured to a hospital's door and press **E** to hand them over, for the same reward as the triage tent. While you carry someone, the nearest hospital is marked on the map and compass.
+- Inside, a hospital is plain offices for now; an emergency entrance and a ward come later (docs/CITY_PLAN.md). Admin: `dev.stations.hospitals()`.
 
 ## 0.317 — 2026-11-28
 

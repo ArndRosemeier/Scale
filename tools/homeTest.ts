@@ -39,7 +39,7 @@ export function homeChecks(check: Check): void {
     const cells = macro.cells.slice().sort((a, b) => Math.hypot(a.centroid[0] - c0.x, a.centroid[1] - c0.z) - Math.hypot(b.centroid[0] - c0.x, b.centroid[1] - c0.z));
     let done = 0;
     for (const c of cells.slice(0, 10)) for (const b of planCell(macro, c, terrain).buildings) {
-      if (done >= 25 || b.use === 'office' || b.use === 'industrial' || b.use === 'parking' || b.style === 'church' || b.floors < 2) continue;
+      if (done >= 25 || b.service || b.use === 'office' || b.use === 'industrial' || b.use === 'parking' || b.style === 'church' || b.floors < 2) continue;
       done++;
       const L = buildingLayout(b, terrain, 0);
       const { lift, stair } = planCores(b, L.tiers[0].poly, Math.max(...L.floors.map((q) => q.y1 - q.y0)), L.door);

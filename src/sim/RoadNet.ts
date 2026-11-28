@@ -45,6 +45,8 @@ export class RoadNet {
   private closedVer = -1;
   private dirty = true;
   private lastBuild = -10;
+  /** Streets no car drives on (the lawless district, game/lawless/Look): people on foot still walk them. */
+  noCars: ((eid: number) => boolean) | null = null;
 
   constructor(private macro: MacroPlan) {}
 
@@ -196,6 +198,11 @@ export class RoadNet {
     return this.closedSet.has(eid);
   }
 
+  /** Closed to cars: cut, or a street nobody drives on. */
+  carClosed(eid: number): boolean {
+    return this.closed(eid) || !!this.noCars?.(eid);
+  }
+
   /** Nearest edge to a point: edge id, arc param s, distance, side (+1 right of a→b). */
   nearestEdge(x: number, z: number, maxR = 120): { e: number; s: number; d: number; side: number } | null {
     let best: { e: number; s: number; d: number; side: number } | null = null;
@@ -285,7 +292,7 @@ export class RoadNet {
       if (u === to) break;
       const gu = g[u];
       for (const eid of this.nodes[u].edges) {
-        if (this.closed(eid)) continue;
+        if (carMode ? this.carClosed(eid) : this.closed(eid)) continue;
         const e = this.edges[eid];
         const v = e.a === u ? e.b : e.a;
         // Cars prefer arterials; pedestrians prefer short local streets.

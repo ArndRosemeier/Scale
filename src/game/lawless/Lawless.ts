@@ -19,6 +19,7 @@ import type { Crime } from '../crime/Crime';
 import type { FactionMap } from '../factions/Factions';
 import type { ThreadInfo } from '../story/knowledge';
 import type { LiveIndex, Hoods } from '../news/pulse';
+import { LawlessLook } from './Look';
 import { Grip, LAWLESS, pickZone, rulerOf, ruleZone, seededHold, type Zone } from './zone';
 
 const COLOR = '#f87171';
@@ -34,6 +35,10 @@ export class Lawless {
   private toldIn = false;
   private closedT = -1e9;
   private devDone = false;
+  /** The streets' dressing (barricades, wrecks, fires; lawless/Look), once the world is there. */
+  look: LawlessLook | null = null;
+  private lookT = 0;
+  private lookFailed = false;
   /** Something changed that the map shows. */
   onChange: (() => void) | null = null;
 
@@ -129,6 +134,7 @@ export class Lawless {
       g.story?.tell(this.info, `<b>A block of ${Z.name} is free again.</b> ${G.freed} of ${Z.cells.length} taken back${more}.`, { kind: 'karma', ms: 6500, x, z });
       g.crime?.reward({ rep: 2, why: 'freed a block' });
     }
+    this.look?.invalidate();
     this.syncMap();
   }
 
@@ -136,6 +142,13 @@ export class Lawless {
     const g = this.g, G = this.grip;
     if (!G || !this.zone) return;
     if (!this.devDone) this.installDev();
+    if (!this.look && !this.lookFailed && g.vehicles?.material && g.net && g.peds && g.collision && g.props && g.traffic) {
+      // (The rules go on without the look if it cannot be built.)
+      try { this.look = new LawlessLook(g, (x, z) => this.heldAt(x, z)); } catch (e) { console.warn('[lawless] no street dressing', e); this.lookFailed = true; }
+    }
+    const now = performance.now();
+    this.look?.update(Math.min(0.5, (now - (this.lookT || now)) / 1000));
+    this.lookT = now;
     // Half-done blocks tighten again by the game hour.
     const h = g.sky.hoursAbs;
     if (this.lastHour < 0) this.lastHour = h;
@@ -187,6 +200,7 @@ export class Lawless {
     this.lastHour = -1;
     if (this.turf && this.seeded) { ruleZone(this.turf, G.zone, this.ruler, this.seeded, (i) => G.held(i), false); this.g.map?.setTurf?.(this.turf); }
     this.floors();
+    this.look?.invalidate();
     this.syncMap();
   }
 
@@ -197,6 +211,7 @@ export class Lawless {
     if (!G || !Z) return 'this city has no lawless district';
     const p = this.g.player.pos;
     return {
+      look: this.look?.stats ?? null,
       name: Z.name, ruler: this.rulerName(), blocks: Z.cells.length, left: G.left, here: this.ringAt(p.x, p.z),
       cells: Z.cells.map((i) => ({ cell: i, ring: Z.ring[i], grip: +G.grip[i].toFixed(2), open: G.open(i), x: Math.round(this.g.macro.cells[i].centroid[0]), z: Math.round(this.g.macro.cells[i].centroid[1]) })),
     };
