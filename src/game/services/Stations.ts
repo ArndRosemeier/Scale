@@ -1,0 +1,64 @@
+/**
+ * Police stations in the game (docs/CITY_PLAN.md arc A): the buildings plan/services.ts picked,
+ * as places. Known for the loaded part of the city only (like the arcades): the ones around the
+ * hero are on the map, stolen goods can be handed in at the door (CrimeSystem), and patrol cars
+ * answering a call leave from the nearest one (Police). The board over the door is future/Signs;
+ * the patrol cars at the kerb are Game.addParked.
+ */
+import type { Game } from '../Game';
+import type { BuildingRef } from '../../world/WorldIndex';
+import type { MapMarker } from '../../ui/map/GameMap';
+import { doorOf } from '../../build/buildingLayout';
+import { frontOf } from '../../plan/services';
+
+export interface Station {
+  ref: BuildingRef;
+  /** On the pavement in front of the door, and the way the front faces. */
+  x: number; z: number;
+  nx: number; nz: number;
+}
+
+/** How far around the hero stations are known, and how near the door counts as "at the station". */
+export const STATIONS = { r: 1500, reach: 6, every: 1.5 };
+
+/** The spot in front of a station building's door. */
+export function stationDoor(ref: Pick<BuildingRef, 'desc'>): { x: number; z: number; nx: number; nz: number } {
+  const f = frontOf(ref.desc), d = doorOf(ref.desc);
+  return { x: d.x + f.nx * 1.8, z: d.z + f.nz * 1.8, nx: f.nx, nz: f.nz };
+}
+
+export class Stations {
+  list: Station[] = [];
+  private t = 0;
+  private markKey = '';
+
+  constructor(private g: Game) {}
+
+  update(dt: number): void {
+    this.t -= dt;
+    if (this.t > 0) return;
+    this.t = STATIONS.every;
+    const p = this.g.player.pos, R = STATIONS.r;
+    this.list = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R)
+      .filter((b) => b.alive && b.desc.service === 'police')
+      .map((ref) => ({ ref, ...stationDoor(ref) }));
+    const key = this.list.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
+    if (key === this.markKey) return;
+    this.markKey = key;
+    this.g.map.setMarkers('police', this.list.map((s): MapMarker => ({ x: s.x, z: s.z, color: '#4f8dff', kind: 'badge', glyph: 'P', place: true, title: 'Police station — stolen goods can be handed in at the door (E)' })));
+  }
+
+  /** The nearest standing station within r of (x, z), or null. */
+  nearest(x: number, z: number, r = Infinity): Station | null {
+    let best: Station | null = null, bd = r;
+    for (const s of this.list) {
+      if (!s.ref.alive) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+
+  /** Is (x, z) at a station's door? */
+  at(x: number, z: number): Station | null { return this.nearest(x, z, STATIONS.reach); }
+}

@@ -2,6 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.314 — 2026-11-28
+
+- **Police stations.** Every city now has police stations: a handful in an ordinary city, one in the middle of even a small town. Each is a solid block in its neighbourhood with a blue **POLICE** board over the door, two patrol cars parked outside and a **P** on the map once you have been near it.
+- **Hand stolen goods in at the station.** At a station's door, **E** hands in whatever stolen goods are in your pocket, even while their owner is still about. When the owner is gone, the pocket card and the green mark point to the nearest station or officer, whichever is closer.
+- **Patrol cars come from somewhere.** A patrol car called to a crime now leaves from the neighbourhood's station when there is one and you are not looking at it, instead of appearing at a random spot nearby.
+- Inside, a station is plain offices for now; a front desk and cells come later (docs/CITY_PLAN.md). Admin: `dev.stations.list()`, `dev.stations.go(0)`.
+
 ## 0.313 — 2026-11-28
 
 - **A pocket.** Small things you pick up no longer ride in your arms. Stolen goods taken off criminals (a handbag, a wallet, a cash bag, an envelope of money), a wallet someone lost and the second shard now go into your pocket: a short row of icons above the energy bar, empty most of the time. Click or tap an icon, or press **I**, to see what a thing is and where it goes; **I** again steps to the next thing.

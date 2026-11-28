@@ -91,6 +91,7 @@ import { planCoreSites, LOOT_INFO } from './abilities/cores';
 import { Deeds } from './Deeds';
 import { PowerHud } from '../ui/PowerHud';
 import { Pocket } from './pocket/Pocket';
+import { Stations, stationDoor } from './services/Stations';
 import { PocketHud } from '../ui/PocketHud';
 import { PowersScreen } from '../ui/PowersScreen';
 import { TouchControls } from '../ui/TouchControls';
@@ -316,6 +317,8 @@ export class Game {
   /** The small things the hero has on them (game/pocket, docs/CITY_PLAN.md §2). */
   readonly pocket = new Pocket();
   pocketHud!: PocketHud;
+  /** The police stations around the hero (game/services, docs/CITY_PLAN.md arc A). */
+  readonly stations = new Stations(this);
   powers!: PowersScreen;
   parked = new Map<number, Vehicle[]>();
   private parkedList: Vehicle[] = [];
@@ -678,6 +681,10 @@ export class Game {
       if (dev) dev.people = { list: () => this.people.report(), forget: () => this.people.forget(), talk: () => this.people.use() };
       // Typed chat: the lines nobody understood (chat/log.ts), and saying something to the one you talk to.
       if (dev) dev.chat = { log: () => readMissed(), clear: () => clearMissed(), say: (t: string) => this.people.sayTyped(t), model: () => this.people.chat.understand.modelReady };
+      if (dev) dev.stations = {
+        list: () => this.stations.list.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z), cell: s.ref.cell.id, floors: s.ref.desc.floors })),
+        go: (i = 0) => { const s = this.stations.list[i]; if (!s) return 'no station loaded near you'; this.player.pos.set(s.x + s.nx * 6, this.world.groundHeight(s.x + s.nx * 6, s.z + s.nz * 6), s.z + s.nz * 6); return { x: s.x, z: s.z }; },
+      };
       if (dev) dev.pocket = {
         list: () => this.pocket.items.map((i) => ({ id: i.id, name: i.name, note: this.pocket.noteOf(i), drop: !!i.drop })),
         look: () => { this.pocket.cycle(); return this.pocket.current?.id ?? null; },
@@ -912,7 +919,7 @@ export class Game {
     if (!this.freeCam && !this.intro?.active) this.T('powers', () => { this.deeds.quiet = this.defeat.active; this.deeds.update(dt); this.cores?.update(dt, this.player); });
     this.T('crime', () => { this.crime.update(dt); this.city.update(dt); });
     this.wardrobe?.update(dt);
-    this.T('arcade', () => this.arcade?.update(dt));
+    this.T('arcade', () => { this.arcade?.update(dt); this.stations.update(dt); });
     this.T('street', () => { this.street?.update(dt); this.florist?.update(dt); this.floater?.update(dt); this.grandma?.update(dt); this.gargoyle?.update(dt); this.ghost?.update(dt); this.concert?.update(dt); this.soccer?.update(dt); });
     this.T('gentle', () => this.gentle?.update(dt));
     this.T('people', () => { this.story?.update(dt); this.gm?.update(dt); this.villains?.update(dt); this.people?.update(dt); if (!this.freeCam) this.sidekick?.update(dt); this.citizens?.update(dt); });
@@ -1352,6 +1359,13 @@ export class Game {
       };
       this.traffic.settle(v);
       list.push(v);
+    }
+    // The two cars parked nearest a police station's door are patrol cars.
+    const st = c.plan.police >= 0 ? c.plan.buildings[c.plan.police] : null;
+    if (st) {
+      const d = stationDoor({ desc: st });
+      const near = list.map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 45).sort((a, b) => a.d - b.d).slice(0, 2);
+      for (const { v } of near) { v.kind = 'police'; v.variant = 0; v.length = 4.9; }
     }
     this.parked.set(c.id, list);
     this.parkedList = [...this.parked.values()].flat();
