@@ -1531,6 +1531,13 @@ to the nearest planned hospital (`HospitalCandidate.hospital`; the old seed-flag
 and `Rescues` lets a carried injured person be handed over at the door (`admit`: the tent's reward).
 `dev.stations.hospitals()`.
 
+**Fire stations**: `pickFireStation` takes the fitting building with the widest front, a low civic block or a
+warehouse hall (which stays the hall it is: `takeOver` leaves warehouses alone), `CellPlan.fire`, `service: 'fire'`.
+Board = slot 9 of the name atlas (never higher than 4.6 m over the ground), the nearest parked car is a fire engine,
+`Stations.fire` marks them with an F. `Stations.depart(kind, x, z)` gives the door of the nearest fire station /
+hospital out of the hero's view: `FireCrew.send`, the floating man's ladder engine and the triage tent's ambulances
+start there instead of somewhere down the road. `dev.stations.fire()`.
+
 ### The pocket (`src/game/pocket`, `src/ui/PocketHud.ts`, docs/CITY_PLAN.md §2)
 The small things the hero has on them: a list (`Pocket`, pure), drawn as a row of icons above the energy bar with a
 card for the thing looked at. Nothing in it is drawn on the hero's body. A system that hands the hero something calls

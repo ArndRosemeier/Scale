@@ -711,6 +711,7 @@ export class Game {
       // Typed chat: the lines nobody understood (chat/log.ts), and saying something to the one you talk to.
       if (dev) dev.chat = { log: () => readMissed(), clear: () => clearMissed(), say: (t: string) => this.people.sayTyped(t), model: () => this.people.chat.understand.modelReady };
       if (dev) dev.stations = {
+        fire: () => this.stations.fire.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z), cell: s.ref.cell.id, floors: s.ref.desc.floors })),
         hospitals: () => this.stations.hospitals.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z), cell: s.ref.cell.id, floors: s.ref.desc.floors })),
         list: () => this.stations.list.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z), cell: s.ref.cell.id, floors: s.ref.desc.floors })),
         go: (i = 0) => { const s = this.stations.list[i]; if (!s) return 'no station loaded near you'; this.player.pos.set(s.x + s.nx * 6, this.world.groundHeight(s.x + s.nx * 6, s.z + s.nz * 6), s.z + s.nz * 6); return { x: s.x, z: s.z }; },
@@ -1407,11 +1408,21 @@ export class Game {
       const near = list.map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d).slice(0, 2);
       for (const { v } of near) { v.kind = 'police'; v.variant = 0; v.length = 4.9; }
     }
+    // The car parked nearest a fire station's door is a fire engine (much longer: its neighbours make room).
+    const fb = c.plan.fire >= 0 ? c.plan.buildings[c.plan.fire] : null;
+    if (fb) {
+      const d = stationDoor({ desc: fb });
+      const eng = list.filter((v) => v.kind !== 'police').map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d)[0]?.v;
+      if (eng) {
+        eng.kind = 'firetruck'; eng.variant = 0; eng.length = 8.2; eng.width = 2.5;
+        for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; if (v !== eng && Math.hypot(v.x - eng.x, v.z - eng.z) < 8) list.splice(i, 1); }
+      }
+    }
     // The car parked nearest a hospital's door is an ambulance (longer: its neighbours make room).
     const hb = c.plan.hospital >= 0 ? c.plan.buildings[c.plan.hospital] : null;
     if (hb) {
       const d = stationDoor({ desc: hb });
-      const amb = list.filter((v) => v.kind !== 'police').map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d)[0]?.v;
+      const amb = list.filter((v) => v.kind !== 'police' && v.kind !== 'firetruck').map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d)[0]?.v;
       if (amb) {
         amb.kind = 'ambulance'; amb.variant = 0; amb.length = 6; amb.width = 2.2;
         for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; if (v !== amb && Math.hypot(v.x - amb.x, v.z - amb.z) < 6.2) list.splice(i, 1); }
