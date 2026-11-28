@@ -1,6 +1,7 @@
 /**
- * Police stations in the game (docs/CITY_PLAN.md arc A): the buildings plan/services.ts picked,
- * as places. Known for the loaded part of the city only (like the arcades): the ones around the
+ * Police stations and hospitals in the game (docs/CITY_PLAN.md arc A): the buildings
+ * plan/services.ts picked, as places (hospitals: on the map, the injured can be carried to the door,
+ * Rescues; the revival ward's building, Defeat). Known for the loaded part of the city only (like the arcades): the ones around the
  * hero are on the map, stolen goods can be handed in at the door (CrimeSystem), and patrol cars
  * answering a call leave from the nearest one (Police). The board over the door is future/Signs;
  * the patrol cars at the kerb are Game.addParked. A station inside the lawless district (game/lawless)
@@ -10,7 +11,7 @@ import type { Game } from '../Game';
 import type { BuildingRef } from '../../world/WorldIndex';
 import type { MapMarker } from '../../ui/map/GameMap';
 import { doorOf } from '../../build/buildingLayout';
-import { frontOf } from '../../plan/services';
+import { frontOf, hospitalName } from '../../plan/services';
 
 export interface Station {
   ref: BuildingRef;
@@ -29,9 +30,13 @@ export function stationDoor(ref: Pick<BuildingRef, 'desc'>): { x: number; z: num
 }
 
 export class Stations {
+  /** Police stations (open ones). */
   list: Station[] = [];
+  /** Hospitals standing in the loaded part of the city. */
+  hospitals: Station[] = [];
   private t = 0;
   private markKey = '';
+  private hospKey = '';
 
   constructor(private g: Game) {}
 
@@ -45,6 +50,15 @@ export class Stations {
       .map((ref) => ({ ref, ...stationDoor(ref) }))
       // A station in a block the lawless district holds stands empty until the block is free.
       .filter((s) => !this.g.city?.lawless.heldAt(s.x, s.z));
+    this.hospitals = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R)
+      .filter((b) => b.alive && b.desc.service === 'hospital')
+      .map((ref) => ({ ref, ...stationDoor(ref) }));
+    const hk = this.hospitals.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
+    if (hk !== this.hospKey) {
+      this.hospKey = hk;
+      const name = hospitalName(this.g.settings.seed);
+      this.g.map.setMarkers('hospital', this.hospitals.map((s): MapMarker => ({ x: s.x, z: s.z, color: '#ff5a5f', kind: 'badge', glyph: 'H', place: true, title: `${name} — the injured can be carried to the door (E)` })));
+    }
     const key = this.list.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
     if (key === this.markKey) return;
     this.markKey = key;
@@ -55,6 +69,17 @@ export class Stations {
   nearest(x: number, z: number, r = Infinity): Station | null {
     let best: Station | null = null, bd = r;
     for (const s of this.list) {
+      if (!s.ref.alive) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+
+  /** The nearest standing hospital within r of (x, z), or null. */
+  hospital(x: number, z: number, r = Infinity): Station | null {
+    let best: Station | null = null, bd = r;
+    for (const s of this.hospitals) {
       if (!s.ref.alive) continue;
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < bd) { bd = d; best = s; }

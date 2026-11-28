@@ -1,6 +1,6 @@
 # City improvements and the pocket — plan
 
-Status: **the pocket and police stations built** (v0.313, v0.316, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+Status: **the pocket, police stations and hospitals built** (v0.313, v0.316, v0.318, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
 the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
 to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
 he has not ruled on yet.
@@ -76,9 +76,11 @@ Ambulances, fire engines and police cars come from nowhere today; the hospital i
    and patrol cars answering a call leave from the nearest station. Still to come: a front desk and cells inside
    (the ground floor is plain offices today), stopped criminals driven there, evidence handed in, a jailbreak as
    a villain operation.
-2. **Hospital**: a large building with an emergency entrance, ambulances and signage. The injured can be carried
-   there when no triage tent stands, the hero's and the sidekick's revival ward is shown to be inside it, and a
-   bonded sidekick in the ward can be visited.
+2. **Hospitals** *(built, v0.318)*: a few per city, each the biggest flat-roofed block of its neighbourhood, with
+   a board over the door, an ambulance at the kerb and a red H on the map. The rescue drones fly the defeated
+   hero to the nearest one, and the injured can be carried to its door (the triage tent's reward). Still to come:
+   an emergency entrance and a real ward inside, ambulances that leave from it, visiting a bonded sidekick in
+   the ward.
 3. **Fire station**: bays, a hose tower, engines that leave from it for rescues (the floating man's ladder, dug-out
    crews).
 4. The wardens' station interior follows the same pattern (known open item).
@@ -113,6 +115,8 @@ dumps first; new big visuals and anything touching performance get a GPU check.
 
 ## Built
 
+- **v0.318, arc A step 2: hospitals.** `plan/services.ts` (`pickHospitalBuilding`, `CellPlan.hospital`), the board
+  in `future/Signs`, the ambulance in `Game.addParked`, `Stations.hospitals`, `Defeat.findHospital`, `Rescues.admit`.
 - **v0.316, arc A step 1: police stations.** `plan/services.ts` picks the building (pure, in `CellPlan.police`,
   `BuildingDesc.service`), `future/Signs` hangs the board, `Game.addParked` makes the two nearest parked cars
   patrol cars, `game/services/Stations` knows the loaded ones (map, hand-in, dispatch).

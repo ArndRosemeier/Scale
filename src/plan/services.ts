@@ -1,6 +1,6 @@
 /**
  * Public services in ordinary buildings (docs/CITY_PLAN.md arc A): which building of a cell is
- * the neighbourhood's police station. Pure: a function of the seed, the cell and its planned
+ * the neighbourhood's police station, and which is a hospital. Pure: a function of the seed, the cell and its planned
  * buildings, so every worker and the game agree; `planCell` stores the result in `CellPlan.police`
  * and marks the building (`BuildingDesc.service`).
  *
@@ -13,7 +13,7 @@ import { polyArea, polyCentroid } from '../core/geom2';
 import type { BuildingDesc } from './building';
 import type { CellInfo, District, MacroPlan } from './types';
 
-export type Service = 'police';
+export type Service = 'police' | 'hospital';
 
 /** Districts that have stations, and one cell in how many of them gets one. */
 const POLICE_DISTRICTS: Partial<Record<District, number>> = { downtown: 5, commercial: 5, oldtown: 6, apartments: 8, rowhouses: 10, suburban: 12, industrial: 12, port: 8 };
@@ -65,7 +65,50 @@ export function pickStation(macro: MacroPlan, cell: Pick<CellInfo, 'id' | 'distr
   return best;
 }
 
-/** The building becomes the station: a civic block, no shop front (so nothing treats it as a shop). */
+/** Districts that have hospitals, and one cell in how many of them gets one (rarer than stations). */
+const HOSPITAL_DISTRICTS: Partial<Record<District, number>> = { downtown: 9, commercial: 9, apartments: 11, oldtown: 14, rowhouses: 16, suburban: 20 };
+
+/** Could this building be a hospital (a big flat-roofed block of four floors or more: the drones' pad is on the roof)? */
+export function hospitalFit(b: BuildingDesc): boolean {
+  if (b.landmark || b.eatery || b.service) return false;
+  if (b.use !== 'office' && b.use !== 'civic' && b.use !== 'mixed') return false;
+  if (b.style === 'house' || b.style === 'church' || b.style === 'garage' || b.style === 'warehouse' || b.style === 'shop') return false;
+  return b.roof === 'flat' && b.floors >= 4 && b.floors <= 30 && Math.abs(polyArea(b.poly)) >= 380;
+}
+
+/** Does this cell have a hospital (by the seed)? `central`: the two cells nearest the main centre always try. */
+export function hospitalCell(seed: number, cell: Pick<CellInfo, 'id' | 'district'>, central = false): boolean {
+  const n = HOSPITAL_DISTRICTS[cell.district];
+  return !!n && (central || hash32(seed ^ Math.imul(cell.id + 1, 0x2c1b3c6d)) % n === 0);
+}
+
+/** The cell's hospital: its biggest fitting building (after the station took its own), or -1. */
+export function pickHospitalBuilding(macro: MacroPlan, cell: Pick<CellInfo, 'id' | 'district'>, buildings: BuildingDesc[]): number {
+  const central = [...centralCells(macro)].slice(0, 2).includes(cell.id);
+  if (!hospitalCell(macro.seed, cell, central)) return -1;
+  let best = -1, ba = 0;
+  for (let i = 0; i < buildings.length; i++) {
+    if (!hospitalFit(buildings[i])) continue;
+    const a = Math.abs(polyArea(buildings[i].poly));
+    if (a > ba) { ba = a; best = i; }
+  }
+  // A small town's centre: its biggest solid block will do (a clinic rather than a tower).
+  if (best < 0 && central) for (let i = 0; i < buildings.length; i++) {
+    const q = buildings[i];
+    if (q.service || !policeFit(q)) continue;
+    const a = Math.abs(polyArea(q.poly));
+    if (a > ba) { ba = a; best = i; }
+  }
+  return best;
+}
+
+const HOSPITAL_NAMES = ['Helix Medical Center', 'Asclepion Regeneration Clinic', 'Meridian MedTech Hospital', 'Vitalis Medical Center', 'Aurora Life Hospital', 'Lazarus Institute'];
+/** The city's hospital brand (one per city). */
+export function hospitalName(seed: number): string {
+  return HOSPITAL_NAMES[hash32(seed * 31 + 7) % HOSPITAL_NAMES.length];
+}
+
+/** The building becomes the station or the hospital: a civic block, no shop front (so nothing treats it as a shop). */
 export function takeOver(b: BuildingDesc, service: Service): void {
   b.service = service;
   b.use = 'civic';

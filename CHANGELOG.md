@@ -2,6 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.318 — 2026-11-28
+
+- **Hospitals.** The city's hospital now has real homes: a few big blocks across the city, each with a white **HOSPITAL** board and red cross over the door, an ambulance parked outside and a red **H** on the map once you have been near it.
+- **The drones take you to a real hospital.** When you go down, the rescue drones fly you to the nearest of these, and you walk out of its door afterwards.
+- **Carry the injured to the hospital.** After a disaster you can carry someone injured to a hospital's door and press **E** to hand them over, for the same reward as the triage tent. While you carry someone, the nearest hospital is marked on the map and compass.
+- Inside, a hospital is plain offices for now; an emergency entrance and a ward come later (docs/CITY_PLAN.md). Admin: `dev.stations.hospitals()`.
+
 ## 0.316 — 2026-11-28
 
 - **Police stations.** Every city now has police stations: a handful in an ordinary city, one in the middle of even a small town. Each is a solid block in its neighbourhood with a blue **POLICE** board over the door, two patrol cars parked outside and a **P** on the map once you have been near it.
