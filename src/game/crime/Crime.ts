@@ -93,7 +93,8 @@ export interface CrimeWorld {
   /** Live randomness for outcomes (not generation). */
   random(): number;
   /** Shop entrances (door point outside the wall and its outward normal) in a ring around the player. */
-  shops?(rMin: number, rMax: number): { x: number; z: number; nx: number; nz: number }[];
+  /** (`rich`: a bank or a jeweller.) */
+  shops?(rMin: number, rMax: number): { x: number; z: number; nx: number; nz: number; rich?: boolean }[];
   /**
    * Walls to paint by a sidewalk, no shop fronts (a door point outside the wall, its outward normal,
    * the facade's bay width) in a ring around the player.

@@ -750,6 +750,44 @@ function buildFurniture(G: Geos, f: Furn, y: number): void {
       }
       break;
     }
+    case 'displayCase': {
+      // A glass case on a plinth: the wares (f.color: gold, bread) on a tray under the glass.
+      const base: C3 = [0.2, 0.17, 0.15], ph = h * 0.55;
+      B(0, ph / 2, 0, w, ph / 2, d, base);
+      B(0, ph + 0.012, 0, w - 0.03, 0.012, d - 0.03, [0.92, 0.92, 0.9]);
+      const n = Math.max(2, Math.round(w * 2 / 0.32));
+      for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+        const k = 0.75 + rnd() * 0.4, sz = 0.035 + rnd() * 0.035;
+        B(-w + (i + 0.5) * (w * 2 / n), ph + 0.03 + sz, s * d * 0.45, sz * 1.6, sz, sz, [c[0] * k, c[1] * k, c[2] * k], G.gloss);
+      }
+      // Glass: thin posts and a top pane (no see-through material indoors: a pale glossy frame).
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(sx * (w - 0.015), (ph + h) / 2, sz * (d - 0.015), 0.015, (h - ph) / 2, 0.015, [0.75, 0.78, 0.8], G.gloss);
+      B(0, h - 0.008, 0, w, 0.008, d, [0.78, 0.86, 0.9], G.gloss);
+      break;
+    }
+    case 'safe':
+      B(0, h / 2, 0, w, h / 2, d, c, G.gloss);
+      B(0, h / 2, d + 0.01, w - 0.06, h / 2 - 0.06, 0.01, sc(0.82), G.gloss);
+      B(0, h * 0.55, d + 0.035, 0.09, 0.09, 0.015, [0.8, 0.8, 0.82], G.gloss);
+      B(w * 0.5, h * 0.55, d + 0.035, 0.02, 0.14, 0.015, [0.85, 0.85, 0.87], G.gloss);
+      break;
+    case 'vaultDoor': {
+      // A round steel door in a heavy frame, flat against the wall: rim, spokes of the wheel, bolts.
+      const r0 = Math.min(w, h / 2) * 0.86, cy = h / 2 + 0.05;
+      B(0, cy, d * 0.3, w, h / 2, d * 0.3, [0.2, 0.21, 0.23]);
+      // (The disc: an octagon out of three boxes.)
+      B(0, cy, d * 0.75, r0, r0 * 0.414, d * 0.15, c, G.gloss); B(0, cy, d * 0.75 + 0.002, r0 * 0.414, r0, d * 0.15, c, G.gloss); B(0, cy, d * 0.75 + 0.001, r0 * 0.707, r0 * 0.707, d * 0.15, c, G.gloss);
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; B(Math.cos(a) * r0 * 0.88, cy + Math.sin(a) * r0 * 0.88, d * 0.95, 0.045, 0.045, 0.03, [0.82, 0.83, 0.85], G.gloss); }
+      for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI; B(0, cy, d + 0.06, Math.abs(Math.cos(a)) * r0 * 0.3 + 0.02, Math.abs(Math.sin(a)) * r0 * 0.3 + 0.02, 0.02, [0.85, 0.72, 0.3], G.gloss); }
+      B(0, cy, d + 0.03, 0.08, 0.08, 0.05, [0.3, 0.3, 0.32], G.gloss);
+      break;
+    }
+    case 'cashMachine':
+      B(0, h / 2, 0, w, h / 2, d, c);
+      B(0, h * 0.68, d + 0.004, w * 0.6, h * 0.1, 0.004, [0.1, 0.25, 0.4], G.screens);
+      B(0, h * 0.5, d + 0.03, w * 0.6, 0.012, 0.06, [0.6, 0.62, 0.65], G.gloss);
+      B(0, h * 0.42, d + 0.004, w * 0.45, 0.012, 0.004, [0.05, 0.05, 0.06]);
+      break;
     case 'cooler':
       B(0, 0.5, 0, w, 0.5, d, c, G.gloss);
       Cy(0, 1.0, 0, 1.38, 0.13, 0.13, [0.55, 0.75, 0.95], 12, G.gloss);

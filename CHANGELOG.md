@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.323 — 2026-11-28
+
+- **More kinds of shop.** Nearly half of the general stores are now something else inside: a **bank** (teller counters, advisers' desks, a cash machine, a vault door at the back, safes in the back room), a **jeweller** (glass cases full of gold, a safe), a **pharmacy** (the counter in front of walls of shelves), a **bookshop** (book walls, aisles, reading chairs) or a **bakery** (a glass counter, bread shelves, a few tables).
+- **Robbers know where the money is.** Banks and jewellers are rare, and when one is in reach a robbery goes there more often than not. The Syndicate's heist takes a real bank when the neighbourhood has one.
+- The shop signs outside do not say which trade it is yet (docs/CITY_PLAN.md).
+
 ## 0.322 — 2026-11-28
 
 - **Underground, the city above is no longer drawn.** In the sewers, the metro and the slime caves the game used to draw the whole city overhead (buildings, trees, cars, the people on the street, the sky) and render its sun shadows, all hidden behind the ground. Now only what can be seen is drawn: in a sewer about a quarter of the draw calls and a twentieth of the triangles of before. Through an opening (a metro entrance's stairs, an open manhole, a sinkhole) the street shows as before, and it is back in the same frame you climb out: it keeps loading while you are below.

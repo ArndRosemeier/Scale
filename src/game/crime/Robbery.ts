@@ -36,7 +36,9 @@ export class Robbery extends Crime {
   setup(): boolean {
     const shops = this.w.shops?.(this.near ? 0 : ROBBERY.ringMin, this.near ? 90 : ROBBERY.ringMax) ?? [];
     if (!shops.length) return false;
-    const door = shops[this.rng.int(0, Math.min(shops.length, 6) - 1)];
+    // A bank or a jeweller in reach draws them more often than not; else one of the nearest shops.
+    const rich = shops.filter((s) => s.rich);
+    const door = rich.length && this.rng.chance(0.6) ? rich[this.rng.int(0, Math.min(rich.length, 3) - 1)] : shops[this.rng.int(0, Math.min(shops.length, 6) - 1)];
     const n = 2 + (this.rng.chance(0.4) ? 1 : 0);
     for (let i = 0; i < n; i++) {
       const s = this.rng.nextU32();
