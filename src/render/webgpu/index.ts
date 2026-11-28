@@ -70,6 +70,7 @@ export function afterInit(renderer: THREE.WebGPURenderer): void {
   noPerFrameUploads();
   oneNodeBuildAtATime(renderer);
   asyncDrawPipelines(renderer);
+  noWaitPerPipeline(renderer);
   // From AssetGenerator's shared shader policy (vendor/futuremagic/stage): per-object textures of
   // shared graphs (Actors' skin photos and eyes) really switch, and casters alike share one shadow shader.
   const missing = [
@@ -117,6 +118,42 @@ function asyncDrawPipelines(renderer: THREE.WebGPURenderer): void {
   pipelines.updateForRender = function (this: { get(ro: unknown): { pipeline?: unknown }; getForRender(ro: unknown, p: unknown): unknown }, renderObject: unknown) {
     if (drawPipesInFlight >= MAX_DRAW_PIPES && this.get(renderObject).pipeline === undefined) return;
     this.getForRender(renderObject, drawSink);
+  };
+}
+
+/** Pipelines compileAsync has started that are not finished yet, see noWaitPerPipeline. */
+const warmPipes = new Set<Promise<unknown>>();
+const warmSink = {
+  push(p: Promise<unknown>): void {
+    warmPipes.add(p);
+    const done = (): void => { warmPipes.delete(p); };
+    p.then(done, done);
+  },
+};
+
+/** Settles once every pipeline compileAsync has started so far is built (or has failed). */
+export function warmPipelinesSettled(): Promise<unknown> {
+  return Promise.allSettled([...warmPipes]);
+}
+
+/**
+ * three's compileAsync takes its objects one by one and waits for each one's pipeline before it
+ * builds the next object's shaders, so a lane sat idle for every pipeline (0.1 s and more each on
+ * the PC, over a hundred of them). The pipelines are collected here instead and the lane goes
+ * straight on to the next node build: the browser compiles them on its own threads meanwhile, and
+ * Renderer.compileAsync waits for all of them at the end (warmPipelinesSettled). Only for the
+ * plain array compileAsync hands in; draw-time pipelines keep their own sink. Internal:
+ * `_pipelines.getForRender(renderObject, promises)` (r186); `&waitpipes` turns it off.
+ */
+function noWaitPerPipeline(renderer: THREE.WebGPURenderer): void {
+  const url = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.name ?? location.href;
+  if (/[?&]waitpipes\b/.test(url)) return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pipelines = (renderer as any)._pipelines;
+  const get = pipelines?.getForRender;
+  if (typeof get !== 'function') return;
+  pipelines.getForRender = function (this: unknown, renderObject: unknown, promises: unknown = null) {
+    return get.call(this, renderObject, Array.isArray(promises) ? warmSink : promises);
   };
 }
 
@@ -193,7 +230,34 @@ function shareInstancedShaders(renderer: THREE.WebGPURenderer): void {
 }
 
 /** Node shader builds so far, and pipelines built ahead (compileAsync) or on the spot while drawing. */
-export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>(), pipes: new Map<string, number>() };
+export const nodeBuilds = {
+  count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>(), pipes: new Map<string, number>(),
+  /** Every pipeline: its kind, shader pair (hashes), render state and who asked for it first. */
+  list: [] as { kind: string; vs: string; fs: string; state: string; who: string }[],
+};
+
+function hash(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** A pipeline's render state in short, to see which ones differ only by state (`nodeBuilds.list`). */
+function stateOf(m: THREE.Material): string {
+  const f: string[] = [];
+  if (m.transparent) f.push('transparent');
+  if (m.blending !== THREE.NormalBlending) f.push(`blend${m.blending}`);
+  if (m.side !== THREE.FrontSide) f.push(m.side === THREE.DoubleSide ? 'double' : 'back');
+  if (!m.depthWrite) f.push('noDepthWrite');
+  if (!m.depthTest) f.push('noDepthTest');
+  if (m.depthFunc !== THREE.LessEqualDepth) f.push(`depthFunc${m.depthFunc}`);
+  if (m.polygonOffset) f.push(`offset${m.polygonOffsetFactor}/${m.polygonOffsetUnits}`);
+  if (m.alphaToCoverage) f.push('a2c');
+  if (!m.colorWrite) f.push('noColor');
+  if (m.stencilWrite) f.push('stencil');
+  if (m.premultipliedAlpha) f.push('premult');
+  return f.join(' ') || 'plain';
+}
 
 function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   // `&buildlog`: every 10 s, what had its node shaders built (material, extra geometry attributes,
@@ -393,6 +457,10 @@ function watchVertexBuffers(renderer: THREE.WebGPURenderer): void {
       const attrs = Object.keys(o.geometry?.attributes ?? {}).filter((k) => k !== 'position' && k !== 'normal' && k !== 'uv').join(',');
       const k = `${m.name || m.type}${o.isInstancedMesh ? ' inst' : ''}${o.isSkinnedMesh ? ' skinned' : ''} [${attrs}]`;
       nodeBuilds.pipes.set(k, (nodeBuilds.pipes.get(k) ?? 0) + 1);
+      const st = renderObject.getNodeBuilderState?.();
+      const names: string[] = [];
+      for (let a = o; a && names.length < 4; a = a.parent) names.push(a.name || a.type);
+      nodeBuilds.list.push({ kind: k, vs: hash(st?.vertexShader ?? ''), fs: hash(st?.fragmentShader ?? ''), state: stateOf(m) + ` ctx${renderObject.context?.id ?? ''}`, who: names.join(' < ') });
     }
     building = `${o.type} "${o.name}" (parent "${o.parent?.name ?? ''}") ${m.type} "${m.name}"`;
     const state = renderObject.getNodeBuilderState?.();

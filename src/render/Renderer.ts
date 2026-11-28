@@ -183,7 +183,8 @@ export class Renderer {
     cam.layers.enableAll();
     let p: Promise<unknown>;
     try {
-      p = this.asScenePass(() => this.gl.compileAsync(obj, cam, target));
+      // (Its pipelines compile on while the next shaders build; all of them are awaited here.)
+      p = this.asScenePass(() => this.gl.compileAsync(obj, cam, target)).then(() => gpuKit().warmPipelinesSettled());
     } finally {
       for (const u of undo) u();
     }

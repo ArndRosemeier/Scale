@@ -157,6 +157,8 @@ import { POWER_HIT } from './abilities/tuning';
 import { BRUSH_MAX_H, CAR_CRUSH_H, downCauseOf, harmCauseOf, stompDownCause } from '../shared/cause';
 
 /** What someone the hero brushed past or landed beside calls after them: stern, not hurt. */
+/** Where on the loading bar "Preparing shaders" starts (it takes about the last third of the time). */
+const SHADERS_FROM = 0.7;
 const BRUSH_LINES = ['Hey! Watch it!', 'Slow down, hero!', 'Some of us walk here!', 'Watch where you\'re going!', 'Unbelievable…', 'Mind the people!', 'This is a sidewalk!', 'Show-off!'];
 
 export class Game {
@@ -342,8 +344,10 @@ export class Game {
     this.input = new Input(canvas);
   }
 
-  async start(progress: (msg: string, f: number) => void): Promise<void> {
+  async start(report: (msg: string, f: number) => void): Promise<void> {
     const loadT0 = performance.now();
+    // (Preparing shaders is close to a third of the loading time: it gets that share of the bar.)
+    const progress = (msg: string, f: number): void => report(msg, f * SHADERS_FROM);
     await this.renderer.init();
     this.profile = makeProfile(this.settings);
     progress('Generating materials', 0);
@@ -454,6 +458,13 @@ export class Game {
     const c = this.startAt ?? macro.centres[0];
     const cam = this.renderer.camera;
     cam.position.set(c.x, this.terrain.height(c.x, c.z) + 1.7, c.z);
+    // Shaders that do not depend on the city (interiors, stand-ins, countryside trees, ambulances):
+    // their compiles start now, while the workers build the first cells and this thread mostly
+    // waits. The warm-up stages the same objects later and finds them compiled.
+    const early = { interiors: interiorWarmup(), standins: this.gate.warmStandins(), later: [this.countryside.warmupObject(), this.rural.warmupObject(), MedFleet.warmupObject()] };
+    if (this.renderer.webgpu) {
+      for (const o of [early.interiors, early.standins, ...early.later]) void this.renderer.compileAsync(o).catch(() => undefined);
+    }
     // Wait for the nearest cells.
     const t0 = performance.now();
     while (performance.now() - t0 < 20000) {
@@ -742,18 +753,27 @@ export class Game {
     // in parallel before the first frame (then the frame loop starts), the start looked at from all
     // round, content that only appears later (interiors, trees, furniture) staged via small meshes,
     // then simulating until frames are calm — so nothing compiles or uploads once the player sees it.
-    progress('Preparing shaders', 0.97);
+    // The bar says how many shaders are done so far, so the longest step visibly moves.
+    let warmF = 0;
+    const sayShaders = (): void => {
+      const n = (window as unknown as { nodeBuilds?: { count: number } }).nodeBuilds?.count;
+      report(n ? `Preparing shaders (${n} ready)` : 'Preparing shaders', SHADERS_FROM + warmF * (1 - SHADERS_FROM));
+    };
+    sayShaders();
+    const shaderTicker = window.setInterval(sayShaders, 200);
     const shadersAt = performance.now();
-    const warm = await warmUp(this, (f) => progress('Preparing shaders', 0.97 + f * 0.03), {
-      staging: [interiorWarmup(), this.gate.warmStandins()],
-      later: [this.vehicles.warmupObject(), this.props.warmupObject(), this.countryside.warmupObject(), this.rural.warmupObject(), MedFleet.warmupObject(), this.defeat.ward.warmupObject(), this.wardens.warmupObject(), ...(this.intro?.stagingObjects() ?? [Sidekick.warmupObject()])],
+    const buildsBefore = (window as unknown as { nodeBuilds?: { count: number } }).nodeBuilds?.count ?? 0;
+    const warm = await warmUp(this, (f) => { warmF = f; sayShaders(); }, {
+      staging: [early.interiors, early.standins],
+      later: [this.vehicles.warmupObject(), this.props.warmupObject(), ...early.later, this.defeat.ward.warmupObject(), this.wardens.warmupObject(), ...(this.intro?.stagingObjects() ?? [Sidekick.warmupObject()])],
       views: this.intro?.warmViews(),
       waitFor: [this.player.rig.whenDressed, warmRigs(this.renderer.scene, this.player.pos)],
     });
+    clearInterval(shaderTicker);
     (window as unknown as { warmReport: unknown }).warmReport = warm;
     console.log(`[warm-up] ${warm.totalMs.toFixed(0)} ms: ${warm.textures} textures ${warm.texMs.toFixed(0)} ms, compile ${warm.compileMs.toFixed(0)} ms (${warm.programsCompiled} programs), ${warm.views} views ${warm.viewsMs.toFixed(0)} ms, calm ${warm.calmMs.toFixed(0)} ms, ${warm.programs} programs${warm.nodeBuilds ? `, node builds ${warm.nodeBuilds.join(' / ')} (pipelines ${(window as unknown as { nodeBuilds: { asyncPipes: number } }).nodeBuilds.asyncPipes} in advance, ${(window as unknown as { nodeBuilds: { syncPipes: number } }).nodeBuilds.syncPipes} while drawing)` : ''}`);
     if (warm.gateWaiting.length) console.log(`[warm-up] still waiting for shaders: ${warm.gateWaiting.join(", ")}`);
-    console.log(`[load] ${((performance.now() - loadT0) / 1000).toFixed(1)} s in all, ${((performance.now() - shadersAt) / 1000).toFixed(1)} s preparing shaders`);
+    console.log(`[load] ${((performance.now() - loadT0) / 1000).toFixed(1)} s in all, ${((performance.now() - shadersAt) / 1000).toFixed(1)} s preparing shaders${this.renderer.webgpu ? ` (${buildsBefore} shaders built before that)` : ''}`);
     hitch.clear();
     hitch.arm();
     // From now on nothing new may stall a frame on a shader compile.
