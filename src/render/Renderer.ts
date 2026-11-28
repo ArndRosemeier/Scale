@@ -10,6 +10,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { WEBGPU, WEBGPU_FORCE_GL, gpuKit } from './gpuMode';
 import { GRADED_AGX_GLSL, LOOK } from './look';
+import { shownInScene } from './zones';
 
 type Post = InstanceType<ReturnType<typeof gpuKit>['Post']>;
 
@@ -144,9 +145,9 @@ export class Renderer {
     // A few at a time, so their GPU pipelines compile in parallel; their node builds still run one
     // after the other (three's are not made to run interleaved; see oneNodeBuildAtATime).
     return new Promise((resolve, reject) => {
-      this.compileWaiting.push(() => {
+      this.compileWaiting.push({ obj, run: () => {
         try { return this.compileNow(obj, target).then(resolve, reject); } catch (e) { reject(e); return Promise.resolve(); }
-      });
+      } });
       this.nextCompile();
     });
   }
@@ -154,13 +155,27 @@ export class Renderer {
   /** WebGPU: how many compileAsync calls may run at once (1 without the node build queue). */
   private parallelCompiles = 1;
   private compilesRunning = 0;
-  private compileWaiting: (() => Promise<unknown>)[] = [];
+  /** Of those, the ones for objects in view (not in a zone the ground hides, render/zones). */
+  private compilesInView = 0;
+  private compileWaiting: { obj: THREE.Object3D; run: () => Promise<unknown> }[] = [];
 
+  /**
+   * What is in view goes first and never waits for a place held by something hidden: with the
+   * camera in the tunnels, the city cells streaming in overhead took all the places (each waiting
+   * its turn for new shaders, seconds), and the cave floor in front of the camera waited behind
+   * them although its shader was long built.
+   */
   private nextCompile(): void {
-    while (this.compilesRunning < this.parallelCompiles && this.compileWaiting.length) {
-      const job = this.compileWaiting.shift()!;
+    const W = this.compileWaiting, n = this.parallelCompiles;
+    for (;;) {
+      let i = this.compilesInView < n ? W.findIndex((j) => shownInScene(j.obj)) : -1;
+      const inView = i >= 0;
+      if (i < 0 && this.compilesRunning < n) i = W.findIndex((j) => !shownInScene(j.obj));
+      if (i < 0) return;
+      const job = W.splice(i, 1)[0];
       this.compilesRunning++;
-      void job().finally(() => { this.compilesRunning--; this.nextCompile(); });
+      if (inView) this.compilesInView++;
+      void job.run().finally(() => { this.compilesRunning--; if (inView) this.compilesInView--; this.nextCompile(); });
     }
   }
   private compileCam = new THREE.PerspectiveCamera();

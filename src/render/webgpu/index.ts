@@ -9,6 +9,7 @@ import { gradedAgX, syncGrade } from './grade';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { shaderCap } from '../shaderCap';
+import { shownInScene } from '../zones';
 import { releaseDroppedRenderObjects, releaseStats } from './releaseDropped';
 export { releaseStats };
 import { makeSkyNode, makeStarsNode } from './sky';
@@ -135,12 +136,40 @@ export function oneNodeBuildAtATime(renderer: THREE.WebGPURenderer): boolean {
   const build = nodes?.getForRenderAsync;
   if (typeof build !== 'function') return false;
   if (nodes.oneAtATime) return true;
-  let last: Promise<unknown> = Promise.resolve();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Job = { ro: any; start: () => Promise<unknown> };
+  const queue: Job[] = [];
+  // A shader that is already built (the same material on another mesh: a new cave chunk, a new
+  // city cell's facades) is nothing to wait for. Internal (r186): `get(ro).nodeBuilderState`,
+  // `nodeBuilderCache`, `getForRenderCacheKey`; without them every build queues as before.
+  const known = (ro: unknown): boolean => {
+    try {
+      return nodes.get(ro).nodeBuilderState !== undefined || nodes.nodeBuilderCache.get(nodes.getForRenderCacheKey(ro)) !== undefined;
+    } catch { return false; }
+  };
+  let running = false;
+  const pump = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    while (queue.length) {
+      // (Each new one waits for room under the shader cap, see shaderCap.ts.)
+      if (!queue.some((j) => known(j.ro))) await shaderCap.slot();
+      // What is in view first: meshes in a zone the ground hides (render/zones: the city while
+      // the camera is in the tunnels) wait behind the ones that show.
+      let i = queue.findIndex((j) => known(j.ro));
+      if (i < 0) i = queue.findIndex((j) => shownInScene(j.ro?.object));
+      const job = queue.splice(Math.max(0, i), 1)[0];
+      await job.start().catch(() => undefined);
+    }
+    running = false;
+  };
   nodes.getForRenderAsync = function (this: unknown, renderObject: unknown) {
-    // (Each one also waits for room under the shader cap, see shaderCap.ts.)
-    const run = last.then(() => shaderCap.slot()).then(() => build.call(this, renderObject));
-    last = run.catch(() => undefined);
-    return run;
+    // (Builds run whole, one after the other; one already built runs nothing, so it never waits.)
+    if (known(renderObject)) return build.call(this, renderObject);
+    return new Promise((resolve, reject) => {
+      queue.push({ ro: renderObject, start: () => { const p = build.call(this, renderObject) as Promise<unknown>; p.then(resolve, reject); return p; } });
+      void pump();
+    });
   };
   nodes.oneAtATime = true;
   return true;

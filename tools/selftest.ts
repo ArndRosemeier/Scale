@@ -5604,4 +5604,61 @@ section('slimes: one look', async () => {
   check(e.elements[0] === 0 && e.elements[5] === 0, 'slime batch: a drop has no face');
 });
 
+section('zones: what the ground hides', async () => {
+  const { surfaceSeen, undergroundSeen, Zones, shownInScene, willLiveIn } = await import('../src/render/zones');
+  type View = Parameters<typeof surfaceSeen>[0];
+  // A street at height 0; a tunnel along x at y -8..-4, 4 m wide; a stair passage rising from
+  // (60, -6) to an entrance at (80, 0) (its opening 5.5 x 2.2 m, long along x).
+  const inside = (x: number, y: number, z: number): boolean =>
+    (Math.abs(z) < 2 && y > -8 && y < -4 && x > -300 && x < 62) ||
+    (Math.abs(z) < 1.5 && x >= 58 && x < 80 && y > -6.5 + (x - 60) * 0.3 - 0.5 && y < -6.5 + (x - 60) * 0.3 + 3.2);
+  const view = (x: number, y: number, z: number, holes: number[], camBelow = y < -1.2 && inside(x, y, z)): View =>
+    ({ x, y, z, camBelow, bodyBelow: camBelow, holes, ground: () => 0, inside });
+  const entrance = [80, 0, 1, 0, 1.1, 2.75], manhole = (x: number) => [x, 0, 1, 0, 0.5, -1], pit = [-200, 0, 1, 0, 12, -1];
+  check(surfaceSeen(view(0, 1.7, 0, [])), 'above the ground the city shows');
+  check(!surfaceSeen(view(0, -6, 0, [])), 'in a closed tunnel it does not');
+  check(surfaceSeen(view(0, -6, 0, manhole(4))), 'below an open manhole it does');
+  check(!surfaceSeen(view(0, -6, 0, manhole(40))), 'an open manhole 40 m down the tunnel shows nothing');
+  check(surfaceSeen(view(-140, -6, 0, pit)), 'a sinkhole shows from far');
+  check(surfaceSeen(view(50, -6.5, 0, entrance)), 'from the foot of a straight stair passage it shows');
+  check(!surfaceSeen(view(-20, -6, 0, entrance)), 'not from far down the tunnel (its ceiling is in the way)');
+  check(!surfaceSeen(view(-120, -6, 0, entrance)), 'not from 200 m');
+  const bend = (x: number, y: number, z: number): boolean => inside(x, y, z) || (x > 40 && x < 44 && z > -60 && z < 2 && y > -8 && y < -4);
+  check(!surfaceSeen({ ...view(42, -6, -50, entrance, true), inside: bend }), 'not from round a corner');
+  check(surfaceSeen({ ...view(42, -6, -8, entrance, true), inside: bend }) === false && surfaceSeen({ ...view(64, -4, 0, entrance, true), inside: bend }), 'on the stairs it shows (near, whatever is in the way)');
+  check(!undergroundSeen(view(0, 1.7, 300, entrance)) && undergroundSeen(view(0, 1.7, 100, entrance)) && undergroundSeen(view(0, 120, 100, entrance)), 'from the street the tunnels show only near an opening');
+  check(undergroundSeen(view(0, -6, 0, [])) && undergroundSeen({ ...view(0, 1.7, 0, []), bodyBelow: true }) && undergroundSeen(view(0, -3, 20, [], false)), 'and with the hero or the camera below');
+  // The switch: shown at once, hidden after a moment; a cut switches at once.
+  const scene = new THREE.Scene(), Z = new Zones(scene), under = new THREE.Group();
+  scene.add(under); Z.under = under;
+  const below = view(0, -6, 0, []), above = view(0, 1.7, 300, []);
+  Z.update(0.1, below);
+  check(Z.surfaceShown && Z.underShown, 'a zone out of sight stays a moment');
+  for (let k = 0; k < 8; k++) Z.update(0.1, below);
+  check(!Z.surfaceShown && Z.underShown, 'then the city is not drawn down in the tunnel');
+  Z.update(0.016, above);
+  check(Z.surfaceShown, 'back up it is there in the same frame');
+  for (let k = 0; k < 8; k++) Z.update(0.1, above);
+  check(Z.surfaceShown && !Z.underShown, 'and the tunnels are not drawn from the street');
+  Z.update(0.016, below, true);
+  check(!Z.surfaceShown && Z.underShown, 'a cut switches both at once');
+  // The lines up the stairs are tested one per frame: the street still shows at the foot of the stairs, and goes when the camera turns the corner.
+  const foot = view(50, -6.5, 0, entrance), far = view(-20, -6, 0, entrance);
+  Z.update(0.016, foot, true);
+  let kept = Z.surfaceShown;
+  for (let k = 0; k < 200; k++) { Z.update(0.016, foot); kept &&= Z.surfaceShown; }
+  check(kept, 'at the foot of the stairs the street stays in view, frame after frame');
+  for (let k = 0; k < 200; k++) Z.update(0.016, far);
+  check(!Z.surfaceShown, 'and goes once no line up the stairs is free');
+  for (let k = 0; k < 12; k++) Z.update(0.016, foot);
+  check(Z.surfaceShown, 'walking back, it is there within a few frames');
+  Z.update(0.016, below, true);
+  // Shader priority: what sits in a hidden zone (or will be added to one) is not in view.
+  const cell = new THREE.Mesh(), ahead = new THREE.Mesh(), cave = new THREE.Mesh();
+  Z.surface.add(cell); under.add(cave); willLiveIn(ahead, Z.surface);
+  check(!shownInScene(cell) && !shownInScene(ahead) && shownInScene(cave), 'meshes of the hidden zone wait behind the shown one');
+  Z.enabled = false; Z.update(0.016, below);
+  check(Z.surfaceShown && Z.underShown && shownInScene(cell), 'switched off, everything is drawn');
+});
+
 await runSections(import.meta.url);
