@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.316 — 2026-11-28
+
+- **Far fewer shaders to prepare (WebGPU).** Loading built the same few shaders hundreds of times: once for every batch of a car model, every tree species and every kind of street furniture. All cars now share one, all trees and shrubs a handful, street furniture one, and every species' leaves use the same leaf shader (it was 23 look-alikes). In a test city the count went from 681 shader builds to 212 and from 162 pipelines to 127, so "Preparing shaders" has much less to do, and a car model or tree species showing up for the first time in play no longer needs a shader of its own.
+
 ## 0.315 — 2026-11-28
 
 - **The slimes have real bodies now.** They were plain squashed balls in one flat colour. The Lumen and the colony slimes are jelly: see-through in the middle and thick at the rim, with a wet highlight, a nucleus and bubbles glowing inside, a foot that spreads in lobes, two dark bead eyes that blink, and a pool of their own light on the floor. Their bodies ripple and sway, more when they move. Colony slimes face where they go, turn to look at you when they notice you, and the talking circle looks at each other. The Lumen council, guards and sentries wear a crown of stalks with glowing bulbs.
