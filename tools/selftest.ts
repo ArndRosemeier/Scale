@@ -110,6 +110,7 @@ import { LINES, CHAT, type Topic } from '../src/game/people/lines';
 import { planHoods, LiveIndex, LIVE, policePresence, policeCarWeight, beatPairs, responseFactor, safeStart, rollOffScreen, safetyOf, type Safety } from '../src/game/news/pulse';
 import { headline, gossip, whenWord, localRemark } from '../src/game/news/headlines';
 import { Pocket } from '../src/game/pocket/Pocket';
+import { policeCell, centralCells, frontOf } from '../src/plan/services';
 import { PEOPLE, onTheirWay, newKnown, applyDeed, remember, opinionOf, savePeople, restorePeople, addSaid } from '../src/game/people/memory';
 import { rescueAllowed, pickHospital, hospitalFit, planFlight, flightAt, wardInside, wardExit, hospitalName, padSpot, WARD, type HospitalCandidate } from '../src/game/defeat/rules';
 
@@ -5359,6 +5360,32 @@ section('floating man', async () => {
   check(Math.abs(free.y - FLOATER.hover) < 0.1, 'loose and calm, he settles at his hover height (never lands)');
   check(FLOATER_TOPICS.every((t) => floaterLine(t, () => 0.5).length > 3), 'every topic has lines');
 });
+
+section('police stations: which building', async () => { for (const [seed, size] of [[42, 0.35], [3, 0.1]] as const) {
+  const terrain = new Terrain(makeProfile({ seed, size }));
+  const macro = buildMacroPlan(terrain);
+  const central = centralCells(macro);
+  const chosen = macro.cells.filter((c) => policeCell(seed, c, central.has(c.id)));
+  const others = macro.cells.filter((c) => !chosen.includes(c) && c.district !== 'water' && c.district !== 'park').slice(0, 6);
+  let stations = 0, bad = 0, inward = 0;
+  for (const c of chosen) {
+    const p = planCell(macro, c, terrain);
+    if (p.police < 0) { if (p.buildings.some((b) => b.service)) bad++; continue; }
+    stations++;
+    const b = p.buildings[p.police];
+    if (b.service !== 'police' || b.use !== 'civic' || b.shopfront || b.eatery || b.landmark || b.units !== 0 || b.floors < 2 || b.floors > 9) bad++;
+    if (p.buildings.filter((q) => q.service).length !== 1) bad++;
+    if (p.eateries.some((e) => e.b === p.police)) bad++;
+    const f = frontOf(b);
+    if (pointInPoly(b.poly, f.x + f.nx, f.z + f.nz) || !pointInPoly(b.poly, f.x - f.nx, f.z - f.nz)) inward++;
+    if (c === chosen[0]) check(planCell(macro, c, terrain).police === p.police, `seed ${seed} cell ${c.id}: the station is the same building every time`);
+  }
+  for (const c of others) { const p = planCell(macro, c, terrain); if (p.police !== -1 || p.buildings.some((b) => b.service)) bad++; }
+  check(bad === 0, `seed ${seed}: stations are civic blocks without a shop or café, one per chosen cell, none elsewhere (${bad} wrong)`);
+  check(inward === 0, `seed ${seed}: a station's front normal points out to the street (${inward} wrong)`);
+  check(central.size === Math.min(3, macro.cells.filter((c) => c.district !== 'water' && c.district !== 'park').length), `seed ${seed}: three central cells always try`);
+  if (size > 0.3) check(stations >= 3 && stations <= 14, `seed ${seed} size ${size}: a handful of police stations (${stations} in ${chosen.length} chosen cells)`);
+} });
 
 section('pocket: put, look, drop', async () => {
   const P = new Pocket();

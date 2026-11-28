@@ -306,7 +306,8 @@ export function buildingTiers(b: BuildingDesc): { fromFloor: number; poly: Poly;
 export const PLAIN_PANEL = 4;
 
 /** Entrance door on the front edge: same bay as the facade flags. */
-function doorOf(b: BuildingDesc): BuildingLayout['door'] {
+/** The entrance door on the front edge (its span along the edge and its middle). */
+export function doorOf(b: BuildingDesc): BuildingLayout['door'] {
   const P0 = b.poly, n0 = P0.length >> 1, fi = b.front % n0, fj = (fi + 1) % n0;
   const fL = Math.hypot(P0[fj * 2] - P0[fi * 2], P0[fj * 2 + 1] - P0[fi * 2 + 1]);
   const fBays = Math.max(1, Math.round(fL / b.bay));

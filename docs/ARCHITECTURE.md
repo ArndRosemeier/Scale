@@ -1511,6 +1511,18 @@ the plan runs at the day's speed, far faster). `Pedestrians.placeFor` lets their
 within `PEOPLE.backR` of the hero `Pedestrians.bringBack` puts them back in the street there (the schedule offers each walk once a day). Kept per city in
 localStorage (`scale.people.v1.*`) and in saves (`SaveData.people`). `dev.people.list()` / `.forget()`.
 
+### Police stations (`src/plan/services.ts`, `src/game/services`, docs/CITY_PLAN.md arc A)
+A station is an ordinary block with a job, not a landmark. `pickStation` (pure, called at the end of `planCell`)
+picks, in about one built-up cell in five to twelve by district and always in the three cells round the main centre,
+the fitting building nearest the middle of the cell (office or mixed use, two to nine floors, 220 m² or more, no café)
+and `takeOver` makes it a civic block without a shop front, so nothing treats it as a shop (`CellPlan.police`,
+`BuildingDesc.service`). Its floors are laid out as offices. `future/Signs.placeService` hangs the "POLICE" board over
+the door (slot 0 of the name atlas), `Game.addParked` turns the two parked cars nearest the door into patrol cars, and
+`game/services/Stations` (`g.stations`) lists the stations of the loaded cells every 1.5 s: map badges, `nearest` /
+`at` for `CrimeSystem` (stolen goods whose owner is gone go to the nearest officer or station; at a station's door
+they can always be handed in) and for `Police.dispatch` (a patrol car that has to be brought in starts at the
+station of the neighbourhood when the hero is not looking at it). `dev.stations.list()` / `.go(i)`.
+
 ### The pocket (`src/game/pocket`, `src/ui/PocketHud.ts`, docs/CITY_PLAN.md §2)
 The small things the hero has on them: a list (`Pocket`, pure), drawn as a row of icons above the energy bar with a
 card for the thing looked at. Nothing in it is drawn on the hero's body. A system that hands the hero something calls
