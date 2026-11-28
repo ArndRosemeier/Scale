@@ -5,14 +5,14 @@
  *
  * Built like the aftermath's models (props/aftermath.ts): low-poly pieces, every vertex tagged
  * with a `VPart`, drawn instanced with the one shared vehicle material — no new program. Colours
- * come from the per-instance paint (matte paint); flames are headlight parts (lit with iState.x).
+ * come from the per-instance paint (matte paint); flames are flame parts.
  * Origin at the foot, +Y up.
  */
 import * as THREE from 'three';
 import { Geo, rbox, blob, finalize } from './vehicles';
 
 // (Plain numbers, as in aftermath.ts: vehicles.ts may not be initialised while this module loads.)
-const M = 17 /* Matte */, C = 18 /* Canvas */, P = 4 /* Plastic */, X = 14 /* Cargo (off-white) */, H = 5 /* Headlight */, R = 3 /* Rubber */, U = 10 /* Undercarriage */;
+const M = 17 /* Matte */, C = 18 /* Canvas */, P = 4 /* Plastic */, X = 14 /* Cargo (off-white) */, H = 19 /* Flame */, R = 3 /* Rubber */, U = 10 /* Undercarriage */;
 const part = (p: number) => () => p;
 
 function box(g: Geo, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, p: number, r = 0.02): void {
@@ -37,7 +37,7 @@ export function oilDrum(): THREE.BufferGeometry {
   return finalize(g, 40);
 }
 
-/** A drum with a fire in it: a dark mouth, flames above the rim (headlight parts: they glow with iState.x). */
+/** A drum with a fire in it: a dark mouth, flames above the rim (flame parts). */
 export function fireDrum(): THREE.BufferGeometry {
   const g = new Geo();
   drumAt(g, 0, 0);

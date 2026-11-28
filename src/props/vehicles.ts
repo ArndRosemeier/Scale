@@ -77,6 +77,8 @@ export const enum VPart {
   Matte = 17,
   /** Canvas covers and sandbags: the paint colour, cloth-rough with folds. */
   Canvas = 18,
+  /** Open flame (the lawless district's fire drums): orange, yellow at the root, flickering; lit by day too. */
+  Flame = 19,
 }
 
 // ---------------------------------------------------------------- math helpers
@@ -2080,6 +2082,12 @@ if (vp == 0 || vp == 13) {
   float dirt = smoothstep(2.0, 1.1, vObjPos.y) * 0.25 + 0.1 * vhNoise(vObjPos * 2.0);
   vhCol = mix(vhCol, vec3(0.3, 0.28, 0.25), dirt);
   vhRough = 0.45; vhMetal = 0.2;
+}
+if (vp == 19) {
+  // Open flame: yellow at the root, red at the tips, licking.
+  float lick = 0.75 + 0.25 * sin(uTime * 11.0 + vObjPos.x * 17.0 + vObjPos.z * 13.0) * sin(uTime * 6.3 + vObjPos.y * 9.0);
+  vhCol = vec3(0.03, 0.01, 0.0); vhRough = 1.0;
+  vhEmis = mix(vec3(1.0, 0.55, 0.08), vec3(1.0, 0.13, 0.01), smoothstep(1.0, 1.42, vObjPos.y)) * (1.5 + 1.6 * uNight) * lick;
 }
 if (vp == 17 || vp == 18) {
   // Military paint and canvas: matte, dusty low down, mottled; canvas in folds; scorched when hit.

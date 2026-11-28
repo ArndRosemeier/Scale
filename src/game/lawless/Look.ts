@@ -25,16 +25,29 @@ import { G } from '../../render/materials/globals';
 import { hash32, hashToFloat } from '../../core/rng';
 import { planDressing, type DressItem, type Dressing } from './dressing';
 
-type BatchKind = 'wreck0' | 'wreck1' | 'wreck2' | 'junk' | 'drum' | 'fire' | 'tyres' | 'pallet' | 'policeCar' | 'barrier';
+type BatchKind = 'wreck0' | 'wreck1' | 'wreck2' | 'junk' | 'drum' | 'fire' | 'tyres' | 'pallet' | 'policeCar' | 'wheel' | 'barrier';
 const WRECKS: [VehicleKind, number][] = [['sedan', 0], ['hatch', 1], ['van', 0]];
-const CAP: Record<BatchKind, number> = { wreck0: 160, wreck1: 160, wreck2: 120, junk: 260, drum: 160, fire: 200, tyres: 300, pallet: 200, policeCar: 8, barrier: 16 };
+const CAP: Record<BatchKind, number> = { wreck0: 160, wreck1: 160, wreck2: 120, junk: 260, drum: 160, fire: 200, tyres: 300, pallet: 200, policeCar: 8, wheel: 32, barrier: 16 };
 
 /** Share of the lamps inside that are dead, and of the walks into or out of the district not made. */
 export const LOOK = { deadLamps: 0.75, fewerWalks: 0.75, fireLights: 3, fireRange: 60 };
 
 interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+const _m = new THREE.Matrix4(), _wm = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+
+/**
+ * A car body burnt out: paint and trim matte (the paint colour, scorched), the windows empty
+ * holes, lamps and plate dead. Only the parts change, so it stays in the shared material.
+ */
+function burnt(body: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = body.clone();
+  const a = (g.getAttribute('aPart') as THREE.BufferAttribute).clone();
+  const MAP: Record<number, number> = { 0: 17, 13: 17, 14: 17, 2: 17, 15: 17, 9: 17, 1: 10, 7: 10, 5: 4, 6: 4, 8: 4, 11: 4, 12: 4, 16: 4 };
+  for (let i = 0; i < a.count; i++) { const p = Math.round(a.getX(i)); if (p in MAP) a.setX(i, MAP[p]); }
+  g.setAttribute('aPart', a);
+  return g;
+}
 
 export class LawlessLook {
   readonly group = new THREE.Group();
@@ -61,13 +74,14 @@ export class LawlessLook {
       this.group.add(mesh);
       this.batches.set(k, { mesh: batch, paint: ig.getAttribute('iPaint') as THREE.InstancedBufferAttribute, state: ig.getAttribute('iState') as THREE.InstancedBufferAttribute, n: 0, cap: CAP[k] });
     };
-    WRECKS.forEach(([kind, v], i) => add(`wreck${i}` as BatchKind, vehicleModel(kind, v).body));
+    WRECKS.forEach(([kind, v], i) => add(`wreck${i}` as BatchKind, burnt(vehicleModel(kind, v).body)));
     add('junk', junkWall());
     add('drum', oilDrum());
     add('fire', fireDrum());
     add('tyres', tyreStack());
     add('pallet', pallet(), false);
     add('policeCar', vehicleModel('police', 0).body);
+    add('wheel', vehicleModel('police', 0).wheel);
     add('barrier', barrier());
     g.renderer.scene.add(this.group);
     g.collision.obstacleProviders.push((x0, z0, x1, z1, out) => {
@@ -153,7 +167,7 @@ export class LawlessLook {
       case 'fire': kind = 'fire'; paint = [0.09, 0.075, 0.065]; lit = 1; break;
       case 'tyres': kind = 'tyres'; paint = [0.03, 0.03, 0.03]; break;
       case 'pallet': kind = 'pallet'; paint = [0.4 + 0.1 * u(1), 0.29, 0.17]; break;
-      case 'policeCar': kind = 'policeCar'; paint = [0.93, 0.93, 0.95]; blink = 3; lit = 1; sink = -0.0; break;
+      case 'policeCar': kind = 'policeCar'; paint = [0.93, 0.93, 0.95]; blink = 3; lit = 1; break;
       default: kind = 'barrier'; paint = [0.86, 0.12, 0.1]; blink = 2; s = 1;
     }
     const b = this.batches.get(kind)!;
@@ -165,6 +179,17 @@ export class LawlessLook {
     b.paint.setXYZ(b.n, paint[0], paint[1], paint[2]);
     b.state.setXYZW(b.n, lit, 0, blink, dmg);
     b.n++;
+    if (it.kind === 'policeCar') {
+      const w = this.batches.get('wheel')!;
+      for (const [wx, wy, wz] of vehicleModel('police', 0).wheels) {
+        if (w.n >= w.cap) break;
+        _wm.compose(_p.set(wx, wy, wz), _q.identity(), _s.set(wx < 0 ? -1 : 1, 1, 1));
+        w.mesh.setMatrixAt(w.n, _wm.premultiply(_m));
+        w.paint.setXYZ(w.n, 0.2, 0.2, 0.2);
+        w.state.setXYZW(w.n, 0, 0, 0, 0);
+        w.n++;
+      }
+    }
     if (it.kind === 'fire') this.fires.push({ x: it.x, y, z: it.z, seed: it.seed % 1000 });
     if (it.h >= 0.8) {
       const cyl = it.kind === 'drum' || it.kind === 'fire' || it.kind === 'tyres';
