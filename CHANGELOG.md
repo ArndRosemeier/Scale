@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.312 — 2026-11-28
+
+- **A new hero is pointed at the powers.** While you have karma to spend and have not bought anything yet, a glowing line above the hotbar says how much karma you have and that **P** opens the powers (click or tap it to open them). It goes away with your first purchase.
+- **A new power says how to use it.** The "unlocked" message now names the key: the hotbar number (press, hold, or switch on and off), Space for the super jump, F for flight, the grow and shrink keys, or that a passive power simply works.
+
 ## 0.311 — 2026-11-28
 
 - **Parked cars no longer block a street's end.** Kerbside parking now keeps clear of every place where another street joins: the mouth of a side street, junctions, and the crosswalk at a street's end. About one parked car in ten used to stand across such a spot (existing cities lose those cars; the rest stay where they were, give or take).
