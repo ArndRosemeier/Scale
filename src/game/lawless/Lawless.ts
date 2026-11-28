@@ -21,6 +21,8 @@ import type { ThreadInfo } from '../story/knowledge';
 import type { LiveIndex, Hoods } from '../news/pulse';
 import { LawlessLook } from './Look';
 import type { HideoutGuard } from '../crime/HideoutGuard';
+import type { Dressing } from './dressing';
+import { bossLabel } from '../factions/Bosses';
 import { Grip, LAWLESS, pickZone, rulerOf, ruleZone, seededHold, type Zone } from './zone';
 
 const COLOR = '#f87171';
@@ -31,6 +33,15 @@ const COLOR = '#f87171';
  * sight), when they go home, and how many game hours a beaten crew's drum stays empty.
  */
 export const CREWS = { share: 0.6, max: 2, postR: 80, minR: 22, unseenR: 45, leaveR: 130, awayHours: 10 };
+
+/**
+ * Leaders and lookouts (plan step 3): an inner block is not freed while its lieutenant stands, the
+ * heart not while the boss does. The grip of such a block stops at `hold` until the leader's crew is
+ * beaten (that counts `weight` crimes). A lookout stands in a barricade's gap while the hero is
+ * within `lookoutR`; when it sees the hero, the crews are warned for `alarmS` seconds: one more of
+ * them stands at once, all with one member more.
+ */
+export const LEADERS = { hold: 0.05, weight: 2, lookoutR: 70, lookoutMin: 18, alarmS: 150, alarmMax: 3 };
 
 export class Lawless {
   readonly zone: Zone | null;
@@ -107,14 +118,27 @@ export class Lawless {
   }
 
   /** A crime near the hero ended in a block (CityNews.crimeEnded). */
-  crimeEnded(c: Crime, cell: number, hero: boolean): void {
+  crimeEnded(c: Crime, cell: number, hero: boolean, weight?: number): void {
     const G = this.grip;
     if (!G || !G.held(cell)) return;
     if (c.outcome === 'escaped') { G.escaped(cell); return; }
     if (!hero) return;
     const innerWas = G.freeShare(0) >= LAWLESS.open;
-    const r = G.stopped(cell, c.kind === 'heist' || c.kind === 'takeover' || c.kind === 'uprising' || c.kind === 'awakening' ? 2 : 1);
+    const needLeader = this.needsLeader(cell);
+    const r0 = G.stopped(cell, weight ?? (c.kind === 'heist' || c.kind === 'takeover' || c.kind === 'uprising' || c.kind === 'awakening' ? 2 : 1));
     const g = this.g, now = performance.now();
+    // An inner block holds while its lieutenant stands, the heart while the boss does.
+    let r = r0;
+    if (r0 === 'freed' && needLeader) {
+      G.grip[cell] = LEADERS.hold;
+      r = 'loosened';
+      if (now - this.leaderToldT > 60000) {
+        this.leaderToldT = now;
+        g.story?.tell(this.info, G.zone.ring[cell] === 2
+          ? `<b>${this.bossName()}</b> still holds the heart of <b>${G.zone.name}</b>. It falls when they do: they wait by a fire there.`
+          : `A lieutenant of ${this.rulerName()} still holds this block. Beat him and his crew: they stand at a fire here.`, { kind: 'warn', x: c.x, z: c.z });
+      }
+    }
     if (r === 'closed') {
       if (now - this.closedT > 90000) {
         this.closedT = now;
@@ -151,7 +175,7 @@ export class Lawless {
     this.syncMap();
   }
 
-  readonly stats = { crewsPosted: 0, crewsBeaten: 0 };
+  readonly stats = { crewsPosted: 0, crewsBeaten: 0, leadersBeaten: 0, lookouts: 0, alarms: 0 };
   private crewT = 0;
   /** Crews standing at fire drums now, by the drum's place. */
   private posted = new Map<number, HideoutGuard>();
@@ -170,23 +194,51 @@ export class Lawless {
     const p = g.player.pos, h = g.sky.hoursAbs;
     const key = (f: { x: number; z: number }) => Math.round(f.x) * 65536 + Math.round(f.z);
     for (const [k, c] of this.posted) {
+      const lead = this.leadCell.get(c);
       if (c.paid) {
         // Beaten by the hero: a crime stopped in that block (the city's own count leaves guards out).
         this.beaten.set(k, h + CREWS.awayHours);
         this.posted.delete(k);
         this.stats.crewsBeaten++;
-        this.crimeEnded(c, crime.cellAt(c.x, c.z), true);
+        const cell = lead ?? crime.cellAt(c.x, c.z);
+        this.leadCell.delete(c);
+        if (lead !== undefined) this.leaderBeaten(lead, c);
+        this.crimeEnded(c, cell, true, lead !== undefined ? LEADERS.weight : undefined);
       } else if (!c.active) {
         // (Stood down because the hero left: they are back next time. Fled: gone for a while.)
         if (c.outcome !== 'aborted') this.beaten.set(k, h + CREWS.awayHours);
         this.posted.delete(k);
-      } else if (!c.committed && Math.hypot(c.x - p.x, c.z - p.z) > CREWS.leaveR) { c.standDown(); this.posted.delete(k); }
+        this.leadCell.delete(c);
+      } else if (!c.committed && Math.hypot(c.x - p.x, c.z - p.z) > CREWS.leaveR) { c.standDown(); this.posted.delete(k); this.leadCell.delete(c); }
     }
+    this.lookouts(key);
+    const alarmed = performance.now() < this.alarmUntil;
+    // The leader of the block the hero is in, once that block gives: at the nearest fire there.
+    const here = crime.cellAt(p.x, p.z), G = this.grip!;
+    if (this.needsLeader(here) && G.open(here) && ![...this.leadCell.values()].includes(here)) {
+      let lf: { x: number; y: number; z: number; seed: number } | null = null, ld = CREWS.postR;
+      for (const f of fires) {
+        const d = Math.hypot(f.x - p.x, f.z - p.z);
+        if (d >= ld || d < CREWS.minR * 0.6 || crime.cellAt(f.x, f.z) !== here || this.posted.has(key(f))) continue;
+        if (d < CREWS.unseenR && g.crime.visible?.(f.x, f.y + 1, f.z)) continue;
+        lf = f; ld = d;
+      }
+      if (lf) {
+        const boss = G.zone.ring[here] === 2;
+        const c = this.post(lf, G.zone.ring[here] + (alarmed ? 1 : 0), { lead: boss ? 'boss' : 'lt' });
+        if (c) {
+          this.leadCell.set(c, here);
+          this.posted.set(key(lf), c);
+          if (boss) g.story?.tell(this.info, `<b>${this.bossName()}</b> is waiting for you in the heart of <b>${G.zone.name}</b>.`, { kind: 'warn', x: lf.x, z: lf.z });
+        }
+      }
+    }
+    if (this.posted.size >= (alarmed ? LEADERS.alarmMax : CREWS.max)) return;
     if (this.posted.size >= CREWS.max) return;
     let best: { x: number; z: number; seed: number } | null = null, bd = CREWS.postR;
     for (const f of fires) {
       const d = Math.hypot(f.x - p.x, f.z - p.z);
-      if (d >= bd || d < CREWS.minR || (f.seed % 100) / 100 >= CREWS.share) continue;
+      if (d >= bd || d < CREWS.minR || (f.seed % 100) / 100 >= (alarmed ? 0.9 : CREWS.share)) continue;
       const k = key(f);
       if (this.posted.has(k) || (this.beaten.get(k) ?? -1) > h || !this.heldAt(f.x, f.z)) continue;
       // (Not where the hero is looking from close by: they do not pop up.)
@@ -195,12 +247,81 @@ export class Lawless {
     }
     if (!best) return;
     // They stand round the drum, on the side away from the kerb's wall: toward the hero will do.
-    const dx = p.x - best.x, dz = p.z - best.z, dl = Math.hypot(dx, dz) || 1;
-    const c = crime.postGuards({ x: best.x - (dx / dl) * 1.2, z: best.z - (dz / dl) * 1.2, nx: dx / dl, nz: dz / dl }, this.ruler, Math.max(0, this.ringAt(best.x, best.z)));
+    const c = this.post(best, Math.max(0, this.ringAt(best.x, best.z)) + (alarmed ? 1 : 0));
     if (!c) return;
     this.stats.crewsPosted++;
     this.posted.set(key(best), c);
   }
+
+  /** Members of the ruling group round a fire drum, toward the hero. */
+  private post(f: { x: number; z: number }, extra: number, opts: { lead?: 'boss' | 'lt'; size?: number } = {}): HideoutGuard | null {
+    const p = this.g.player.pos, dx = p.x - f.x, dz = p.z - f.z, dl = Math.hypot(dx, dz) || 1;
+    return this.g.crime.postGuards({ x: f.x - (dx / dl) * 1.2, z: f.z - (dz / dl) * 1.2, nx: dx / dl, nz: dz / dl }, this.ruler, extra, opts);
+  }
+
+  /** A block that still needs its leader beaten before it is freed (inner ring: a lieutenant; the heart: the boss). */
+  needsLeader(i: number): boolean {
+    const G = this.grip;
+    if (!G || !G.held(i) || G.zone.ring[i] < 1 || this.leaders.has(i)) return false;
+    // (The boss behind bars: the heart has nobody to fall with.)
+    if (G.zone.ring[i] === 2 && !this.bossFree()) return false;
+    return true;
+  }
+
+  private bossFree(): boolean {
+    const B = this.g.crime?.bosses?.[this.ruler];
+    return !B || B.jailedUntil <= this.g.sky.hoursAbs;
+  }
+
+  private bossName(): string {
+    const C = this.g.crime, B = C?.bosses?.[this.ruler];
+    return B && this.turf ? bossLabel(this.turf, B) : `the boss of ${this.rulerName()}`;
+  }
+
+  private leaderBeaten(cell: number, c: HideoutGuard): void {
+    const G = this.grip!;
+    this.leaders.add(cell);
+    this.stats.leadersBeaten++;
+    const boss = G.zone.ring[cell] === 2;
+    this.g.powerHud?.toast(boss ? `<b>${this.bossName()}</b> is down. The heart of ${G.zone.name} is yours to take.` : `The lieutenant who held this block is down`, boss ? 'karma' : 'info', 4200, COLOR);
+    void c;
+    this.onChange?.();
+  }
+
+  /** A lookout in the nearest barricade gap while the hero is near; when it sees them, the crews are warned. */
+  private lookouts(key: (f: { x: number; z: number }) => number): void {
+    const g = this.g, p = g.player.pos, h = g.sky.hoursAbs, gates = this.look?.gates;
+    const L = this.lookout;
+    if (L) {
+      if (L.c.committed && !L.warned) {
+        L.warned = true;
+        this.alarmUntil = performance.now() + LEADERS.alarmS * 1000;
+        this.stats.alarms++;
+        g.powerHud?.toast('A lookout whistled. <b>The crews know you are coming.</b>', 'warn', 3600, COLOR);
+      }
+      if (!L.c.active) { if (L.c.paid || L.c.outcome !== 'aborted') this.beaten.set(L.k, h + CREWS.awayHours); this.lookout = null; }
+      else if (!L.c.committed && Math.hypot(L.c.x - p.x, L.c.z - p.z) > CREWS.leaveR) { L.c.standDown(); this.lookout = null; }
+      return;
+    }
+    if (!gates?.length) return;
+    let best: Dressing['gates'][number] | null = null, bd = LEADERS.lookoutR;
+    for (const q of gates) {
+      const d = Math.hypot(q.x - p.x, q.z - p.z), k = key(q);
+      if (d >= bd || d < LEADERS.lookoutMin || (this.beaten.get(k) ?? -1) > h || !this.heldAt(q.x + q.nx * 3, q.z + q.nz * 3)) continue;
+      if (g.crime.visible?.(q.x, g.world.groundHeight(q.x, q.z) + 1, q.z)) continue;
+      best = q; bd = d;
+    }
+    if (!best) return;
+    const c = g.crime.postGuards({ x: best.x, z: best.z, nx: best.nx, nz: best.nz }, this.ruler, 0, { size: 1 });
+    if (c) { this.lookout = { c, k: key(best), warned: false }; this.stats.lookouts++; }
+  }
+  private lookout: { c: HideoutGuard; k: number; warned: boolean } | null = null;
+  private alarmUntil = 0;
+  private leaderToldT = -1e9;
+  /** Blocks whose leader the hero has beaten (saved). */
+  private leaders = new Set<number>();
+  /** The block a leader's crew holds, by crew. */
+  private leadCell = new Map<HideoutGuard, number>();
 
   update(): void {
     const g = this.g, G = this.grip;
@@ -254,7 +375,7 @@ export class Lawless {
   // ------------------------------------------------------------------ saves
 
   save(): unknown {
-    return this.grip ? { ...this.grip.save(), told: this.toldIn } : null;
+    return this.grip ? { ...this.grip.save(), told: this.toldIn, leaders: [...this.leaders] } : null;
   }
 
   restore(d: unknown): void {
@@ -262,6 +383,7 @@ export class Lawless {
     if (!G) return;
     G.restore(d);
     this.toldIn = !!(d as { told?: boolean } | null)?.told;
+    this.leaders = new Set(((d as { leaders?: number[] } | null)?.leaders ?? []).filter((i) => Number.isInteger(i)));
     this.lastHour = -1;
     if (this.turf && this.seeded) { ruleZone(this.turf, G.zone, this.ruler, this.seeded, (i) => G.held(i), false); this.g.map?.setTurf?.(this.turf); }
     this.floors();
@@ -276,7 +398,7 @@ export class Lawless {
     if (!G || !Z) return 'this city has no lawless district';
     const p = this.g.player.pos;
     return {
-      look: this.look?.stats ?? null, crews: { ...this.stats, standing: this.posted.size },
+      look: this.look?.stats ?? null, crews: { ...this.stats, standing: this.posted.size, alarmed: performance.now() < this.alarmUntil, leaders: [...this.leaders], needLeader: G.zone.cells.filter((i) => this.needsLeader(i)) },
       name: Z.name, ruler: this.rulerName(), blocks: Z.cells.length, left: G.left, here: this.ringAt(p.x, p.z),
       cells: Z.cells.map((i) => ({ cell: i, ring: Z.ring[i], grip: +G.grip[i].toFixed(2), open: G.open(i), x: Math.round(this.g.macro.cells[i].centroid[0]), z: Math.round(this.g.macro.cells[i].centroid[1]) })),
     };

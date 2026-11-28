@@ -699,7 +699,7 @@ export class CrimeSystem {
       if (!a) return;
       // The boss leads it now and then (the hideout's door, when they are hunting the hero).
       const B = this.bosses[by.id], heat = this.notoriety[by.id] ?? 0;
-      const bossHere = !(c instanceof SewerDen) && !(c instanceof Lookout) && (this.devBoss || c instanceof BossOperation || (c instanceof HideoutGuard ? heatOf(heat) === 'hunted' && bossChance(B, heat, this.g.sky.hoursAbs) > 0 : roll.chance(bossChance(B, heat, this.g.sky.hoursAbs))));
+      const bossHere = !(c instanceof SewerDen) && !(c instanceof Lookout) && (this.devBoss || c.leadBy === 'boss' || c instanceof BossOperation || (c instanceof HideoutGuard ? heatOf(heat) === 'hunted' && bossChance(B, heat, this.g.sky.hoursAbs) > 0 : roll.chance(bossChance(B, heat, this.g.sky.hoursAbs))));
       if (bossHere && B && B.jailedUntil <= this.g.sky.hoursAbs && ![...this.bossOf.values()].some((x) => x.actor?.faction === by.id && x.alive)) {
         c.promote(a, bossPowers(L.powers, by.archetype), BOSS);
         a.actor!.outfit = bossOutfit(by, a.cit.seed);
@@ -708,7 +708,7 @@ export class CrimeSystem {
         if (!(c instanceof BossOperation) && Math.hypot(c.x - this.g.player.pos.x, c.z - this.g.player.pos.z) < 260) this.tellGroup(by, `<b style="color:${by.palette.map}">${by.emblem} ${bossLabel(this.factions, B)}</b> of ${inSentence(by)} is out on the street ${this.g.story?.where(c.x, c.z) ?? ''}`, 'warn', c);
         return;
       }
-      if (!this.devLieutenant && !roll.chance(ltChance(L.chance[c.kind] ?? 0, heat))) return;
+      if (!this.devLieutenant && !c.leadBy && !roll.chance(ltChance(L.chance[c.kind] ?? 0, heat))) return;
       c.promote(a, L.powers);
       a.actor!.outfit = lieutenantOutfit(by, a.cit.seed);
       a.actor!.title = `${by.emblem} ${by.name} · ${L.title}`;
@@ -993,11 +993,13 @@ export class CrimeSystem {
    * game/sidekick): two or three of them round it, defending it like a hideout door. Null: none
    * could be posted (too many actors about, nobody to spawn).
    */
-  postGuards(at: { x: number; z: number; nx: number; nz: number }, faction: number, extra = 0): HideoutGuard | null {
+  postGuards(at: { x: number; z: number; nx: number; nz: number }, faction: number, extra = 0, opts: { lead?: 'boss' | 'lt'; size?: number } = {}): HideoutGuard | null {
     const f = this.factions.factions[faction];
     if (!f || this.collapsed(f.id) || this.actorCount >= ACTOR_BUDGET - 6) return null;
     const c = new HideoutGuard(this.world, hash32(this.g.settings.seed ^ (faction * 104729) ^ Math.floor(this.g.sky.hoursAbs * 4) ^ Math.round(at.x * 31 + at.z * 17)), at);
     c.extra = extra;
+    c.size = opts.size ?? 0;
+    c.leadBy = opts.lead ?? null;
     return this.begin(c, f) ? c : null;
   }
 

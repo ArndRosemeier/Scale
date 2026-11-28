@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.332 — 2026-11-28
+
+- **The lawless district's last blocks end with a fight.** The blocks deeper inside each have a lieutenant: you cannot free one until you beat him and his crew, who wait by a fire there once the block starts to give. The heart is held by the gang's boss in person, and it falls only when the boss does.
+- **Lookouts at the barricades.** One of the gang keeps watch in the gap of a barricade. If they see you, they whistle, and for a while more crews stand at the fires, with more people each.
+
 ## 0.331 — 2026-11-28
 
 - **Real palm trees** indoors, in the malls, the airport and the botanical garden's palm house. Each has a slim, ringed trunk that bends a little and a crown of arching, drooping fronds with narrow leaflets. Before, it was a pole with a few flat green boards on top.

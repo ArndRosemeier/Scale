@@ -225,6 +225,8 @@ export abstract class Crime {
   wasSubdued = false;
   /** The player's stopping it has been rewarded (on 'subdued', or at 'resolved'). */
   paid = false;
+  /** Who must lead it, set before it begins (CrimeSystem.enlist): the group's boss, or a lieutenant. */
+  leadBy: 'boss' | 'lt' | null = null;
   /** Where the police should go (moves with the criminals). */
   readonly hot = { x: 0, z: 0 };
   /** Lieutenants' powers (powers/Caster), by criminal. */
