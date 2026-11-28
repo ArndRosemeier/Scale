@@ -2,6 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.319 — 2026-11-28
+
+- **The lawless district now looks the part.** Where a street runs in from the free side a barricade stands across it: burnt-out cars and walls of pallets, sheet iron, drums and sandbags, with a gap to squeeze through on one pavement. Inside, wrecks sit at the kerb or slewed across a lane, fires burn in oil drums, and tyres and junk line the pavements. All of it is solid.
+- **Its streets are empty.** No car drives inside any more, and far fewer people walk in or out. Most street lamps there are dead, so at night the fire drums are the light.
+- **Police hold the line outside.** On the free side of a few ways in, a patrol car stands with its lights on behind two barriers.
+- A block you free loses its barricades and wrecks, and gets its lamps and its traffic back.
+
 ## 0.318 — 2026-11-28
 
 - **Hospitals.** The city's hospital now has real homes: a few big blocks across the city, each with a white **HOSPITAL** board and red cross over the door, an ambulance parked outside and a red **H** on the map once you have been near it.

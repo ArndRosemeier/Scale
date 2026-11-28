@@ -409,6 +409,8 @@ export class Pedestrians {
     if (this.outdoorShare < 1 && hashToFloat(hash32(c.seed * 31 + Math.floor(trip.depart * 60))) > (trip.mode === Mode.Walk ? this.outdoorShare : 1 - (1 - this.outdoorShare) * 0.5)) return;
     // Shelter in place: nobody sets out into a district under a civil-defence alert.
     if (this.shelter?.(ax, az, bx, bz)) return;
+    // Hardly anybody walks into or out of the lawless district (game/lawless/Look).
+    if (this.thin?.(c.seed, ax, az, bx, bz)) return;
     const route = this.buildRoute(ax, az, bx, bz);
     if (!route) return;
     const a = this.walker(c, route, dest);
@@ -477,6 +479,8 @@ export class Pedestrians {
   paceOf?: (c: Citizen) => number;
   /** A trip from a to b is not started (people stay where they are: an alert over the district). */
   shelter?: (ax: number, az: number, bx: number, bz: number) => boolean;
+  /** A citizen's trip from a to b is not made (hardly anybody walks the lawless district); `seed`: the citizen's. */
+  thin?: (seed: number, ax: number, az: number, bx: number, bz: number) => boolean;
 
   /** Street end (top of the stairs) of the nearest metro entrance within r, from the loaded cells. */
   entranceNear?: (x: number, z: number, r: number) => { x: number; z: number } | null;
