@@ -1292,6 +1292,21 @@ function placeLandmarkProps(plan: CellPlan, lm: Landmark, terrain: Terrain): voi
       for (let k = 0; k < 10; k++) put(r.pick([PropType.Bin, PropType.Bench, PropType.Kiosk]), r.range(-oa, oa), r.chance(0.5) ? -hv + 6 : hv - 6, face(0, 1), 3);
       break;
     }
+    case 'mall': {
+      // The car park: pairs of rows nose to nose either side of the walk up to the door, lamps between, trees along the street.
+      const fv = hv - 3 - L.d;
+      for (const su of [-1, 1]) {
+        for (let v = -hv + 6; v < fv - 9; v += 11.5) {
+          for (let u = 10; u < hu - 4; u += 2.8) for (const dv of [0, 5.2]) if (r.chance(0.6)) put(PropType.ParkedCar, su * u, v + dv, face(0, 1) + (dv ? Math.PI : 0), 1.2, 1, r.int(0, 1 << 20));
+          put(PropType.Lamp, su * (hu / 2 + 3), v + 2.6, 0, 1, 1, 1);
+        }
+        for (let u = 12; u < hu - 3; u += 12) put(PropType.Tree, su * u, -hv + 2.6, r.range(0, 6.28), 2, r.range(0.9, 1.1), 1);
+        put(PropType.Bench, su * 9, fv - 3, face(0, -1), 1.6);
+        put(PropType.Planter, su * 6.5, fv - 6, 0, 1.2);
+        put(PropType.Bin, su * 12, fv - 3, 0, 1);
+      }
+      break;
+    }
     case 'tower': case 'monument': case 'lighthouse': {
       const R = Math.min(hu, hv) - 5;
       const n = lm.kind === 'lighthouse' ? 3 : 10;

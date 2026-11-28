@@ -51,6 +51,21 @@ export function museumTheme(stone: PartMat, modern: boolean): Theme {
   };
 }
 
+/** A shopping mall's: polished pale stone, white walls, brushed metal, lit door frames. */
+export function mallTheme(): Theme {
+  return {
+    name: 'mall',
+    floor: mat(GRANITE, [1.08, 1.06, 1.02]),
+    walk: mat(GRANITE, [1.08, 1.06, 1.02]),
+    wall: mat(PLASTER, [1.05, 1.05, 1.05]),
+    trim: mat(METAL, [0.75, 0.76, 0.78]),
+    glass: mat(GLASS, [0.85, 0.95, 1.0]),
+    // (Door frames and screens: warm light.)
+    glow: mat(PANEL, [1.25, 1.1, 0.8], GLOW),
+    furniture: mat(PLASTER, [0.3, 0.3, 0.33]),
+  };
+}
+
 /** A glasshouse's: gravel paths, the plinth's brick, the frame's painted iron, wooden benches. */
 export function gardenTheme(frame: PartMat, plinth: PartMat): Theme {
   return {

@@ -20,6 +20,7 @@ import type { Landmark } from './landmarks';
 import { marvel } from './marvelParts';
 import { cathedral } from './cathedralParts';
 import { museum } from './museumParts';
+import { mall } from './mallParts';
 import { glasshouse } from './glasshouseParts';
 import { terminal } from './terminalParts';
 import { tower, lighthouse, fortress } from './lookoutParts';
@@ -1544,6 +1545,7 @@ export function landmarkParts(lm: Landmark, terrain: Terrain): LmPart[] {
     case 'glasshouse': glasshouse(k, lm, r); break;
     case 'airport': airport(k, lm, r); if (lm.road) road(k, lm.road); break;
     case 'marvel': marvel(k, lm, r); break;
+    case 'mall': mall(k, lm, r); break;
   }
   parts = k.parts;
   cache.set(lm, parts);

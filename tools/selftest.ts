@@ -3764,12 +3764,12 @@ section('walk-in landmarks', async () => {
   // (world/Collision: a hero's step is 0.5 m, slabs under 1.4 steps are ground only as decks.)
   const WALK_MIN_H = 0.7;
   const t0 = performance.now();
-  const count: Record<string, number> = { museum: 0, glasshouse: 0, airport: 0, tower: 0, lighthouse: 0, fortress: 0, twist: 0, helix: 0 };
+  const count: Record<string, number> = { museum: 0, glasshouse: 0, airport: 0, tower: 0, lighthouse: 0, fortress: 0, twist: 0, helix: 0, mall: 0 };
   const styles: Record<string, Set<number>> = Object.fromEntries(Object.keys(count).map((k) => [k, new Set<number>()]));
   const built: { lm: Landmark; terrain: Terrain; S: LandmarkSolids }[] = [];
   const NAME: Record<string, string[]> = { museum: ['classical museum', 'modern museum'], glasshouse: ['palm house', 'domed glasshouse', 'triple glasshouse'], airport: ['airport terminal', 'vaulted terminal', 'saw-tooth terminal'],
     tower: ['TV tower', 'lattice tower', 'glass tower'], lighthouse: ['lighthouse', 'lighthouse', 'lighthouse'], fortress: ['fortress keep', 'ruined keep'],
-    twist: ['', '', '', 'twisted tower'], helix: ['', 'helix tower'] };
+    twist: ['', '', '', 'twisted tower'], helix: ['', 'helix tower'], mall: ['shopping mall', 'shopping mall', 'shopping mall'] };
   // (The twisted tower is a marvel of style 3, the helix tower of style 1.)
   const kindOf = (l: Landmark) => (l.kind === 'marvel' && l.style === 3 ? 'twist' : l.kind === 'marvel' && l.style === 1 ? 'helix' : l.kind);
   const { landmarkDesign } = await import('../src/plan/designs');
@@ -3880,6 +3880,7 @@ section('walk-in landmarks', async () => {
   check(count.museum >= 3 && styles.museum.size === 2, `museums checked (${count.museum}, both styles)`);
   check(count.glasshouse >= 3 && styles.glasshouse.size === 3, `glasshouses checked (${count.glasshouse}, styles ${[...styles.glasshouse].join(', ')})`);
   check(count.airport >= 2, `airport terminals checked (${count.airport})`);
+  check(count.mall >= 5, `shopping malls checked (${count.mall})`);
   check(styles.tower.size === 3 && count.lighthouse >= 2 && styles.fortress.size === 2, `lookouts checked (towers ${count.tower}, styles ${[...styles.tower].join(', ')}; lighthouses ${count.lighthouse}; fortresses ${count.fortress}, styles ${[...styles.fortress].join(', ')})`);
   // Rooms: through each door, furnished for what they are (from the design the landmark was built from).
   const { landmarkRooms } = await import('../src/plan/designs');
@@ -3894,7 +3895,9 @@ section('walk-in landmarks', async () => {
     for (const room of landmarkRooms(lm) ?? []) {
       rooms++;
       // (The twisted and the helix tower's lobby has no lift: its desk and the lounge's holo table.)
-      const key = (kindOf(lm) === 'twist' || kindOf(lm) === 'helix') && room.fn === 'foyer' ? ['counter', 'holo'] : KEY[room.fn];
+      const key = (kindOf(lm) === 'twist' || kindOf(lm) === 'helix') && room.fn === 'foyer' ? ['counter', 'holo']
+        // (A mall's concourse has a fountain where a museum's hall has its statue.)
+        : lm.kind === 'mall' && room.fn === 'lobby' ? ['fountain', 'reception'] : KEY[room.fn];
       if (key && !key.every((k) => room.furniture.some((f) => f.kind === k)) && !(room.fn === 'garden' && key.some((k) => room.furniture.filter((f) => f.kind === k).length >= 3))) bare++;
       let blocked = 0, y = room.y;
       // (A security lane has no door: walk through each scanner arch from the check-in side.)

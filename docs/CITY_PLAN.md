@@ -1,6 +1,6 @@
 # City improvements and the pocket — plan
 
-Status: **the pocket, police stations, hospitals, fire stations and shop trades built** (v0.313, v0.316, v0.318, v0.321, v0.323, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+Status: **the pocket, police stations, hospitals, fire stations, shop trades and the shopping mall built** (v0.313, v0.316, v0.318, v0.321, v0.323, v0.325, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
 the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
 to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
 he has not ruled on yet.
@@ -93,9 +93,11 @@ Ambulances, fire engines and police cars come from nowhere today; the hospital i
    counters, vault door, advisers' desks, cash machine, safes in the back room), a jeweller (glass cases, a safe),
    a pharmacy, a bookshop or a bakery. Banks and jewellers are rare, and robbers and the heist go for them first.
    Still to come: signs outside that say which trade it is, a map mark for banks, the takings as pocket items.
-2. **The shopping mall**: one or two per city in the commercial districts, by city size. A landmark site with a
-   car park, a glazed atrium over two or three galleries, shop units on the filler, escalators, crowds by the
-   hour. Fights, hostage scenes and a monster indoors get a stage; the atrium roof breaks.
+2. **The shopping mall** *(built, v0.325, one level)*: one or two per city in the commercial districts, by city
+   size (none in the smallest). A landmark site with a car park in front; inside a tall concourse under a glass
+   roof, a cross arcade and four smaller arcades, about thirty shop units behind shop windows on the filler.
+   Still to come: an upper gallery with escalators, crowds by the hour, shop staff, the mall as a stage for
+   fights, hostage scenes and a monster indoors, an atrium roof that breaks, a map mark.
 3. **A vault job**: the boss operation that goes for the bank in the mall or on the high street, with the
    takings going through the pocket.
 
@@ -119,6 +121,11 @@ dumps first; new big visuals and anything touching performance get a GPU check.
 
 ## Built
 
+- **v0.325, arc B step 2: the shopping mall.** Landmark kind `mall` (`plan/landmarks`: `mallCount`, `mallDesign`,
+  placed after all other landmarks so none of them moves; the site's ground is sampled on a finer grid), the
+  building in `plan/mallParts.ts`, its rooms in `interior/fill/mall.ts` (the concourse and the cross arcade are
+  fixed spaces, the filler divides the four blocks), `DWall.windows` in the design emitter (shop fronts), the
+  car park in `siteZones` and `plan/cell.ts`.
 - **v0.323, arc B step 1: shop trades.** `InteriorGen.tradeOf`, the trades' items in `interior/fill/work.ts`, four new
   pieces in `InteriorBuilder` (displayCase, safe, vaultDoor, cashMachine), `CrimeSystem.shops` marks banks and
   jewellers `rich` (Robbery), `banks()` lists real banks first (heist).
