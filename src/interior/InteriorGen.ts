@@ -34,6 +34,7 @@ export type FurnKind =
   | 'diningTable' | 'chair' | 'kitchenRow' | 'fridge' | 'stove' | 'toilet' | 'bathtub' | 'sink' | 'shower'
   | 'desk' | 'officeChair' | 'monitor' | 'meetingTable' | 'shelf' | 'bookshelf' | 'plant' | 'floorLamp' | 'painting'
   | 'counter' | 'shopShelf' | 'rack' | 'cafeTable' | 'barCounter' | 'palletRack' | 'crate' | 'pew' | 'altar' | 'reception' | 'column' | 'clothesStack'
+  | 'displayCase' | 'safe' | 'vaultDoor' | 'cashMachine'
   | 'screen' | 'cooler' | 'mirror' | 'pendant' | 'coatRack' | 'mailboxes' | 'curtain' | 'tallMirror' | 'arcade' | 'clothesRail' | 'mannequin' | 'clothesShelf'
   // A starship's props (built as landmark parts by interior/design/props).
   | 'pod' | 'locker' | 'console' | 'holo' | 'stool' | 'bench' | 'planter' | 'table'
@@ -330,6 +331,21 @@ export function shopKindOf(b: BuildingDesc): number {
   return k % 3 === 1 && hash32(b.seed ^ 0x51c7e3) % 3 !== 0 ? k + 1 : k;
 }
 
+export type Trade = 'bank' | 'jeweller' | 'pharmacy' | 'bookshop' | 'bakery';
+/**
+ * The trade of a general store (docs/CITY_PLAN.md arc B): nearly half of the shops that are neither
+ * café, clothes shop nor arcade are a bank, a jeweller, a pharmacy, a bookshop or a bakery; the
+ * rest stay grocers. null: not a shop of that sort.
+ */
+export function tradeOf(b: BuildingDesc): Trade | null {
+  if (!(b.shopfront || b.use === 'retail') || b.eatery || b.service || b.landmark || b.style === 'church' || b.use === 'industrial' || b.use === 'parking') return null;
+  if (shopKindOf(b) % 3 !== 2 || isArcade(b)) return null;
+  const h = hash32(b.seed ^ 0x6b43a9b5) % 100;
+  // (A bank needs a hall: a small shop that would be one is a pharmacy.)
+  if (h < 4) return Math.abs(polyArea(b.poly)) >= 130 ? 'bank' : 'pharmacy';
+  return h < 8 ? 'jeweller' : h < 20 ? 'pharmacy' : h < 32 ? 'bookshop' : h < 47 ? 'bakery' : null;
+}
+
 /** (The layout before clothes shops were thinned out: arcades are picked from its general stores.) */
 function baseShopKind(b: BuildingDesc): number {
   const sk = (b.seed >>> 7) % 9;
@@ -391,7 +407,7 @@ export function planFloor(b: BuildingDesc, poly: Poly, floor: number, y: number,
   const use = b.use;
   const style = b.style;
   // Floors divided by the splitter with a theme (fill/split, fill/home, fill/work).
-  const work: Work | null = b.service && b.use === 'civic' ? 'office' : ground && (b.shopfront || use === 'retail') ? (shopKind % 3 === 0 ? 'cafe' : shopKind % 3 === 1 ? 'clothes' : 'grocery') : use === 'office' ? 'office' : null;
+  const work: Work | null = b.service && b.use === 'civic' ? 'office' : ground && (b.shopfront || use === 'retail') ? (shopKind % 3 === 0 ? 'cafe' : shopKind % 3 === 1 ? 'clothes' : tradeOf(b) ?? 'grocery') : use === 'office' ? 'office' : null;
   const split: Program | null = style === 'church' || use === 'industrial' || use === 'parking' || (ground && isArcade(b)) ? null
     : work ? workProgram(work, ground) : homeProgram(ground);
   // --- elevator core (multi-storey): shaft + landing at one end of the long axis

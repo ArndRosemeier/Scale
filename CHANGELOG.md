@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.323 — 2026-11-28
+
+- **More kinds of shop.** Nearly half of the general stores are now something else inside: a **bank** (teller counters, advisers' desks, a cash machine, a vault door at the back, safes in the back room), a **jeweller** (glass cases full of gold, a safe), a **pharmacy** (the counter in front of walls of shelves), a **bookshop** (book walls, aisles, reading chairs) or a **bakery** (a glass counter, bread shelves, a few tables).
+- **Robbers know where the money is.** Banks and jewellers are rare, and when one is in reach a robbery goes there more often than not. The Syndicate's heist takes a real bank when the neighbourhood has one.
+- The shop signs outside do not say which trade it is yet (docs/CITY_PLAN.md).
+
 ## 0.321 — 2026-11-28
 
 - **Fire stations.** A few per city, in low blocks and in warehouse halls out in the industrial and port districts: a red **FIRE STATION** board over the door, a fire engine parked outside and an **F** on the map once you have been near it.
