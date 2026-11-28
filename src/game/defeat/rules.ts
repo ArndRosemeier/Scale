@@ -48,18 +48,21 @@ export interface HospitalCandidate {
   alive: boolean;
   /** The plan made it a hospital (plan/services.ts). */
   hospital?: boolean;
+  /** A shop, café or restaurant on the ground floor: never the hospital (one would walk out of a café). */
+  shop?: boolean;
 }
 
 /** Could this building be a hospital (a solid, flat-roofed, mid-rise block)? */
 export function hospitalFit(b: HospitalCandidate): boolean {
   const h = b.top - b.base;
-  return b.alive && b.roof === 'flat' && h >= 14 && h <= 110 && b.area >= 380 && (b.use === 'office' || b.use === 'civic' || b.use === 'mixed');
+  return b.alive && !b.shop && b.roof === 'flat' && h >= 14 && h <= 110 && b.area >= 380 && (b.use === 'office' || b.use === 'civic' || b.use === 'mixed');
 }
 
 /**
  * The hospital for a defeat at (x, z): the nearest of the city's hospitals (plan/services.ts) that
  * is standing and not right here; with none loaded, one of the fitting blocks the seed flags (about
- * one in five); failing that any fitting block, failing that any standing building. -1: none loaded.
+ * one in five); failing that any fitting block, failing that any standing building. Never one with a
+ * shop or café on its ground floor while another will do. -1: none loaded.
  */
 export function pickHospital(c: HospitalCandidate[], x: number, z: number, seed: number): number {
   const dist = (b: HospitalCandidate) => Math.hypot(b.x - x, b.z - z);
@@ -79,6 +82,7 @@ export function pickHospital(c: HospitalCandidate[], x: number, z: number, seed:
   let i = best((b) => !!b.hospital && b.alive && b.top - b.base > 6);
   if (i < 0) i = best(flagged);
   if (i < 0) i = best(hospitalFit);
+  if (i < 0) i = best((b) => b.alive && !b.shop && b.top - b.base > 6);
   if (i < 0) i = best((b) => b.alive && b.top - b.base > 6);
   return i;
 }
