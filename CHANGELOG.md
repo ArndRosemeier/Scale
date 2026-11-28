@@ -2,11 +2,25 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.318 — 2026-11-28
+## 0.320 — 2026-11-28
 
 - **The loading bar is honest about shaders.** "Preparing shaders" was the last 3% of the bar and took about a third of the time. It now has the last 30%, moves while the shaders build, and says how many are ready.
 - **Shader preparation wastes less time (WebGPU).** While one shader's GPU pipeline was being compiled, the next shader waited; now the next ones are built meanwhile and all pipelines are awaited together at the end (`&waitpipes` gives the old behaviour to compare). Shaders that do not depend on the city (interiors, countryside trees, ambulances) start compiling while the first streets are still being built.
 - Admin: `nodeBuilds.list` in the console lists every GPU pipeline with its render state and owner (`&pipecode` keeps the shader text too), to find look-alike shaders.
+
+## 0.319 — 2026-11-28
+
+- **The lawless district now looks the part.** Where a street runs in from the free side a barricade stands across it: burnt-out cars and walls of pallets, sheet iron, drums and sandbags, with a gap to squeeze through on one pavement. Inside, wrecks sit at the kerb or slewed across a lane, fires burn in oil drums, and tyres and junk line the pavements. All of it is solid.
+- **Its streets are empty.** No car drives inside any more, and far fewer people walk in or out. Most street lamps there are dead, so at night the fire drums are the light.
+- **Police hold the line outside.** On the free side of a few ways in, a patrol car stands with its lights on behind two barriers.
+- A block you free loses its barricades and wrecks, and gets its lamps and its traffic back.
+
+## 0.318 — 2026-11-28
+
+- **Hospitals.** The city's hospital now has real homes: a few big blocks across the city, each with a white **HOSPITAL** board and red cross over the door, an ambulance parked outside and a red **H** on the map once you have been near it.
+- **The drones take you to a real hospital.** When you go down, the rescue drones fly you to the nearest of these, and you walk out of its door afterwards.
+- **Carry the injured to the hospital.** After a disaster you can carry someone injured to a hospital's door and press **E** to hand them over, for the same reward as the triage tent. While you carry someone, the nearest hospital is marked on the map and compass.
+- Inside, a hospital is plain offices for now; an emergency entrance and a ward come later (docs/CITY_PLAN.md). Admin: `dev.stations.hospitals()`.
 
 ## 0.317 — 2026-11-28
 

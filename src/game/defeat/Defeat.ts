@@ -188,7 +188,7 @@ export class Defeat {
       seen.add(b);
       const bb = b.bounds;
       list.push(b);
-      cand.push({ id: b.cell.id * 4096 + b.index, x: (bb[0] + bb[2]) / 2, z: (bb[1] + bb[3]) / 2, base: b.base, top: b.top, area: Math.abs(polyArea(b.poly)), use: b.desc.use, roof: b.desc.roof, alive: b.alive });
+      cand.push({ id: b.cell.id * 4096 + b.index, x: (bb[0] + bb[2]) / 2, z: (bb[1] + bb[3]) / 2, base: b.base, top: b.top, area: Math.abs(polyArea(b.poly)), use: b.desc.use, roof: b.desc.roof, alive: b.alive, hospital: b.desc.service === 'hospital' });
     }
     const i = pickHospital(cand, x, z, g.settings.seed);
     if (i < 0) {
