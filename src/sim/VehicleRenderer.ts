@@ -10,36 +10,14 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { G } from '../render/materials/globals';
 import { statusOf } from '../shared/status';
 import { WEBGPU } from '../render/gpuMode';
-import { GeoBatch } from '../render/geoInstances';
+import { makeInstBatch, type InstBatch } from '../render/geoInstances';
 
 const CAP = 160;
 const MOVE_RANGE = 420;
 const PARK_RANGE = 170;
 
-/**
- * One instanced batch. WebGL: an InstancedMesh. WebGPU: a GeoBatch, because three builds the node
- * shaders of every InstancedMesh separately (some 200 builds of this one material for the ~100
- * batches); through geometry attributes they all share one build (render/geoInstances.ts).
- */
-interface Batch {
-  object: THREE.Mesh;
-  geometry: THREE.BufferGeometry;
-  setMatrixAt(i: number, m: THREE.Matrix4): void;
-  /** Draw the first n instances; their matrices are uploaded. */
-  setCount(n: number): void;
-}
-
-function makeBatch(geometry: THREE.BufferGeometry, material: THREE.Material, cap: number): Batch {
-  if (WEBGPU) {
-    const b = new GeoBatch(geometry, material, cap);
-    return { object: b.mesh, geometry: b.geometry, setMatrixAt: (i, m) => b.setMatrixAt(i, m), setCount: (n) => b.setCount(n) };
-  }
-  const im = new THREE.InstancedMesh(geometry, material, cap);
-  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  im.count = 0;
-  im.frustumCulled = false;
-  return { object: im, geometry, setMatrixAt: (i, m) => im.setMatrixAt(i, m), setCount: (n) => { im.count = n; if (n) upload(im.instanceMatrix, n); } };
-}
+type Batch = InstBatch;
+const makeBatch = makeInstBatch;
 
 interface Bucket {
   model: VehicleModel;

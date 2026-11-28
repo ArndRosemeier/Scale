@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { Rng, hash2i, hashToFloat } from '../core/rng';
 import { Noise } from '../core/noise';
+import { singleInst } from '../render/geoInstances';
 import { WEBGPU, gpuKit } from '../render/gpuMode';
 import { clamp, smoothstep as smooth, lerp as mix, srgbToLinear as srgbToLin } from '../core/math';
 
@@ -1740,7 +1741,7 @@ export function vegetationWarmup(bark: THREE.Material, far: THREE.Material, leaf
     const k = mat.uuid + ':' + Object.keys(geo.attributes).sort().join(',');
     if (seen.has(k)) return;
     seen.add(k);
-    const im = new THREE.InstancedMesh(geo, mat, 1);
+    const im = singleInst(geo, mat).object;
     if (shadow) applyVegetationShadow(im);
     g.add(im);
   };

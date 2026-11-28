@@ -10,6 +10,7 @@
  * reads them (webgpu/fx.ts `geometryInstancing`). docs/WEBGPU_PORTING.md "Shared instancing".
  */
 import * as THREE from 'three';
+import { WEBGPU } from './gpuMode';
 
 export class GeoInstances {
   readonly mesh: THREE.Mesh;
@@ -73,7 +74,8 @@ export class GeoBatch {
   constructor(geometry: THREE.BufferGeometry, material: THREE.Material, readonly capacity: number) {
     const g = new THREE.InstancedBufferGeometry();
     g.index = geometry.index;
-    for (const n of Object.keys(geometry.attributes)) g.setAttribute(n, geometry.attributes[n]);
+    // (Not another batch's matrices, when made from a batch's geometry.)
+    for (const n of Object.keys(geometry.attributes)) if (!/^iM[0-3]$/.test(n)) g.setAttribute(n, geometry.attributes[n]);
     g.boundingBox = geometry.boundingBox;
     g.boundingSphere = geometry.boundingSphere;
     this.m = new Float32Array(capacity * 16);
@@ -97,3 +99,46 @@ export class GeoBatch {
     if (n > 0) { this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, n * 16); this.ib.needsUpdate = true; }
   }
 }
+
+
+/**
+ * A refilled instanced batch as the game uses it, whatever draws it: on WebGL an InstancedMesh,
+ * on WebGPU a GeoBatch (three's WebGPU renderer builds the node shaders of every InstancedMesh
+ * separately; cars, trees and street furniture were some 500 builds of a dozen shaders). The
+ * material must read iM0..iM3 on WebGPU (webgpu/fx.ts geometryInstancingCast, or its own nodes).
+ */
+export interface InstBatch {
+  object: THREE.Mesh;
+  geometry: THREE.BufferGeometry;
+  setMatrixAt(i: number, m: THREE.Matrix4): void;
+  /** Draw the first n instances; their matrices are uploaded. */
+  setCount(n: number): void;
+}
+
+export function makeInstBatch(geometry: THREE.BufferGeometry, material: THREE.Material, cap: number): InstBatch {
+  if (WEBGPU) {
+    const b = new GeoBatch(geometry, material, cap);
+    return { object: b.mesh, geometry: b.geometry, setMatrixAt: (i, m) => b.setMatrixAt(i, m), setCount: (n) => b.setCount(n) };
+  }
+  const im = new THREE.InstancedMesh(geometry, material, cap);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.count = 0;
+  im.frustumCulled = false;
+  return {
+    object: im, geometry, setMatrixAt: (i, m) => im.setMatrixAt(i, m),
+    setCount: (n) => {
+      im.count = n;
+      if (n) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceMatrix.needsUpdate = true; }
+    },
+  };
+}
+
+/** One instance at the identity (warm-up stand-ins, a single copy of a batch's model). */
+export function singleInst(geometry: THREE.BufferGeometry, material: THREE.Material, m: THREE.Matrix4 = _identity): InstBatch {
+  const b = makeInstBatch(geometry, material, 1);
+  b.setMatrixAt(0, m);
+  b.setCount(1);
+  return b;
+}
+
+const _identity = new THREE.Matrix4();

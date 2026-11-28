@@ -67,6 +67,11 @@ export const geoInstanceMatrix = () => mat4(attribute('iM0', 'vec4'), attribute(
  */
 export function geometryInstancingCast(mat: THREE.NodeMaterial): void {
   mat.positionNode = Fn((_, builder) => (builder.hasGeometryAttribute('iM0') ? geoInstanceMatrix().mul(vec4(positionLocal, 1.0)).xyz : positionLocal))();
+  geometryInstancingNormals(mat);
+}
+
+/** The normals' share of geometry instancing, for materials whose `positionNode` applies the matrix itself. */
+export function geometryInstancingNormals(mat: THREE.NodeMaterial): void {
   const pos = mat.setupPosition;
   mat.setupPosition = function (builder) {
     if (builder.hasGeometryAttribute('iM0') && builder.hasGeometryAttribute('normal')) normalLocal.assign(transformNormal(normalLocal, geoInstanceMatrix()));
