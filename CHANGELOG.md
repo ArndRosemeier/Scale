@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.319 — 2026-11-28
+
+- **Fire stations.** A few per city, in low blocks and in warehouse halls out in the industrial and port districts: a red **FIRE STATION** board over the door, a fire engine parked outside and an **F** on the map once you have been near it.
+- **Engines and ambulances come from somewhere.** A fire engine called to a burning facade or to get someone down from a roof now leaves from the nearest fire station, and the ambulances for a triage tent leave from the nearest hospital, when you are not looking at the place.
+- The stations have no engine bays or hose tower yet, and plain rooms inside (docs/CITY_PLAN.md). Admin: `dev.stations.fire()`.
+
 ## 0.318 — 2026-11-28
 
 - **Hospitals.** The city's hospital now has real homes: a few big blocks across the city, each with a white **HOSPITAL** board and red cross over the door, an ambulance parked outside and a red **H** on the map once you have been near it.

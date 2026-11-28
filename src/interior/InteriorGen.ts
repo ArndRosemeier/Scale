@@ -391,7 +391,7 @@ export function planFloor(b: BuildingDesc, poly: Poly, floor: number, y: number,
   const use = b.use;
   const style = b.style;
   // Floors divided by the splitter with a theme (fill/split, fill/home, fill/work).
-  const work: Work | null = b.service ? 'office' : ground && (b.shopfront || use === 'retail') ? (shopKind % 3 === 0 ? 'cafe' : shopKind % 3 === 1 ? 'clothes' : 'grocery') : use === 'office' ? 'office' : null;
+  const work: Work | null = b.service && b.use === 'civic' ? 'office' : ground && (b.shopfront || use === 'retail') ? (shopKind % 3 === 0 ? 'cafe' : shopKind % 3 === 1 ? 'clothes' : 'grocery') : use === 'office' ? 'office' : null;
   const split: Program | null = style === 'church' || use === 'industrial' || use === 'parking' || (ground && isArcade(b)) ? null
     : work ? workProgram(work, ground) : homeProgram(ground);
   // --- elevator core (multi-storey): shaft + landing at one end of the long axis

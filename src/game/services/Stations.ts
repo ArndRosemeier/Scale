@@ -1,7 +1,7 @@
 /**
  * Police stations and hospitals in the game (docs/CITY_PLAN.md arc A): the buildings
  * plan/services.ts picked, as places (hospitals: on the map, the injured can be carried to the door,
- * Rescues; the revival ward's building, Defeat). Known for the loaded part of the city only (like the arcades): the ones around the
+ * Rescues; the revival ward's building, Defeat; fire stations: on the map, engines leave from them). Known for the loaded part of the city only (like the arcades): the ones around the
  * hero are on the map, stolen goods can be handed in at the door (CrimeSystem), and patrol cars
  * answering a call leave from the nearest one (Police). The board over the door is future/Signs;
  * the patrol cars at the kerb are Game.addParked. A station inside the lawless district (game/lawless)
@@ -34,9 +34,12 @@ export class Stations {
   list: Station[] = [];
   /** Hospitals standing in the loaded part of the city. */
   hospitals: Station[] = [];
+  /** Fire stations standing in the loaded part of the city. */
+  fire: Station[] = [];
   private t = 0;
   private markKey = '';
   private hospKey = '';
+  private fireKey = '';
 
   constructor(private g: Game) {}
 
@@ -58,6 +61,14 @@ export class Stations {
       this.hospKey = hk;
       const name = hospitalName(this.g.settings.seed);
       this.g.map.setMarkers('hospital', this.hospitals.map((s): MapMarker => ({ x: s.x, z: s.z, color: '#ff5a5f', kind: 'badge', glyph: 'H', place: true, title: `${name} — the injured can be carried to the door (E)` })));
+    }
+    this.fire = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R)
+      .filter((b) => b.alive && b.desc.service === 'fire')
+      .map((ref) => ({ ref, ...stationDoor(ref) }));
+    const fk = this.fire.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
+    if (fk !== this.fireKey) {
+      this.fireKey = fk;
+      this.g.map.setMarkers('fire', this.fire.map((s): MapMarker => ({ x: s.x, z: s.z, color: '#ff8a3d', kind: 'badge', glyph: 'F', place: true, title: 'Fire station — the engines leave from here' })));
     }
     const key = this.list.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
     if (key === this.markKey) return;
@@ -83,6 +94,23 @@ export class Stations {
       if (!s.ref.alive) continue;
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+
+  /**
+   * Where an engine or ambulance called to (tx, tz) starts: the door of the nearest fire station /
+   * hospital within r that is not right there and not in the hero's view; null: from anywhere.
+   */
+  depart(kind: 'fire' | 'hospital', tx: number, tz: number, r = 700): { x: number; z: number } | null {
+    const P = this.g.player.pos;
+    let best: Station | null = null, bd = r;
+    for (const s of kind === 'fire' ? this.fire : this.hospitals) {
+      if (!s.ref.alive) continue;
+      const d = Math.hypot(s.x - tx, s.z - tz);
+      if (d < 60 || d >= bd) continue;
+      if (Math.hypot(s.x - P.x, s.z - P.z) < 200 && this.g.crime?.visible(s.x, 1, s.z)) continue;
+      bd = d; best = s;
     }
     return best;
   }
