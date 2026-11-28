@@ -7,6 +7,7 @@ Every push raises the version by 0.001. Newest first.
 - **The lawless district's houses show it too.** Most shops there are boarded up, sheet after sheet of plywood over the windows, and the gang that rules the district has sprayed its name beside the doors of the other houses.
 - **Its kerbs are nearly empty.** Most parked cars inside are gone, and some of those that are left stand there burnt out.
 - A block you free gets its shop windows, clean walls and parked cars back.
+- **Crews hold the fires.** Inside the district the gang's people stand round many of the burning drums, more of them the deeper you go. Come close and they go for you. Beat a crew and its block slips a little further out of the gang's hands.
 
 ## 0.324 — 2026-11-28
 

@@ -993,10 +993,11 @@ export class CrimeSystem {
    * game/sidekick): two or three of them round it, defending it like a hideout door. Null: none
    * could be posted (too many actors about, nobody to spawn).
    */
-  postGuards(at: { x: number; z: number; nx: number; nz: number }, faction: number): HideoutGuard | null {
+  postGuards(at: { x: number; z: number; nx: number; nz: number }, faction: number, extra = 0): HideoutGuard | null {
     const f = this.factions.factions[faction];
     if (!f || this.collapsed(f.id) || this.actorCount >= ACTOR_BUDGET - 6) return null;
-    const c = new HideoutGuard(this.world, hash32(this.g.settings.seed ^ (faction * 104729) ^ Math.floor(this.g.sky.hoursAbs * 4)), at);
+    const c = new HideoutGuard(this.world, hash32(this.g.settings.seed ^ (faction * 104729) ^ Math.floor(this.g.sky.hoursAbs * 4) ^ Math.round(at.x * 31 + at.z * 17)), at);
+    c.extra = extra;
     return this.begin(c, f) ? c : null;
   }
 

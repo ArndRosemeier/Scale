@@ -68,6 +68,8 @@ export class LawlessLook {
   private solids: Obstacle[] = [];
   private grid = new Map<number, Obstacle[]>();
   private fires: { x: number; y: number; z: number; seed: number }[] = [];
+  /** The fire drums standing now (the crews gather at them: Lawless.crews). */
+  get fireSpots(): readonly { x: number; y: number; z: number; seed: number }[] { return this.fires; }
   private netVer = -1;
   private dirty = true;
   private wait = 0;

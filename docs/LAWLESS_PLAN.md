@@ -86,7 +86,12 @@ A zone of seven blocks is about 25 stopped crimes.
      kerb burnt out. A freed block gets its cars, windows and clean walls back.
    - **The people** moved to step 3: crews at the fires are the crews that fight, and the
      officers at the checkpoints come with them.
-3. **The fight for it.** Crews that go for the hero on sight inside (more so the more the hero
+3. **The fight for it.** First part (v0.325): **crews at the fires.** Members of the ruling
+   group stand at six of ten fire drums near the hero (`Lawless.crews`, at most two crews at once,
+   posted out of sight; they are hideout guards, `CrimeSystem.postGuards`), two or three at the
+   edge, one more per ring. They square up at 16 m and fight. A crew the hero beats counts as a
+   crime stopped in that block, and its drum stays empty for ten game hours. Still to come:
+   Crews that go for the hero on sight inside (more so the more the hero
    has hurt them). Lookouts at the entrances. More and better-armed crews by ring. A lieutenant
    per inner block and the boss in the heart, so the last blocks end with a fight and not with a
    count. Good deeds for the few residents count more. A freed block visibly fills with street
