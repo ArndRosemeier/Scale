@@ -19,6 +19,7 @@ import type { Obstacle } from '../../world/Collision';
 import { createInstancedVehicleGeometry, vehicleModel, type VehicleKind } from '../../props/vehicles';
 import { oilDrum, fireDrum, tyreStack, pallet, junkWall, boards } from '../../props/lawless';
 import { buildingBase, doorBayOf } from '../../build/buildingLayout';
+import type { BuildingDesc } from '../../plan/building';
 import { barrier } from '../../props/aftermath';
 import { lightPool } from '../../render/lightPool';
 import { makeInstBatch, type InstBatch } from '../../render/geoInstances';
@@ -29,7 +30,9 @@ import { planDressing, type DressItem, type Dressing } from './dressing';
 
 type BatchKind = 'wreck0' | 'wreck1' | 'wreck2' | 'junk' | 'drum' | 'fire' | 'tyres' | 'pallet' | 'policeCar' | 'wheel' | 'barrier' | 'board';
 /** How far a tag stands off the footprint's edge (the wall's face is a little outside it). */
-const TAG_LIFT = 0.25;
+const TAG_LIFT = 0.1;
+
+interface Front { ax: number; az: number; ux: number; uz: number; nx: number; nz: number; bays: number; bayW: number; door: number; dx: number; dz: number; y0: number }
 const WRECKS: [VehicleKind, number][] = [['sedan', 0], ['hatch', 1], ['van', 0]];
 const CAP: Record<BatchKind, number> = { wreck0: 300, wreck1: 300, wreck2: 240, junk: 260, drum: 160, fire: 200, tyres: 300, pallet: 200, policeCar: 8, wheel: 32, barrier: 16, board: 3000 };
 
@@ -42,6 +45,8 @@ export const LOOK = {
   shopsBoarded: 0.85, windowsBoarded: 0.8,
   /** Tags per door of a house without a shop (either side), and the most tags drawn. */
   tagChance: 0.7, maxTags: 4000,
+  /** Houses measured for the first time per planning pass (each costs a terrain and a ground query). */
+  frontsPerPass: 400,
 };
 
 interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
@@ -243,6 +248,25 @@ export class LawlessLook {
     }
   }
 
+  private fronts = new WeakMap<object, Front | null>();
+
+  /** A house's street front: its door, its bays and which way is out (null: no front to dress). */
+  private frontOf(d: BuildingDesc): Front | null {
+    if (d.floors <= 0) return null;
+    const g = this.g, p = d.poly, n = p.length >> 1, i = d.front % n, j = (i + 1) % n;
+    const ax = p[i * 2], az = p[i * 2 + 1], ex = p[j * 2] - ax, ez = p[j * 2 + 1] - az;
+    const len = Math.hypot(ex, ez);
+    if (len < 3) return null;
+    const ux = ex / len, uz = ez / len;
+    // (Footprints wind either way: out is the side of the front edge that is not the house.)
+    const flip = pointInPoly(p, ax + ex * 0.5 + uz * 0.4, az + ez * 0.5 - ux * 0.4) ? -1 : 1;
+    const nx = uz * flip, nz = -ux * flip;
+    const bays = Math.max(1, Math.round(len / d.bay)), bayW = len / bays, door = doorBayOf(d.seed, bays);
+    const dx = ax + ux * (door + 0.5) * bayW, dz = az + uz * (door + 0.5) * bayW;
+    if (!g.world.standable(dx + nx * 3, dz + nz * 3)) return null;
+    return { ax, az, ux, uz, nx, nz, bays, bayW, door, dx, dz, y0: buildingBase(d, g.terrain).base };
+  }
+
   private tagGroup = new THREE.Group();
   private tagCount = 0;
   private boardCount = 0;
@@ -262,24 +286,23 @@ export class LawlessLook {
     const f = L.rulerFaction, graffiti = g.crime?.graffiti;
     const quads: number[][] = [[], [], []];
     const B = this.batches.get('board')!;
+    let budget = LOOK.frontsPerPass;
     for (const b of g.world.buildingsIn(Z.x - R, Z.z - R, Z.x + R, Z.z + R)) {
       const d = b.desc;
-      if (!b.alive || d.floors <= 0) continue;
-      const p = d.poly, n = p.length >> 1, i = d.front % n, j = (i + 1) % n;
-      const ax = p[i * 2], az = p[i * 2 + 1], ex = p[j * 2] - ax, ez = p[j * 2 + 1] - az;
-      const len = Math.hypot(ex, ez);
-      if (len < 3) continue;
-      const ux = ex / len, uz = ez / len;
-      // (Footprints wind either way: out is the side of the front edge that is not the house.)
-      const flip = pointInPoly(p, ax + ex * 0.5 + uz * 0.4, az + ez * 0.5 - ux * 0.4) ? -1 : 1;
-      const nx = uz * flip, nz = -ux * flip;
-      const bays = Math.max(1, Math.round(len / d.bay)), bayW = len / bays, door = doorBayOf(d.seed, bays);
-      const dx = ax + ux * (door + 0.5) * bayW, dz = az + uz * (door + 0.5) * bayW;
-      if (!this.held(dx + nx * 2, dz + nz * 2) || !g.world.standable(dx + nx * 3, dz + nz * 3)) continue;
+      if (!b.alive) continue;
+      // (Measured once per house: the look is planned again whenever a block streams in.)
+      let F = this.fronts.get(b);
+      if (F === undefined) {
+        // (A few hundred at a time: a district that loads at once fills in over some seconds.)
+        if (budget-- <= 0) { this.dirty = true; continue; }
+        F = this.frontOf(d); this.fronts.set(b, F);
+      }
+      if (!F || !this.held(F.dx + F.nx * 2, F.dz + F.nz * 2)) continue;
+      const { ax, az, ux, uz, nx, nz, bays, bayW, door, dx, dz, y0 } = F;
       const u = (k: number) => hashToFloat(hash32(d.seed + k * 7919));
-      const y0 = buildingBase(d, g.terrain).base;
       if (d.shopfront || d.use === 'retail') {
-        if (u(1) >= LOOK.shopsBoarded) continue;
+        // (Places to eat keep their windows: their terraces are still out.)
+        if (d.eatery || u(1) >= LOOK.shopsBoarded) continue;
         const yaw = Math.atan2(nx, nz);
         for (let k = 0; k < bays && B.n < B.cap; k++) {
           if (k === door || u(10 + k) >= LOOK.windowsBoarded) continue;
@@ -309,7 +332,11 @@ export class LawlessLook {
       if (!Q.length) return;
       const k = Q.length / 14, pos = new Float32Array(k * 12), nor = new Float32Array(k * 12), uv = new Float32Array(k * 8), idx: number[] = [];
       for (let q = 0; q < k; q++) {
-        for (let c = 0; c < 4; c++) { pos.set(Q.slice(q * 14 + c * 3, q * 14 + c * 3 + 3), q * 12 + c * 3); nor.set([Q[q * 14 + 12], 0, Q[q * 14 + 13]], q * 12 + c * 3); }
+        for (let c = 0; c < 4; c++) {
+          const o = q * 12 + c * 3, i = q * 14 + c * 3;
+          pos[o] = Q[i]; pos[o + 1] = Q[i + 1]; pos[o + 2] = Q[i + 2];
+          nor[o] = Q[q * 14 + 12]; nor[o + 2] = Q[q * 14 + 13];
+        }
         uv.set([0, 0, 1, 0, 1, 1, 0, 1], q * 8);
         idx.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3);
       }
