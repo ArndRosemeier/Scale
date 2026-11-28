@@ -46,7 +46,7 @@ export const LOOK = {
   /** Tags per door of a house without a shop (either side), and the most tags drawn. */
   tagChance: 0.7, maxTags: 4000,
   /** Houses measured for the first time per planning pass (each costs a terrain and a ground query). */
-  frontsPerPass: 200,
+  frontsPerPass: 50,
 };
 
 interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
@@ -77,6 +77,7 @@ export class LawlessLook {
   get fireSpots(): readonly { x: number; y: number; z: number; seed: number }[] { return this.fires; }
   private netVer = -1;
   private sig = '';
+  private more = false;
   private dirty = true;
   private wait = 0;
 
@@ -116,7 +117,12 @@ export class LawlessLook {
     });
     g.net.noCars = (eid) => this.plan.inside.has(eid);
     // (The services' own cars at their stations stay.)
-    g.parkedHide = (v) => v.kind !== 'police' && v.kind !== 'firetruck' && v.kind !== 'ambulance' && this.held(v.x, v.z) && hashToFloat(hash32(v.id ^ 0x51ed)) < LOOK.parkedGone;
+    g.parkedHide = (v) => {
+      // (Asked for every parked car whenever a block comes or goes: answered once per car and plan.)
+      let h = this.hid.get(v);
+      if (h === undefined) { h = v.kind !== 'police' && v.kind !== 'firetruck' && v.kind !== 'ambulance' && this.held(v.x, v.z) && hashToFloat(hash32(v.id ^ 0x51ed)) < LOOK.parkedGone; this.hid.set(v, h); }
+      return h;
+    };
     this.group.add(this.tagGroup);
     g.peds.thin = (seed, ax, az, bx, bz) => (this.held(ax, az) || this.held(bx, bz)) && hashToFloat(hash32(seed ^ 0x1a77)) < LOOK.fewerWalks;
   }
@@ -141,7 +147,8 @@ export class LawlessLook {
   private watched: Set<number> | null = null;
 
   /** A block was freed (or a save loaded): plan again. */
-  invalidate(): void { this.dirty = true; }
+  invalidate(): void { this.dirty = true; this.hid = new WeakMap(); }
+  private hid = new WeakMap<object, boolean>();
 
   get stats(): Dressing['stats'] & { items: number; solids: number; insideEdges: number; boards: number; tags: number } {
     return { ...this.plan.stats, items: this.plan.items.length, solids: this.solids.length, insideEdges: this.plan.inside.size, boards: this.boardCount, tags: this.tagCount };
@@ -150,6 +157,8 @@ export class LawlessLook {
   update(dt: number): void {
     const g = this.g;
     this.wait -= dt;
+    // (More houses to measure: only the houses again, not the whole plan.)
+    if (this.more && this.wait <= 0 && !this.dirty) { this.wait = 0.4; this.more = false; this.houses(); }
     if ((this.dirty || g.net.version !== this.netVer) && this.wait <= 0) {
       this.wait = 1.5;
       this.netVer = g.net.version;
@@ -303,15 +312,16 @@ export class LawlessLook {
    */
   private houses(): void {
     const g = this.g, L = g.city?.lawless, Z = L?.zone;
-    for (const m of this.tagGroup.children) (m as THREE.Mesh).geometry.dispose();
-    this.tagGroup.clear();
+    for (const m of this.tagMeshes) if (m) m.visible = false;
     this.tagCount = this.boardCount = 0;
+    const B = this.batches.get('board')!;
+    B.n = 0;
+    B.mesh.setCount(0);
     if (!Z || !L) return;
     let R = 0;
     for (const i of Z.cells) R = Math.max(R, Math.hypot(g.macro.cells[i].centroid[0] - Z.x, g.macro.cells[i].centroid[1] - Z.z) + g.macro.cells[i].radius);
     const f = L.rulerFaction, graffiti = g.crime?.graffiti;
     const quads: number[][] = [[], [], []];
-    const B = this.batches.get('board')!;
     let budget = LOOK.frontsPerPass;
     for (const b of g.world.buildingsIn(Z.x - R, Z.z - R, Z.x + R, Z.z + R)) {
       const d = b.desc;
@@ -320,7 +330,7 @@ export class LawlessLook {
       let F = this.fronts.get(b);
       if (F === undefined) {
         // (A few hundred at a time: a district that loads at once fills in over some seconds.)
-        if (budget-- <= 0) { this.dirty = true; continue; }
+        if (budget-- <= 0) { this.more = true; continue; }
         F = this.frontOf(d); this.fronts.set(b, F);
       }
       if (!F || !this.held(F.dx + F.nx * 2, F.dz + F.nz * 2)) continue;
@@ -353,28 +363,36 @@ export class LawlessLook {
         }
       }
     }
+    B.mesh.setCount(B.n);
+    if (B.n) for (const A of [B.paint, B.state]) { A.clearUpdateRanges(); A.addUpdateRange(0, B.n * A.itemSize); A.needsUpdate = true; }
     if (!f || !graffiti) return;
     quads.forEach((Q, v) => {
-      if (!Q.length) return;
-      const k = Q.length / 14, pos = new Float32Array(k * 12), nor = new Float32Array(k * 12), uv = new Float32Array(k * 8), idx: number[] = [];
-      for (let q = 0; q < k; q++) {
-        for (let c = 0; c < 4; c++) {
-          const o = q * 12 + c * 3, i = q * 14 + c * 3;
-          pos[o] = Q[i]; pos[o + 1] = Q[i + 1]; pos[o + 2] = Q[i + 2];
-          nor[o] = Q[q * 14 + 12]; nor[o + 2] = Q[q * 14 + 13];
-        }
-        uv.set([0, 0, 1, 0, 1, 1, 0, 1], q * 8);
-        idx.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3);
+      // (The three meshes are made once and refilled: a new mesh would be a new shader build on WebGPU.)
+      let m = this.tagMeshes[v];
+      if (!m) {
+        const cap = LOOK.maxTags, geo = new THREE.BufferGeometry(), uv = new Float32Array(cap * 8), idx = new Uint32Array(cap * 6);
+        for (let q = 0; q < cap; q++) { uv.set([0, 0, 1, 0, 1, 1, 0, 1], q * 8); idx.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6); }
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cap * 12), 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cap * 12), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        geo.setIndex(new THREE.BufferAttribute(idx, 1));
+        m = this.tagMeshes[v] = new THREE.Mesh(geo, graffiti.tagMaterial(f, v));
+        m.renderOrder = 2;
+        m.frustumCulled = false;
+        m.name = 'lawless:tags';
+        this.tagGroup.add(m);
       }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      geo.setIndex(idx);
-      const m = new THREE.Mesh(geo, graffiti.tagMaterial(f, v));
-      m.renderOrder = 2;
-      m.name = 'lawless:tags';
-      this.tagGroup.add(m);
+      const k = Math.min(LOOK.maxTags, Q.length / 14), P = m.geometry.getAttribute('position') as THREE.BufferAttribute, N = m.geometry.getAttribute('normal') as THREE.BufferAttribute;
+      const pos = P.array as Float32Array, nor = N.array as Float32Array;
+      for (let q = 0; q < k; q++) for (let c = 0; c < 4; c++) {
+        const o = q * 12 + c * 3, i = q * 14 + c * 3;
+        pos[o] = Q[i]; pos[o + 1] = Q[i + 1]; pos[o + 2] = Q[i + 2];
+        nor[o] = Q[q * 14 + 12]; nor[o + 1] = 0; nor[o + 2] = Q[q * 14 + 13];
+      }
+      for (const A of [P, N]) { A.clearUpdateRanges(); A.addUpdateRange(0, k * 12); A.needsUpdate = true; }
+      m.geometry.setDrawRange(0, k * 6);
+      m.visible = k > 0;
     });
   }
+  private tagMeshes: THREE.Mesh[] = [];
 }
