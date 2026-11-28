@@ -78,6 +78,7 @@ Its open items are consolidated here one PR at a time.
 | Two villain groups at war | `hostileGroups(F, a, b)` in `game/factions/Factions.ts` | Comparing archetype `rivals` lists |
 | Change how two villain groups feel about each other | `feud(R, a, b, d)` (both ways); the hourly drift is `driftGroups` (CrimeSystem.groupHours); saved by `saveGroupRelations` | `R.set` on one direction only, or a flag of your own |
 | Should someone run from a threat? | `menaceNear(R, from, x, y, z, threats, sameSide?)` + `scatterReach(height)` in `game/factions/relations.ts` (crimes: `CrimeWorld.menace`, the crew scatters in `Crime.lookRound`) | A distance check of your own against `threats.actors()` |
+| Is this street in the lawless district (no police, no calls, no heat)? | `g.city.lawless.heldAt(x, z)` (`game/lawless`, `docs/LAWLESS_PLAN.md`); for police numbers `g.city.presenceAt(x, z)` already gives 0 there | A crime-index threshold of your own (`index > 0.6`): rough streets still have some police, lawless ones none, and a freed block is rough for a while but lawful |
 
 ## Telling the hero (the tracker)
 

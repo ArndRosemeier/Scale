@@ -100,6 +100,8 @@ export class Beat {
     for (const c of H.crimes()) {
       if (!c.active || !c.committed || c.criminals.every((a) => !a.alive)) continue;
       if (this.pairs.some((p) => p.job === c)) continue;
+      // Not into the lawless district (no presence at all there).
+      if (H.presence(c.hot.x, c.hot.z) <= 0) continue;
       let best: Pair | null = null, bd = BEAT.respondR;
       for (const p of this.pairs) {
         if (p.job || !p.officers[0]) continue;
@@ -114,7 +116,7 @@ export class Beat {
       if (!H.police.covered(c)) H.police.call(c, 4);
     }
     if (H.wanted() > 0) {
-      for (const p of this.pairs) if (!p.job && p.officers[0] && Math.hypot(p.officers[0].x - P.x, p.officers[0].z - P.z) < BEAT.playerR) { p.job = 'player'; p.idleT = 0; }
+      if (H.presence(P.x, P.z) > 0) for (const p of this.pairs) if (!p.job && p.officers[0] && Math.hypot(p.officers[0].x - P.x, p.officers[0].z - P.z) < BEAT.playerR) { p.job = 'player'; p.idleT = 0; }
     }
     // Come in: as many pairs as the area's presence asks for.
     const want = beatPairs(H.presence(P.x, P.z));
