@@ -2,10 +2,17 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.326 — 2026-11-28
+## 0.327 — 2026-11-28
 
 - **Trees and street furniture behind you are no longer drawn (WebGPU).** Until now every tree within 1.5 km and every lamp, bench and bin within a few hundred metres was drawn each frame, wherever the camera looked: on a street about 60% of their triangles were outside the view. Now the graphics card itself tests each of them against the view and its distance every frame and draws only the ones that can be seen, or whose shadow can fall into the picture. Nothing is refilled any more when you move or turn, so trees also change between the detailed model and the far one at exactly their distance instead of in steps. The picture is the same (compared at several views: a handful of pixels differ). WebGL, and graphics cards without indirect draws, draw them as before; `?propcull=0` does too, to compare.
 - Under the hood: the culling is `@futuremagic/instances` from the shared AssetGenerator packages (`vendor/futuremagic/instances`, with `core`), used by `src/props/PropDraws.ts`. Furniture colours and lamp states ride in the free entries of each prop's matrix, since the culling packs matrices only; the traffic lights, whose phase changes all the time, stay in their own small batches. `preview-propdraws.html?gpu=webgpu` is a test field for it.
+
+## 0.326 — 2026-11-28
+
+- **The lawless district's houses show it too.** Most shops there are boarded up, sheet after sheet of plywood over the windows, and the gang that rules the district has sprayed its name beside the doors of the other houses.
+- **Its kerbs are nearly empty.** Most parked cars inside are gone, and some of those that are left stand there burnt out.
+- A block you free gets its shop windows, clean walls and parked cars back.
+- **Crews hold the fires.** Inside the district the gang's people stand round many of the burning drums, more of them the deeper you go. Come close and they go for you. Beat a crew and its block slips a little further out of the gang's hands.
 
 ## 0.325 — 2026-11-28
 
