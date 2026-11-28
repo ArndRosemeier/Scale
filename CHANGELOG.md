@@ -2,9 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.328 — 2026-11-28
+## 0.329 — 2026-11-28
 
 - **Fixed: half-second freezes in the first minute and a half after loading.** The lawless district's wall tags were rebuilt from scratch every time a block finished loading. They are now made once and refilled.
+
+## 0.328 — 2026-11-28
+
+- **A city block no longer loads and unloads in turn while you stand still.** The streamer keeps the nearest blocks that fit its memory budget, and counted a block it had not loaded yet with a guess. When the last block that fitted was heavier than the guess, it was over the budget once loaded, was unloaded three seconds later, fitted again by the guess and was built again: a hitch of about 0.1 s every few seconds, for as long as you stood there (seen in the lawless district at seed 42, size 0.4). Now an unloaded block is remembered at its real weight, and a block already loaded may pass the budget by a tenth before it goes.
 
 ## 0.327 — 2026-11-28
 
