@@ -1,5 +1,6 @@
 /**
- * People inside the landmarks one can walk into (the town hall and the cathedral), near the player.
+ * People inside the landmarks one can walk into (the town hall, the cathedral and the shopping
+ * malls), near the player.
  *
  * Who is in there when follows the hour (HALL_HOURS): the cathedral has its priest from morning to
  * evening, services at nine and at six (the pews fill, the priest at the altar, servers in the
@@ -8,6 +9,10 @@
  * clerks at the information desk and the counter, people asking there and waiting on the
  * benches, visitors in the hall and on the galleries, the mayor and an aide in the office,
  * council sessions in the chamber, weddings in the wedding room; a porter at the desk at night.
+ *
+ * A shopping mall (plan/mallWays) has staff beside every counter and behind the information desk
+ * from half past eight, shoppers from nine to eight (busiest at lunch and after work) at the goods,
+ * the shop windows, the fountain, on the benches and the café stools, and a guard at the desk at night.
  *
  * They are indoor people (PedAgent.inside) marked `hall`: the street layer leaves them alone and
  * this layer walks them along the landmark's nav graph (plan/landmarkParts LmInterior): in from a
@@ -24,6 +29,7 @@ import type { WorldIndex } from '../world/WorldIndex';
 import type { Landmark } from '../plan/landmarks';
 import { landmarkInterior, type LmInterior, type SpotWho } from '../plan/landmarkParts';
 import { hash32, hashCombine, hashToFloat } from '../core/rng';
+import { MinHeap } from '../core/heap';
 import type { EquipmentVisuals, ItemVisual } from '../items/types';
 import { cityOutfit } from '../humanoid/client/wardrobe';
 
@@ -51,6 +57,9 @@ const GET_UP = 9;
 /** The hours (game) of each landmark: who is due, from what share of their spots. */
 export const HALL_HOURS = {
   cathedral: { open: [7, 21], priest: [7, 20], services: [[9, 10], [18, 19]] as [number, number][], pews: 0.45, visitors: 14, praying: 4 },
+  // A shopping mall: staff a little before and after the doors, shoppers through the day (busiest
+  // at lunch and after work), a guard at the information desk at night.
+  mall: { open: [9, 20], staff: [8.5, 20.5], visitors: 28, clerks: 18, share: 0.16, asking: 0.3 },
   townhall: { open: [8, 18], mayor: [9, 17], sessions: [[10, 12], [14, 16]] as [number, number][], weddings: [[11, 12], [13, 14], [15, 16]] as [number, number][], visitors: 9, waiting: 0.35, asking: 0.6, council: 0.75, guests: 0.65 },
 };
 
@@ -73,6 +82,7 @@ interface Hall {
   index: number;
   ins: LmInterior;
   church: boolean;
+  mall: boolean;
   on: boolean;
   guests: Set<Guest>;
   /** Who holds each spot. */
@@ -147,12 +157,12 @@ export class LandmarkCrowds {
 
   constructor(private d: HallDeps) {
     (d.macro.landmarks ?? []).forEach((lm, index) => {
-      if (lm.kind !== 'cathedral' && lm.kind !== 'townhall') return;
+      if (lm.kind !== 'cathedral' && lm.kind !== 'townhall' && lm.kind !== 'mall') return;
       const ins = landmarkInterior(lm, d.terrain);
       if (!ins || !ins.exits.length) return;
       const adj = ins.links.map((l, i) => l.map((to) => ({ to, d: Math.hypot(ins.nav[to * 3] - ins.nav[i * 3], ins.nav[to * 3 + 1] - ins.nav[i * 3 + 1], ins.nav[to * 3 + 2] - ins.nav[i * 3 + 2]) })));
       this.halls.push({
-        lm, index, ins, church: lm.kind === 'cathedral', on: false, guests: new Set(), taken: ins.spots.map(() => null), adj,
+        lm, index, ins, church: lm.kind === 'cathedral', mall: lm.kind === 'mall', on: false, guests: new Set(), taken: ins.spots.map(() => null), adj,
         arriveT: 0, n: 0, desk: ins.spots.findIndex((s) => s.who === 'clerk'),
       });
     });
@@ -170,7 +180,7 @@ export class LandmarkCrowds {
   }
 
   /** Just inside the door of the first landmark of a kind, facing in (dev.halls.go). */
-  door(kind: 'cathedral' | 'townhall'): { x: number; y: number; z: number; yaw: number } | null {
+  door(kind: 'cathedral' | 'townhall' | 'mall'): { x: number; y: number; z: number; yaw: number } | null {
     const h = this.halls.find((x) => x.lm.kind === kind);
     if (!h) return null;
     const [x, y, z] = this.nodeAt(h, h.ins.exits[0].node);
@@ -227,7 +237,16 @@ export class LandmarkCrowds {
     const w = new Map<HallRole, number>(), hr = this.hour, S = h.ins.spots;
     const count = (who: SpotWho) => S.reduce((n, s) => n + (s.who === who ? 1 : 0), 0);
     if (this.d.standing && this.d.standing(h.index) < 0.85) return w;
-    if (h.church) {
+    if (h.mall) {
+      const M = HALL_HOURS.mall;
+      // (Not every counter is staffed: people are what costs most to draw, so the mall keeps to a few dozen.)
+      if (hourIn(hr, M.staff)) w.set('clerk', Math.min(M.clerks, count('clerk')));
+      if (hourIn(hr, M.open)) {
+        const busy = hr < 11 ? 0.45 : hr < 12 ? 0.7 : hr < 14 ? 1 : hr < 17 ? 0.75 : hr < 19 ? 1 : 0.5;
+        w.set('visitor', Math.round(Math.min(M.visitors, count('visitor') * M.share) * busy));
+        w.set('client', Math.round(count('client') * M.asking * busy));
+      } else if (!hourIn(hr, M.staff) && h.desk >= 0) w.set('porter', 1);
+    } else if (h.church) {
       const C = HALL_HOURS.cathedral;
       // (The faithful come a little early.)
       const service = C.services.some(([a, b]) => hourIn(hr, [a - 0.25, b]));
@@ -293,10 +312,11 @@ export class LandmarkCrowds {
     let due = 0;
     for (const [role, n] of want) due += Math.max(0, n - (have.get(role) ?? 0));
     for (const [role, n] of want) {
-      let k = n - (have.get(role) ?? 0);
+      let k = n - (have.get(role) ?? 0), miss = 0;
       while (k-- > 0) {
         if (!fill && h.arriveT > 0) return;
-        if (!this.add(h, role, fill)) break;
+        // (One that cannot come is no reason for the rest of the staff to stay away.)
+        if (!this.add(h, role, fill)) { if (++miss >= 3) break; continue; }
         if (!fill) h.arriveT = (ARRIVE_EVERY / Math.min(5, 1 + due / 6)) * (0.4 + hashToFloat(hash32(h.n * 31 + 7)) * 1.2);
       }
     }
@@ -326,7 +346,8 @@ export class LandmarkCrowds {
    */
   private citizen(h: Hall, role: HallRole, spot: number): Citizen | null {
     const staff = !NEW_EACH_TIME.has(role), key = role === 'clerk' || role === 'councillor' || role === 'server' ? spot : 0;
-    for (let k = 0; k < 8; k++) {
+    // (Staff are grown-ups of working age, a quarter of the town: look a little longer for one.)
+    for (let k = 0; k < (staff ? 24 : 8); k++) {
       const seed = staff ? hash32(hashCombine(hashCombine(h.lm.seed, ROLE_SEED[role]), key * 131 + k)) : hash32(hashCombine(hashCombine(h.lm.seed ^ 0x4a11, this.day), h.n * 977 + k));
       const c = this.d.pop.synthetic(seed);
       if (c.role === Role.Child && (staff || role === 'guest' || role === 'bride' || role === 'partner' || hashToFloat(seed) < 0.6)) continue;
@@ -345,10 +366,18 @@ export class LandmarkCrowds {
     // The priest at a service: behind the altar (the first priest spot); the porter: the desk.
     if (role === 'priest' && HALL_HOURS.cathedral.services.some((s) => hourIn(this.hour, s)) && free.includes(S.findIndex((s) => s.who === 'priest'))) return S.findIndex((s) => s.who === 'priest');
     if (role === 'porter') return free.includes(h.desk) ? h.desk : -1;
+    // The mall's information desk is staffed first.
+    if (role === 'clerk' && h.mall && free.includes(h.desk)) return h.desk;
     // Visitors mostly stand and look (a pew now and then).
     if (role === 'visitor' && h.church) {
       const look = free.filter((i) => S[i].who === 'visitor');
       if (look.length && hashToFloat(hash32(key + 3)) < 0.75) return look[hash32(key) % look.length];
+    }
+    // Shoppers sit down now and then (a café, a bench): a few seats among hundreds of things to look at.
+    if (role === 'visitor' && h.mall) {
+      const seats = free.filter((i) => S[i].sit), look = free.filter((i) => !S[i].sit);
+      const pick = seats.length && (!look.length || hashToFloat(hash32(key + 5)) < 0.4) ? seats : look;
+      return pick[hash32(key) % pick.length];
     }
     return free[hash32(key) % free.length];
   }
@@ -460,14 +489,17 @@ export class LandmarkCrowds {
   /** Nav points from a to b (Dijkstra on the small graph), a excluded. */
   private route(h: Hall, a: number, b: number): number[] {
     if (a === b) return [];
+    // (A heap: a mall's ways have a thousand points.)
     const n = h.adj.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+    const open = new MinHeap();
     dist[a] = 0;
-    for (;;) {
-      let u = -1;
-      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
-      if (u < 0 || u === b) break;
+    open.push(0, a);
+    while (open.size) {
+      const u = open.pop();
+      if (done[u]) continue;
+      if (u === b) break;
       done[u] = 1;
-      for (const { to, d } of h.adj[u]) if (dist[u] + d < dist[to]) { dist[to] = dist[u] + d; prev[to] = u; }
+      for (const { to, d } of h.adj[u]) if (dist[u] + d < dist[to]) { dist[to] = dist[u] + d; prev[to] = u; open.push(dist[to], to); }
     }
     if (prev[b] < 0) return [];
     const out: number[] = [];

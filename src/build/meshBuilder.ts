@@ -156,7 +156,7 @@ export class MeshBuilder {
     if (faces & 32) { const n = N(0, -1); face([P(hx, -hy, -hz), P(-hx, -hy, -hz), P(-hx, hy, -hz), P(hx, hy, -hz)], [n[0], 0, n[1]], hx * 2, hy * 2); }
   }
 
-  /** Box between two points (a beam), with square section of half-size r (horizontal/vertical frame). */
+  /** Box between two points (a beam), with square section of half-size r (horizontal/vertical frame: a sloped one comes out level, so use a strut for slopes). */
   beam(ax: number, ay: number, az: number, bx: number, by: number, bz: number, hw: number, hh: number): void {
     const dx = bx - ax, dz = bz - az;
     const L = Math.hypot(dx, by - ay, dz);

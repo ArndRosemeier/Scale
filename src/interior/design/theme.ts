@@ -9,7 +9,8 @@ export type PropName = 'pod' | 'locker' | 'console' | 'holo' | 'table' | 'stool'
   | 'case' | 'statue' | 'bigStatue' | 'seat' | 'painting' | 'reception'
   | 'palm' | 'tree' | 'fern' | 'flowerBed' | 'cactus' | 'rock' | 'fountain'
   | 'checkDesk' | 'scanner' | 'belt' | 'gateDesk' | 'seatRow' | 'board'
-  | 'telescope' | 'liftDoor' | 'spiralStair' | 'lens' | 'throne' | 'longTable' | 'banner' | 'armour' | 'fireplace';
+  | 'telescope' | 'liftDoor' | 'spiralStair' | 'lens' | 'throne' | 'longTable' | 'banner' | 'armour' | 'fireplace'
+  | 'tellers' | 'vaultDoor' | 'cashMachine';
 
 export interface Theme {
   name: string;

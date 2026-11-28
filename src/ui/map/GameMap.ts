@@ -20,6 +20,7 @@ import { cityClass } from '../../world/settings';
 import { STATION_HALF, ENTRANCE_L } from '../../plan/cell';
 import { MapItem } from '../../stream/protocol';
 import { LANDMARK_KIND_NAME } from '../../plan/landmarks';
+import { HALL_HOURS } from '../../sim/LandmarkCrowds';
 import { isTouch } from '../touch';
 import { clamp } from '../../core/math';
 import { isAction } from '../../game/keybinds';
@@ -39,7 +40,7 @@ export interface MapMarker {
   z: number;
   /** CSS colour. */
   color: string;
-  /** core: glowing diamond; alert: ring with "!"; dot: plain dot; faint: a small see-through dot (people you met; not on the compass); pin: the player's own marker; zone: a ring of radius `r`; landmark: a star badge (named on the full map); badge: a round badge with `glyph` (places to visit, like arcades; not on the compass). */
+  /** core: glowing diamond; alert: ring with "!"; dot: plain dot; faint: a small see-through dot (people you met; not on the compass); pin: the player's own marker; zone: a ring of radius `r`; landmark: a star badge, or `glyph` ('bag' = a drawn shopping bag), named on the full map; badge: a round badge with `glyph` (places to visit, like arcades; not on the compass). */
   kind: 'core' | 'alert' | 'dot' | 'faint' | 'pin' | 'zone' | 'landmark' | 'badge' | 'shard';
   /** A badge's symbol. */
   glyph?: string;
@@ -184,7 +185,11 @@ export class GameMap {
     this.layers = loadJSON<MapLayers>(LAYERS_KEY, { metro: true, buildings: true, labels: true, sewers: false, crime: true, turf: true });
     this.tiles = new MapTiles(this.world, this.layers);
     // Landmarks: a star badge each, named on the full map, in the tooltip and on the compass.
-    this.setMarkers('landmarks', (game.macro.landmarks ?? []).map((l) => ({ x: l.x, z: l.z, color: '#b5562a', kind: 'landmark' as const, title: `${l.name} — ${LANDMARK_KIND_NAME[l.kind]}` })));
+    // Malls: a teal shopping-bag badge with their opening hours.
+    const hours = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`, M = HALL_HOURS.mall.open;
+    this.setMarkers('landmarks', (game.macro.landmarks ?? []).map((l): MapMarker => l.kind === 'mall'
+      ? { x: l.x, z: l.z, color: '#1f9e8f', kind: 'landmark', glyph: 'bag', place: true, title: `${l.name} — shopping mall, open ${hours(M[0])} to ${hours(M[1])}` }
+      : { x: l.x, z: l.z, color: '#b5562a', kind: 'landmark', title: `${l.name} — ${LANDMARK_KIND_NAME[l.kind]}` }));
     this.miniOn = loadJSON(MINI_KEY, { on: true }).on;
     game.skyline.onBatch = (cells, rec, counts, map, off) => { this.tiles.invalidate(this.world.addBatch(cells, rec, counts, map, off)); this.miniKey = ''; };
     const ts = performance.now();
@@ -926,8 +931,16 @@ export class GameMap {
         } else if (m.kind === 'landmark') {
           g.beginPath(); g.arc(0, 0, r * 0.95, 0, Math.PI * 2); g.fillStyle = m.color; g.fill();
           g.lineWidth = 1.5; g.strokeStyle = '#ffffff'; g.stroke();
-          g.fillStyle = '#ffffff'; g.font = `700 ${full ? 11 : 8}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText('★', 0, 0.5);
+          g.fillStyle = '#ffffff';
+          if (m.glyph === 'bag') {
+            // A shopping bag: body and handle (fonts lack a dependable bag symbol).
+            const b = r * 0.42;
+            g.fillRect(-b, -b * 0.35, b * 2, b * 1.6);
+            g.beginPath(); g.arc(0, -b * 0.35, b * 0.6, Math.PI, 0); g.lineWidth = Math.max(1.2, b * 0.35); g.strokeStyle = '#ffffff'; g.stroke();
+          } else {
+            g.font = `700 ${full ? 11 : 8}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(m.glyph ?? '★', 0, 0.5);
+          }
           // Its name beside it on the full map (with the names layer on).
           if (full && this.layers.labels && m.title) {
             const name = m.title.split(' — ')[0];

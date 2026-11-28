@@ -2,6 +2,20 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.331 — 2026-11-28
+
+- **Real palm trees** indoors, in the malls, the airport and the botanical garden's palm house. Each has a slim, ringed trunk that bends a little and a crown of arching, drooping fronds with narrow leaflets. Before, it was a pole with a few flat green boards on top.
+- A smaller crowd in the malls, so the frame rate holds up: not every counter is staffed, and there are a few fewer shoppers (about 60 people at the busiest time instead of 90). The information desk is always staffed first.
+
+## 0.330 — 2026-11-28
+
+- **Life in the mall.** Malls now have a second floor: another ring of shops upstairs, reached by a pair of escalators from the concourse onto a bridge across it. Galleries with glass rails run round the open middle, so you can look down on the fountain and the palms.
+- **Shoppers by the hour.** Malls open at 9 and close at 8. The shoppers arrive in the morning, are busiest at lunchtime and in the late afternoon, and thin out towards closing. They browse the racks and glass cases, look in the shop windows, wait at the counters, sit on the benches and in the cafés, and ride up to the shops upstairs. Staff stand behind every shop counter and at the information desk. At night only the porter is left.
+- **A bank among the shops.** One of the bigger units is a bank, under a gold sign: tellers behind a glass screen, a round vault door at the back, cash machines by the door and advisers' desks.
+- **Malls on the map.** A teal shopping-bag badge shows each mall, with its opening hours when you point at it.
+- The escalators don't move yet: walk up them.
+- The town hall's golden handrail on its staircase now follows the stairs. Before, it hung level in the air halfway up.
+
 ## 0.329 — 2026-11-28
 
 - **Fixed: half-second freezes in the first minute and a half after loading.** The lawless district's wall tags were rebuilt from scratch every time a block finished loading. They are now made once and refilled.

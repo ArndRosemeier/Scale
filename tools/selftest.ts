@@ -3774,6 +3774,8 @@ section('walk-in landmarks', async () => {
   const kindOf = (l: Landmark) => (l.kind === 'marvel' && l.style === 3 ? 'twist' : l.kind === 'marvel' && l.style === 1 ? 'helix' : l.kind);
   const { landmarkDesign } = await import('../src/plan/designs');
   let climbs = 0, helices = 0;
+  let mallWays = 0;
+  const mallWaysBad: string[] = [];
   for (const [seed, size] of [[1, 0.8], [7, 0.8], [11, 0.8], [2, 0.8], [10, 0.8], [6, 0.8], [9, 0.8], [5, 0.8], [1, 1]] as const) {
     const terrain = new Terrain(makeProfile({ seed, size }));
     const macro = buildMacroPlan(terrain);
@@ -3785,6 +3787,15 @@ section('walk-in landmarks', async () => {
       styles[kind].add(lm.style);
       built.push({ lm, terrain, S });
       const ins = landmarkInterior(lm, terrain)!;
+      if (kind === 'mall') {
+        // Its people's ways (plan/mallWays): clear, on the floor, all reachable; staff at most counters.
+        const ways = auditWays(lm, ins, S, terrain), staff = ins.spots.filter((p) => p.who === 'clerk').length, shoppers = ins.spots.filter((p) => p.who === 'visitor').length;
+        const shops = (landmarkDesign(lm)?.rooms ?? []).filter((r) => r.fn === 'shop' || r.fn === 'cafe').length;
+        // (Upstairs too: shops round the galleries, reached up the escalators.)
+        const upstairs = ins.spots.filter((p) => p.y > lm.base + 3).length;
+        if (ways.bad.length || staff < shops * 0.6 || shoppers < 120 || upstairs < 60) mallWaysBad.push(`${lm.name}: ${ways.bad.length} bad (${ways.bad.slice(0, 2).join('; ')}), ${staff} staff for ${shops} shops, ${shoppers} shoppers' spots, ${upstairs} upstairs`);
+        mallWays++;
+      }
       // Walk a polyline of world points from height y: biggest step up and down, blocked samples.
       const walk = (pts: [number, number][], y: number) => {
         let up = 0, down = 0, blocked = 0;
@@ -3881,6 +3892,7 @@ section('walk-in landmarks', async () => {
   check(count.glasshouse >= 3 && styles.glasshouse.size === 3, `glasshouses checked (${count.glasshouse}, styles ${[...styles.glasshouse].join(', ')})`);
   check(count.airport >= 2, `airport terminals checked (${count.airport})`);
   check(count.mall >= 5, `shopping malls checked (${count.mall})`);
+  check(mallWays >= 5 && !mallWaysBad.length, `shopping malls: people's ways and spots in ${mallWays} (${mallWaysBad.join(' | ') || 'all clear'})`);
   check(styles.tower.size === 3 && count.lighthouse >= 2 && styles.fortress.size === 2, `lookouts checked (towers ${count.tower}, styles ${[...styles.tower].join(', ')}; lighthouses ${count.lighthouse}; fortresses ${count.fortress}, styles ${[...styles.fortress].join(', ')})`);
   // Rooms: through each door, furnished for what they are (from the design the landmark was built from).
   const { landmarkRooms } = await import('../src/plan/designs');
@@ -3897,7 +3909,9 @@ section('walk-in landmarks', async () => {
       // (The twisted and the helix tower's lobby has no lift: its desk and the lounge's holo table.)
       const key = (kindOf(lm) === 'twist' || kindOf(lm) === 'helix') && room.fn === 'foyer' ? ['counter', 'holo']
         // (A mall's concourse has a fountain where a museum's hall has its statue.)
-        : lm.kind === 'mall' && room.fn === 'lobby' ? ['fountain', 'reception'] : KEY[room.fn];
+        : lm.kind === 'mall' && room.fn === 'lobby' ? ['fountain', 'reception']
+        // (The mall's bank: the teller counter.)
+        : room.fn === 'shop' && room.furniture.some((f) => f.kind === 'tellers') ? ['tellers', 'vaultDoor'] : KEY[room.fn];
       if (key && !key.every((k) => room.furniture.some((f) => f.kind === k)) && !(room.fn === 'garden' && key.some((k) => room.furniture.filter((f) => f.kind === k).length >= 3))) bare++;
       let blocked = 0, y = room.y;
       // (A security lane has no door: walk through each scanner arch from the check-in side.)
@@ -3921,7 +3935,8 @@ section('walk-in landmarks', async () => {
 });
 
 // People in the landmarks (sim/LandmarkCrowds): who is there by the hour, nobody inside a wall or
-// floating, they walk their ways, a scare empties the building, at night the town hall's porter.
+// floating, they walk their ways, a scare empties the building, at night the town hall's porter
+// and the mall's guard.
 section('people in the landmarks', async () => {
   const t0 = performance.now();
   const { RoadNet } = await import('../src/sim/RoadNet');
@@ -3944,8 +3959,11 @@ section('people in the landmarks', async () => {
   };
   const ours = () => peds.agents.filter((a) => a.alive && a.hall);
   const roles = (lm: Landmark) => halls.report().find((h) => h.name === lm.name)?.people ?? {};
-  for (const lm of macro.landmarks.filter((l) => l.kind === 'cathedral' || l.kind === 'townhall')) {
-    const day = 3 * 24, hour = lm.kind === 'cathedral' ? 9.5 : 10.5;
+  const kinds = new Set<string>();
+  const firstMall = macro.landmarks.find((l) => l.kind === 'mall');
+  for (const lm of macro.landmarks.filter((l) => l.kind === 'cathedral' || l.kind === 'townhall' || l === firstMall)) {
+    kinds.add(lm.kind);
+    const day = 3 * 24, hour = lm.kind === 'cathedral' ? 9.5 : lm.kind === 'mall' ? 12.5 : 10.5;
     let wall = 0, lost = 0, n = 0;
     run(lm, day + hour, 90, () => {
       for (const a of ours()) {
@@ -3957,13 +3975,20 @@ section('people in the landmarks', async () => {
       }
     });
     const r = roles(lm), count = ours().length;
-    const staff = lm.kind === 'cathedral' ? (r.priest ?? 0) === 1 && (r.faithful ?? 0) >= 10 && (r.server ?? 0) >= 1 : (r.clerk ?? 0) >= 2 && (r.councillor ?? 0) >= 3 && (r.mayor ?? 0) === 1;
+    const staff = lm.kind === 'cathedral' ? (r.priest ?? 0) === 1 && (r.faithful ?? 0) >= 10 && (r.server ?? 0) >= 1
+      : lm.kind === 'mall' ? (r.clerk ?? 0) >= 12 && (r.visitor ?? 0) >= 20 && (r.client ?? 0) >= 3
+      : (r.clerk ?? 0) >= 2 && (r.councillor ?? 0) >= 3 && (r.mayor ?? 0) === 1;
     const walking = ours().filter((a) => a.state === PState.Walk).length, seated = ours().filter((a) => a.state === PState.Sit).length;
-    check(count >= 15 && staff && wall === 0 && lost === 0 && seated > 3, `landmark people: the ${lm.kind} at ${Math.floor(hour)}:30 (${count} people: ${Object.entries(r).map(([k, v]) => `${v} ${k}`).join(', ')}; ${seated} seated, ${walking} walking; ${wall} of ${n} samples in a wall, ${lost} off the floor)`);
+    // (In the mall some are upstairs: up the escalators to the galleries' shops.)
+    const upstairs = ours().filter((a) => a.y > lm.base + 3).length, up = lm.kind !== 'mall' || upstairs >= 5;
+    // (The mall's crowd is smaller and keeps moving between shops: fewer sitting at any moment.)
+    check(count >= 15 && staff && wall === 0 && lost === 0 && seated >= (lm.kind === 'mall' ? 2 : 4) && up, `landmark people: the ${lm.kind} at ${Math.floor(hour)}:30 (${count} people: ${Object.entries(r).map(([k, v]) => `${v} ${k}`).join(', ')}; ${seated} seated, ${walking} walking${lm.kind === 'mall' ? `, ${upstairs} upstairs` : ''}; ${wall} of ${n} samples in a wall, ${lost} off the floor)`);
     // A blast nearby: everyone runs out (and away down the street: here they just vanish at the steps).
     for (const a of ours()) a.fear = 1.2;
-    run(lm, day + hour + 0.03, 40);
-    check(ours().filter((a) => a.inside).length === 0, `landmark people: a scare empties the ${lm.kind} (${ours().length} still inside after 40 s)`);
+    // (The mall is big, with shops upstairs: the far ones are a hundred metres from the door.)
+    const scareS = lm.kind === 'mall' ? 75 : 40;
+    run(lm, day + hour + 0.03, scareS);
+    check(ours().filter((a) => a.inside).length === 0, `landmark people: a scare empties the ${lm.kind} (${ours().length} still inside after ${scareS} s${ours().length ? ': ' + ours().slice(0, 8).map((a) => `${(a.y - lm.base).toFixed(1)} m up`).join('; ') : ''})`);
     // Night (come back to it): the cathedral closed and empty, the town hall's porter at the desk.
     run(lm, day + 26.5, 1, undefined, true);
     run(lm, day + 26.5, 30);
@@ -3986,6 +4011,7 @@ section('people in the landmarks', async () => {
       check(close <= pairs * 0.02, `landmark people: leaving the cathedral after the service, ${close} of ${pairs} near pairs inside each other (closer than 0.15 m)`);
     }
   }
+  check(kinds.has('mall'), `landmark people: a shopping mall checked (${[...kinds].join(', ')})`);
   console.log(`landmark people: ${(performance.now() - t0).toFixed(0)} ms`);
 });
 

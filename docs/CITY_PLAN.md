@@ -1,6 +1,6 @@
 # City improvements and the pocket — plan
 
-Status: **the pocket, police stations, hospitals, fire stations, shop trades and the shopping mall built** (v0.313, v0.316, v0.318, v0.321, v0.323, v0.325, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+Status: **the pocket, police stations, hospitals, fire stations, shop trades and the shopping mall built** (v0.313, v0.316, v0.318, v0.321, v0.323, v0.325, v0.330, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
 the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
 to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
 he has not ruled on yet.
@@ -93,11 +93,12 @@ Ambulances, fire engines and police cars come from nowhere today; the hospital i
    counters, vault door, advisers' desks, cash machine, safes in the back room), a jeweller (glass cases, a safe),
    a pharmacy, a bookshop or a bakery. Banks and jewellers are rare, and robbers and the heist go for them first.
    Still to come: signs outside that say which trade it is, a map mark for banks, the takings as pocket items.
-2. **The shopping mall** *(built, v0.325, one level)*: one or two per city in the commercial districts, by city
+2. **The shopping mall** *(built, v0.325; life in it v0.330)*: one or two per city in the commercial districts, by city
    size (none in the smallest). A landmark site with a car park in front; inside a tall concourse under a glass
    roof, a cross arcade and four smaller arcades, about thirty shop units behind shop windows on the filler.
-   Still to come: an upper gallery with escalators, crowds by the hour, shop staff, the mall as a stage for
-   fights, hostage scenes and a monster indoors, an atrium roof that breaks, a map mark.
+   v0.330: a second floor of shops round galleries and a bridge over the concourse, two escalators, shoppers by
+   the hour and shop staff, a bank unit, a map mark. Still to come: the mall as a stage for fights, hostage
+   scenes and a monster indoors, an atrium roof that breaks, moving escalator steps.
 3. **A vault job**: the boss operation that goes for the bank in the mall or on the high street, with the
    takings going through the pocket.
 
@@ -121,6 +122,12 @@ dumps first; new big visuals and anything touching performance get a GPU check.
 
 ## Built
 
+- **v0.330, arc B step 2b: life in the mall.** Upstairs in `plan/mallParts.ts` (a second `fillStorey` with the
+  galleries and the bridge as fixed spaces round two wells, glass rails, deck slabs, the escalators as step boxes
+  with side panels and struts for handrails); people's ways and spots per floor from the design in
+  `plan/mallWays.ts`; `LandmarkCrowds` mall hours (`HALL_HOURS.mall`: shoppers by the hour, clerks, the night
+  porter); the bank unit in `interior/fill/mall.ts` (props `tellers`, `vaultDoor`, `cashMachine`); a shopping-bag
+  badge with opening hours on the map (`GameMap`).
 - **v0.325, arc B step 2: the shopping mall.** Landmark kind `mall` (`plan/landmarks`: `mallCount`, `mallDesign`,
   placed after all other landmarks so none of them moves; the site's ground is sampled on a finer grid), the
   building in `plan/mallParts.ts`, its rooms in `interior/fill/mall.ts` (the concourse and the cross arcade are

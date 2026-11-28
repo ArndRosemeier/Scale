@@ -45,7 +45,9 @@ export type FurnKind =
   // An airport's.
   | 'checkDesk' | 'scanner' | 'belt' | 'gateDesk' | 'seatRow' | 'board'
   // The lookouts'.
-  | 'telescope' | 'liftDoor' | 'spiralStair' | 'lens' | 'throne' | 'longTable' | 'banner' | 'armour' | 'fireplace';
+  | 'telescope' | 'liftDoor' | 'spiralStair' | 'lens' | 'throne' | 'longTable' | 'banner' | 'armour' | 'fireplace'
+  // A mall's bank (with the house banks' vault door and cash machine).
+  | 'tellers';
 
 export interface Room {
   type: RoomType;
