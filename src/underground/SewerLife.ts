@@ -336,7 +336,7 @@ export class SewerLife {
     const col: [number, number, number] = [0.5, 0.85, 0.32];
     if (S.mode === 'splat') {
       const fade = Math.max(0, 1 - S.t / 3);
-      for (const q of S.drops) this.slimes.blob(q.x, S.y, q.z, q.r, 1.2, 0.5, 0, col, 0.45 * fade);
+      for (const q of S.drops) this.slimes.blob(q.x, S.y, q.z, q.r, 1.2, 0.5, 0, col, 0.45 * fade, false);
       return;
     }
     const w = S.mode === 'flee' ? Math.sin(S.t * 13) : S.mode === 'ooze' ? Math.sin(S.t * 3) : Math.sin(S.t * 1.5) * 0.3;
@@ -351,7 +351,7 @@ export class SewerLife {
     const glow = S.mode === 'freeze' || S.mode === 'flee' ? 0.32 : 0.55;
     this.slimes.blob(x, S.y, z, S.r, sx, sy, S.yaw, col, glow);
     // What it carries: a small glowing thing on top (not while it squeezes away).
-    if (S.mode === 'ooze' || S.mode === 'freeze') this.slimes.blob(x, S.y + S.r * 1.2 * sy, z, 0.04, 1, 1, 0, [1, 0.85, 0.5], 1.2);
+    if (S.mode === 'ooze' || S.mode === 'freeze') this.slimes.blob(x, S.y + S.r * 1.3 * sy, z, 0.04, 1, 1, 0, [1, 0.85, 0.5], 1.2, false);
   }
 }
 

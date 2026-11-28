@@ -141,3 +141,8 @@ compile a second shader variant at the first draw (seconds, no three.js program 
 Point and spot lights come from the shared pool (`lightPool.want` / `wantSpot` in
 `src/render/lightPool.ts`), never `new THREE.PointLight` in game code: every light is written out
 in every lit shader, and Arnd's rule is that no shader may take more than 0.1 s to compile on his PC.
+
+Every slime (the colonies, the sewers' lone ones, the Lumen, the Murk) is drawn through a
+`SlimeBatch` (`src/underground/slimeLook.ts`): `begin`, `put` per slime, `end`. No slime code
+builds its own meshes or materials; a new kind of slime is a new look there. All bodies share the
+one unlit `slimeMaterial` (twin: `slimeNodeMaterial`).

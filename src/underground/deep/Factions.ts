@@ -15,10 +15,11 @@
  *
  * Agents exist only in the areas near the player (spawned from the war's state, dropped when far);
  * they walk on the field's floors, turn aside at rock, follow the waypoint graph between places.
- * Two instanced batches each (shell, core): Lumen blobs and spiked Murk.
+ * Drawn through slimeLook.ts: the Lumen soft (their council, guards and sentries crowned with
+ * glowing stalks), the Murk spined tar (brutes, jailers and the Maw horned).
  */
 import * as THREE from 'three';
-import { blobGeometry } from '../Slimes';
+import { SlimeBatch } from '../slimeLook';
 import type { DeepField } from './field';
 import type { DeepPlan, NavNode } from './plan';
 import { LUMEN_COL, MURK_COL } from './mesher';
@@ -129,7 +130,9 @@ const ROLE: Record<Role, { r: [number, number]; hp: number; speed: number; dmg: 
   breacher: { r: [0.32, 0.5], hp: 2.6, speed: 3.2, dmg: 4 },
 };
 
-const MAX = 420;
+const MAX = 420, MAX_HEAVY = 160;
+/** Who wears the crown of stalks (Lumen) and the horns (Murk). */
+const ELDER: ReadonlySet<Role> = new Set<Role>(['council', 'guard', 'sentry']), HEAVY: ReadonlySet<Role> = new Set<Role>(['brute', 'jailer', 'maw']);
 /** Murk notice the player within (m), give up beyond, drop a Lumen for the player within; Lumen strangers hide within. */
 const AGGRO = 24, LEASH = 40, SWITCH = 10, SHY = 9;
 /** Sentries: shoot at Murk within (m), every so many seconds, a bolt's damage (and splash); hand to hand within. */
@@ -143,11 +146,11 @@ export class Factions {
   readonly drops: Drop[] = [];
   private spits: Spit[] = [];
   private bolts: Bolt[] = [];
-  private lShell: THREE.InstancedMesh;
-  private lCore: THREE.InstancedMesh;
-  private mShell: THREE.InstancedMesh;
-  private mCore: THREE.InstancedMesh;
-  private mEyes: THREE.InstancedMesh;
+  /** The looks: Lumen, their elders, Murk, their heavy ones. */
+  private softB = new SlimeBatch('soft', MAX);
+  private elderB = new SlimeBatch('elder', MAX_HEAVY);
+  private murkB = new SlimeBatch('murk', MAX);
+  private bruteB = new SlimeBatch('brute', MAX_HEAVY);
   private nextId = 1;
   private frame = 0;
   time = 0;
@@ -159,23 +162,7 @@ export class Factions {
   stats = { lumen: 0, murk: 0, fights: 0, kills: 0, spits: 0, bolts: 0, boltHits: 0 };
 
   constructor(readonly host: FactionHost) {
-    const g = blobGeometry();
-    const mg = spikedGeometry();
-    const shellMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false });
-    const coreMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
-    const murkShell = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92 });
-    this.lCore = new THREE.InstancedMesh(g, coreMat, MAX);
-    this.lShell = new THREE.InstancedMesh(g, shellMat, MAX);
-    this.mShell = new THREE.InstancedMesh(mg, murkShell, MAX);
-    this.mCore = new THREE.InstancedMesh(g, coreMat, MAX);
-    this.mEyes = new THREE.InstancedMesh(eyesGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff }), MAX);
-    for (const m of [this.lCore, this.lShell, this.mShell, this.mCore, this.mEyes]) {
-      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
-      m.count = 0;
-      m.frustumCulled = false;
-      this.group.add(m);
-    }
-    this.lCore.renderOrder = 4; this.lShell.renderOrder = 5; this.mCore.renderOrder = 5;
+    for (const b of [this.softB, this.elderB, this.murkB, this.bruteB]) this.group.add(...b.meshes);
     this.rebind(host.plan, host.field);
   }
 
@@ -745,7 +732,8 @@ export class Factions {
   // ------------------------------------------------------------------ drawing
 
   private draw(cam: THREE.Vector3): void {
-    let kl = 0, km = 0;
+    const soft = this.softB, elder = this.elderB, murk = this.murkB, brute = this.bruteB;
+    for (const b of [soft, elder, murk, brute]) b.begin(this.time);
     for (const b of this.blobs) {
       if (b.mode === 'dead' || b.mode === 'hidden') continue;
       if (Math.hypot(b.x - cam.x, b.z - cam.z) > 140) continue;
@@ -760,60 +748,33 @@ export class Factions {
       // The council pulses in turn: the one "speaking" glows up.
       if (b.role === 'council' && b.mode === 'idle') { const sp = Math.floor(this.time / 1.8) % 9; glow *= 0.8 + 0.2 * Math.sin(this.time * 2.2) + (b.seat === sp ? 0.5 * Math.max(0, Math.sin(((this.time % 1.8) / 1.8) * Math.PI)) : 0); }
       const x = b.x + Math.cos(b.yaw) * lx, z = b.z + Math.sin(b.yaw) * lx;
-      _m.compose(_p.set(x, b.y, z), _q.setFromAxisAngle(_up, -b.yaw), _s.set(b.r * sx, b.r * sy, b.r * sx));
-      if (b.fac === 'lumen') { if (kl < MAX) kl = this.put(this.lShell, this.lCore, kl, b.col, glow, false); }
-      else if (km < MAX) {
-        // Glaring eyes: brighter in a fight, a slow blink.
-        const blink = Math.sin(this.time * 0.7 + b.ph * 3) > 0.985 ? 0.15 : 1;
-        const e = (b.mode === 'fight' ? 1.0 : 0.7) * blink;
-        this.mEyes.setMatrixAt(km, _m);
-        _c.setRGB(1.0 * e, 0.42 * e, 0.08 * e);
-        this.mEyes.setColorAt(km, _c);
-        km = this.put(this.mShell, this.mCore, km, b.col, glow, true);
-      }
+      // The council in its ring looks at each other.
+      const ring = b.role === 'council' && b.mode === 'idle' ? this.host.plan.places.council : null;
+      const yaw = ring ? Math.atan2(ring.z - b.z, ring.x - b.x) : b.yaw;
+      _m.compose(_p.set(x, b.y, z), _q.setFromAxisAngle(_up, -yaw), _s.set(b.r * sx, b.r * sy, b.r * sx));
+      const d = { seed: b.ph, wobble: moving ? 1 : 0.4, whole: true, glare: b.mode === 'fight' ? 1.0 : 0.7 };
+      if (b.fac === 'lumen') (ELDER.has(b.role) && !elder.full ? elder : soft).put(_m, b.col, glow, d);
+      else (HEAVY.has(b.role) && !brute.full ? brute : murk).put(_m, b.col, glow, d);
     }
+    // Bolts, splashes and spit: small plain blobs.
+    const plain = { seed: 0, wobble: 1, whole: false };
     for (const o of this.bolts) {
-      if (kl >= MAX) break;
       _m.compose(_p.set(o.x, o.y, o.z), _q.identity(), _s.set(0.11, 0.11, 0.11));
-      kl = this.put(this.lShell, this.lCore, kl, o.col, 1.6, false);
+      plain.seed = o.life;
+      soft.put(_m, o.col, 1.6, plain);
     }
     for (const d of this.drops) {
-      if (kl >= MAX - 1 || km >= MAX - 1) break;
       const fade = Math.max(0, 1 - d.life / (d.murk ? 6 : 10));
       const flat = d.vx === 0 && d.vz === 0;
       _m.compose(_p.set(d.x, d.y, d.z), _q.identity(), _s.set(d.r * (flat ? 1.4 : 1), d.r * (flat ? 0.35 : 1), d.r * (flat ? 1.4 : 1)));
-      if (d.murk) { this.mEyes.setMatrixAt(km, _zero); km = this.put(this.mShell, this.mCore, km, d.col, 0.6 * fade, true); } else kl = this.put(this.lShell, this.lCore, kl, d.col, 0.7 * fade, false);
+      plain.seed = d.r * 40;
+      if (d.murk) murk.put(_m, d.col, 0.6 * fade, plain); else soft.put(_m, d.col, 0.7 * fade, plain);
     }
     for (const s of this.spits) {
-      if (km >= MAX) break;
       _m.compose(_p.set(s.x, s.y, s.z), _q.identity(), _s.set(0.12, 0.12, 0.12));
-      this.mEyes.setMatrixAt(km, _zero);
-      km = this.put(this.mShell, this.mCore, km, MURK_COL[2], 1.5, true);
+      murk.put(_m, MURK_COL[2], 1.5, plain);
     }
-    this.lShell.count = this.lCore.count = kl;
-    this.mShell.count = this.mCore.count = this.mEyes.count = km;
-    for (const m of [this.lShell, this.lCore, this.mShell, this.mCore, this.mEyes]) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
-  }
-
-  private put(shell: THREE.InstancedMesh, core: THREE.InstancedMesh, k: number, col: [number, number, number], glow: number, murk: boolean): number {
-    shell.setMatrixAt(k, _m);
-    // Murk: dark blood red, the spines glowing hotter (vertex colours); nothing like the soft Lumen.
-    if (murk) _c.setRGB(0.07 + col[0] * 0.06 * glow, 0.008 + col[2] * 0.01, 0.014);
-    else _c.setRGB(col[0] * glow, col[1] * glow, col[2] * glow);
-    shell.setColorAt(k, _c);
-    _m2.makeScale(murk ? 0.42 : 0.6, murk ? 0.38 : 0.55, murk ? 0.42 : 0.6).setPosition(0, murk ? 0.25 : 0.12, 0);
-    _m3.multiplyMatrices(_m, _m2);
-    core.setMatrixAt(k, _m3);
-    if (murk) {
-      // An ember deep inside: dark red, brighter in a fight (bright colours wash out to peach).
-      const g = 0.35 + glow * 0.4;
-      _c.setRGB(Math.min(0.95, col[0] * g), col[1] * g * 0.5, col[2] * g * 0.5);
-    } else {
-      const g = glow * 1.1;
-      _c.setRGB(Math.min(1.6, col[0] * g + 0.08), Math.min(1.6, col[1] * g + 0.06), Math.min(1.6, col[2] * g + 0.06));
-    }
-    core.setColorAt(k, _c);
-    return k + 1;
+    for (const b of [soft, elder, murk, brute]) b.end();
   }
 
   /** The Murk as threat actors (targetable, damageable by every power), near a point. */
@@ -841,7 +802,7 @@ export class Factions {
   }
 
   dispose(): void {
-    for (const m of [this.lShell, this.lCore, this.mShell, this.mCore, this.mEyes]) m.dispose();
+    for (const b of [this.softB, this.elderB, this.murkB, this.bruteB]) b.dispose();
   }
 }
 
@@ -919,55 +880,5 @@ export class MurkActor implements ThreatActor {
   conStrength(): number { return this.b.role === 'maw' ? 40 : this.b.role === 'brute' ? 4 : this.b.role === 'jailer' ? 2 : 1; }
 }
 
-const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4();
+const _m = new THREE.Matrix4();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
-const _c = new THREE.Color();
-const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
-
-/** The Murk's eyes: two slanted, glaring slits at the front (+x) of the shell. */
-function eyesGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
-    const e = new THREE.SphereGeometry(1, 10, 6);
-    e.scale(0.07, 0.075, 0.17);
-    // Slanted down towards the middle: an angry glare.
-    e.rotateX(-side * 0.45);
-    e.translate(0.9, 0.66, side * 0.27);
-    parts.push(e);
-  }
-  const pos: number[] = [], idx: number[] = [];
-  for (const p of parts) {
-    const base = pos.length / 3, a = p.getAttribute('position');
-    for (let i = 0; i < a.count; i++) pos.push(a.getX(i), a.getY(i), a.getZ(i));
-    const ix = p.getIndex()!;
-    for (let i = 0; i < ix.count; i++) idx.push(base + ix.getX(i));
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  return g;
-}
-
-/** A blob with spines: the Murk's shell (dark, ridged, pointed). */
-function spikedGeometry(): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, 3);
-  const pos = g.getAttribute('position') as THREE.BufferAttribute;
-  const col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const l = Math.hypot(x, y, z);
-    x /= l; y /= l; z /= l;
-    // Spines where a lattice of directions peaks, ridges between.
-    const s = Math.max(0, Math.sin(x * 9.1) * Math.sin(y * 8.3 + 1) * Math.sin(z * 9.7 + 2));
-    const spike = y > -0.3 ? Math.pow(s, 3) * 0.9 : 0;
-    const r = 1 + spike + 0.06 * Math.sin(x * 20 + z * 13);
-    const yy = y < 0 ? y * 0.3 : y * 0.9;
-    pos.setXYZ(i, x * r, yy * r + 0.28, z * r);
-    // The body dark, the spines running hot towards their tips.
-    const hot = Math.max(0, Math.min(1, (spike - 0.12) * 2.5));
-    col[i * 3] = 0.45 + hot * 2.6; col[i * 3 + 1] = 0.45 + hot * 1.1; col[i * 3 + 2] = 0.45 + hot * 0.5;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}

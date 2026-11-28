@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.315 — 2026-11-28
+
+- **The slimes have real bodies now.** They were plain squashed balls in one flat colour. The Lumen and the colony slimes are jelly: see-through in the middle and thick at the rim, with a wet highlight, a nucleus and bubbles glowing inside, a foot that spreads in lobes, two dark bead eyes that blink, and a pool of their own light on the floor. Their bodies ripple and sway, more when they move. Colony slimes face where they go, turn to look at you when they notice you, and the talking circle looks at each other. The Lumen council, guards and sentries wear a crown of stalks with glowing bulbs.
+- **The Murk look the part.** Hunched lumps of dark tar with real spines that run hot towards their tips, an ember glowing through from inside (brighter in a fight), glaring eyes and a jagged grin. Brutes, jailers and the Maw are their own heavier shape with fewer, thicker spines, two horns and a jaw.
+- All slimes share one small unlit shader (no scene lights, no new point lights), so it stays far below the shader compile budget.
+
 ## 0.314 — 2026-11-28
 
 - **Every city now has a lawless district.** One rough part of town has fallen out of the law's hands: no patrol cars, nobody on the beat, and nobody answers a call from there. Its streets belong to one of the city's gangs, and crime gets thicker toward its heart. The map shows it dark red and hatched, and walking in tells you where you are.
