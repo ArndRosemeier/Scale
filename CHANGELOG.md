@@ -2,11 +2,20 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.310 — 2026-11-28
+## 0.312 — 2026-11-28
 
 - **The slimes have real bodies now.** They were plain squashed balls in one flat colour. The Lumen and the colony slimes are jelly: see-through in the middle and thick at the rim, with a wet highlight, a nucleus and bubbles glowing inside, a foot that spreads in lobes, two dark bead eyes that blink, and a pool of their own light on the floor. Their bodies ripple and sway, more when they move. Colony slimes face where they go, turn to look at you when they notice you, and the talking circle looks at each other. The Lumen council, guards and sentries wear a crown of stalks with glowing bulbs.
 - **The Murk look the part.** Hunched lumps of dark tar with real spines that run hot towards their tips, an ember glowing through from inside (brighter in a fight), glaring eyes and a jagged grin. Brutes, jailers and the Maw are their own heavier shape with fewer, thicker spines, two horns and a jaw.
 - All slimes share one small unlit shader (no scene lights, no new point lights), so it stays far below the shader compile budget.
+
+## 0.311 — 2026-11-28
+
+- **Parked cars no longer block a street's end.** Kerbside parking now keeps clear of every place where another street joins: the mouth of a side street, junctions, and the crosswalk at a street's end. About one parked car in ten used to stand across such a spot (existing cities lose those cars; the rest stay where they were, give or take).
+- **Torn tail lights fixed.** The tall corner lamps of estates, SUVs and most hatchbacks had jagged bites with paint showing through at the upper outer edge. Lamps, grilles and plates now follow the body's own facets, on both renderers.
+
+## 0.310 — 2026-11-28
+
+- **New heroes start with 100 karma** (was 25). Enough for a starter kit right after the falling star: speed, strength and super jump, or flight and speed, or one element and a jump. Helping people is still how you grow from there. Games already in progress keep their karma.
 
 ## 0.309 — 2026-11-06
 
