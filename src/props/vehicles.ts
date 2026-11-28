@@ -2087,7 +2087,7 @@ if (vp == 19) {
   // Open flame: yellow at the root, red at the tips, licking.
   float lick = 0.75 + 0.25 * sin(uTime * 11.0 + vObjPos.x * 17.0 + vObjPos.z * 13.0) * sin(uTime * 6.3 + vObjPos.y * 9.0);
   vhCol = vec3(0.03, 0.01, 0.0); vhRough = 1.0;
-  vhEmis = mix(vec3(1.0, 0.55, 0.08), vec3(1.0, 0.13, 0.01), smoothstep(1.0, 1.42, vObjPos.y)) * (1.5 + 1.6 * uNight) * lick;
+  vhEmis = mix(vec3(1.0, 0.55, 0.08), vec3(1.0, 0.13, 0.01), smoothstep(1.0, 1.42, vObjPos.y)) * (1.5 + 0.3 * uNight) * lick;
 }
 if (vp == 17 || vp == 18) {
   // Military paint and canvas: matte, dusty low down, mottled; canvas in folds; scorched when hit.
