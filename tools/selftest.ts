@@ -12,7 +12,7 @@ import { buildSkyline, BOX_FLOATS, ORBIT_R } from '../src/ui/backdrop/layout';
 import { makeProfile } from '../src/world/settings';
 import { Terrain } from '../src/world/terrain';
 import { buildMacroPlan } from '../src/plan/macro';
-import { planCell, PropType } from '../src/plan/cell';
+import { planCell, PropType, parkedCarsInStreetMouths } from '../src/plan/cell';
 import { RoadClass } from '../src/plan/types';
 import { Eatery, eateryDemand, tableVisit } from '../src/plan/eatery';
 import { TerraceKind, frontDoor, junctionPoints, clearOfWalk, WALK_CLEAR, DOOR_CLEAR, CROSSING_CLEAR, PT } from '../src/plan/terrace';
@@ -497,6 +497,37 @@ section('eateries and terraces', async () => { for (const [seed, size] of [[3, 0
   }
   check(eat > 30 && terr / eat > 0.25 && terr / eat < 0.85, `seed ${seed}: a good share of the eateries with outside seating (${terr} of ${eat})`);
   console.log(`eateries seed ${seed} (${cells.length} central cells, ${(performance.now() - t0).toFixed(0)} ms): ${rows.join('; ')}`);
+} });
+// Kerbside parking (plan/cell.ts placeProps): never across the mouth of a side street, in a junction or
+// on the crosswalk at a street's end (a parked car once blocked a street's end), and still plenty of cars.
+section('parked cars keep street mouths clear', async () => { for (const [seed, size] of [[42, 0.4], [3, 0.5]] as const) {
+  const terrain = new Terrain(makeProfile({ seed, size }));
+  const macro = buildMacroPlan(terrain);
+  const c0 = macro.centres[0];
+  const cells = macro.cells.slice().sort((a, b) => Math.hypot(a.centroid[0] - c0.x, a.centroid[1] - c0.z) - Math.hypot(b.centroid[0] - c0.x, b.centroid[1] - c0.z)).slice(0, 60);
+  let cars = 0, bad = 0, onZebra = 0;
+  for (const c of cells) {
+    const p = planCell(macro, c, terrain);
+    const r = parkedCarsInStreetMouths(p);
+    cars += r.cars; bad += r.bad.length;
+    // The zebra at a street's end lies width × 0.75 + 1.2 along it, 3 m deep (build/ground.ts).
+    for (let i = 0; i < p.props.length; i += 6) {
+      if (p.props[i] !== PropType.ParkedCar) continue;
+      const x = p.props[i + 1], z = p.props[i + 2];
+      for (const s of p.streets) {
+        if (s.cls === RoadClass.Path) continue;
+        const n = s.pts.length, d = s.width * 0.75 + 1.2;
+        for (const [ex, ez, fx, fz] of [[s.pts[0], s.pts[1], s.pts[2], s.pts[3]], [s.pts[n - 2], s.pts[n - 1], s.pts[n - 4], s.pts[n - 3]]]) {
+          const L = Math.hypot(fx - ex, fz - ez) || 1, ux = (fx - ex) / L, uz = (fz - ez) / L;
+          const along = (x - ex) * ux + (z - ez) * uz, across = Math.abs((x - ex) * -uz + (z - ez) * ux);
+          if (across < s.width / 2 && Math.abs(along - d) < 1.5 + 2.3) onZebra++;
+        }
+      }
+    }
+  }
+  check(bad === 0, `seed ${seed}: no parked car in a side street's mouth or a junction (${bad} of ${cars})`);
+  check(onZebra === 0, `seed ${seed}: no parked car on a crosswalk (${onZebra})`);
+  check(cars > cells.length * 8, `seed ${seed}: streets still have parked cars (${cars} in ${cells.length} cells)`);
 } });
 section('terrace prop numbers', async () => { check(PT.Tree === PropType.Tree && PT.Mailbox === PropType.Mailbox && PT.ParkedCar === PropType.ParkedCar && PT.CafeTable === PropType.CafeTable && PT.Parklet === PropType.Parklet && PT.Awning === PropType.Awning, 'terrace planner prop numbers match PropType'); });
 section('eatery busy hours', async () => {
