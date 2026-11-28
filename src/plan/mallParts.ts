@@ -54,6 +54,8 @@ export function mall(k: Kit, lm: Landmark, r: Rng): void {
   k.gable(0, vb, hd - 2, hu, top + 0.5, top + 0.5 + hu * 0.3, mat(GLASS, [0.92, 0.97, 1], WIN | CURTAIN, 1.6, 1.6, 1.6), mat(GLASS, [0.92, 0.97, 1], WIN | CURTAIN, 1.6, 1.6, 1.6), { rot: Math.PI / 2 });
   // The podium under the portal, the steps down to the car park.
   k.box(0, fv - 2.3, pw + 0.8, 2.3, k.F, B, mat(GRANITE, [0.85, 0.85, 0.85]), { map: 2 });
+  // (A threshold slab over the wall's footing in the doorway, whose top is roof gravel.)
+  k.box(0, fv + T / 2, DOOR_W / 2, T / 2, B - 0.05, B + 0.015, mat(GRANITE, [0.85, 0.85, 0.85]), { map: 2 });
   const stepsFoot = entranceSteps(k, fv - 4.6, 4.2, B, mat(GRANITE, [0.85, 0.85, 0.85]));
   inside(k, lm, vb, hw, hd, top, fv - 4.6, stepsFoot);
 }
