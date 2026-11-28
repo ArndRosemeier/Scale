@@ -20,13 +20,13 @@ import { closestOnPolyline } from '../src/core/geom2';
 import { buildingLayout, gridCell, stoopTop, type BuildingLayout } from '../src/build/buildingLayout';
 import { CURB_H } from '../src/build/ground';
 import type { BuildingDesc } from '../src/plan/building';
-import { pointInPoly, distPointPolyEdge } from '../src/core/geom2';
+import { pointInPoly, distPointPolyEdge, polyArea } from '../src/core/geom2';
 import { buildBuildingShell, facadeSpecs } from '../src/build/buildingShell';
 import { MeshBuilder } from '../src/build/meshBuilder';
 import { extractElements } from '../src/destruction/extract';
 import { Population } from '../src/sim/Population';
 import { routeNearest } from '../src/sim/Pedestrians';
-import { planFloor, planLift, planStair, coreFits } from '../src/interior/InteriorGen';
+import { planFloor, planLift, planStair, coreFits, planCores, shopKindOf, tradeOf, isArcade, isClothesShop } from '../src/interior/InteriorGen';
 import { metroInput } from './metroaudit';
 import { auditLines, auditPassages } from './metroAuditCore';
 import { LandUse, newLandSample, parcelAt, type Parcel } from '../src/world/landuse';
@@ -5473,6 +5473,40 @@ section('fire stations: which building', async () => { for (const [seed, size] o
   check(stations >= 1 && stations <= 12, `seed ${seed} size ${size}: a few fire stations (${stations} in ${chosen.length} chosen cells)`);
   console.log(`  seed ${seed} size ${size}: ${stations} fire stations in ${chosen.length} chosen cells`);
 } });
+
+// Shop trades (CITY_PLAN arc B): banks, jewellers, pharmacies, bookshops and bakeries among the general stores.
+section('shop trades', async () => {
+  const seed = 42, terrain = new Terrain(makeProfile({ seed, size: 0.3 }));
+  const macro = buildMacroPlan(terrain);
+  const count: Record<string, number> = {}, seen: Record<string, number> = {}, lacks: string[] = [];
+  let shops = 0, wrong = 0;
+  const KEY: Record<string, string[]> = { bank: ['vaultDoor', 'counter', 'cashMachine'], jeweller: ['displayCase', 'safe'], pharmacy: ['counter', 'shopShelf'], bookshop: ['bookshelf', 'counter'], bakery: ['displayCase'] };
+  for (const c of macro.cells) {
+    if (c.district === 'water' || c.district === 'park') continue;
+    for (const b of planCell(macro, c, terrain).buildings) {
+      const t = tradeOf(b);
+      if (b.shopfront || b.use === 'retail') shops++;
+      if (!t) continue;
+      count[t] = (count[t] ?? 0) + 1;
+      if (!(b.shopfront || b.use === 'retail') || b.eatery || b.service || isArcade(b) || isClothesShop(b)) wrong++;
+      if (t === 'bank' && Math.abs(polyArea(b.poly)) < 130) wrong++;
+      if ((seen[t] ?? 0) >= 4) continue;
+      const L = buildingLayout(b, terrain, 0), fl = L.floors[0], poly = L.tiers[fl.tier].poly;
+      const { lift, stair } = planCores(b, L.tiers[0].poly, Math.max(...L.floors.map((q) => q.y1 - q.y0)), L.door);
+      const plan = planFloor(b, poly, 0, fl.y0, fl.y1 - fl.y0, shopKindOf(b), lift, stair, false, false, L.door);
+      const room = plan.rooms.find((r) => r.type === 'shop');
+      if (!room || Math.abs(polyArea(room.poly)) < 40) continue;
+      seen[t] = (seen[t] ?? 0) + 1;
+      for (const k of KEY[t]) if (!plan.furniture.some((f) => f.kind === k)) lacks.push(`${t} without ${k}`);
+    }
+  }
+  const share = (t: string) => (count[t] ?? 0) / Math.max(1, shops);
+  check(wrong === 0, `trades only in general stores, banks only in halls (${wrong} wrong)`);
+  check(['bank', 'jeweller', 'pharmacy', 'bookshop', 'bakery'].every((t) => (count[t] ?? 0) > 0), `every trade is in the city (${JSON.stringify(count)} of ${shops} shops)`);
+  check(share('bank') < 0.04 && share('jeweller') < 0.05 && share('bank') < share('bakery'), `banks and jewellers are rare (${(share('bank') * 100).toFixed(1)} % and ${(share('jeweller') * 100).toFixed(1)} % of the shops)`);
+  check(lacks.length === 0, `each trade's shop floor has its pieces (${lacks.slice(0, 4).join(', ') || 'all there'})`);
+  check(Object.keys(KEY).every((t) => (seen[t] ?? 0) > 0), `a shop floor of every trade was laid out (${JSON.stringify(seen)})`);
+});
 
 section('pocket: put, look, drop', async () => {
   const P = new Pocket();

@@ -14,7 +14,7 @@ import { Terrain } from '../world/terrain';
 import { buildMacroPlan } from '../plan/macro';
 import { planCell } from '../plan/cell';
 import { buildingLayout } from '../build/buildingLayout';
-import { planFloor, planCores, coreFits, shopKindOf, isClothesShop } from '../interior/InteriorGen';
+import { planFloor, planCores, coreFits, shopKindOf, isClothesShop, tradeOf } from '../interior/InteriorGen';
 import { buildFloorMeshes } from '../interior/InteriorBuilder';
 import { minAreaRect, polyCentroid } from '../core/geom2';
 import type { BuildingDesc } from '../plan/building';
@@ -50,6 +50,8 @@ for (const c of cells.slice(0, 12)) for (const b of planCell(macro, c, terrain).
   if (b.use !== 'office' && b.use !== 'industrial' && b.use !== 'parking' && b.style !== 'church' && b.floors >= 2) homes.push(b);
 }
 // (&clothes=1: only the buildings with a clothes shop on the ground floor.)
+// (&trade=bank|jeweller|pharmacy|bookshop|bakery: only the shops of that trade.)
+if (q.get('trade')) homes.splice(0, homes.length, ...homes.filter((b) => tradeOf(b) === q.get('trade')));
 if (q.get('clothes') === '1') homes.splice(0, homes.length, ...homes.filter((b) => isClothesShop(b)));
 
 function show(): void {
@@ -88,6 +90,13 @@ function show(): void {
     camera.position.set(cx + 1, plan.y + Math.max(o.hu, o.hv) * 2.2, cz + Math.max(o.hu, o.hv) * 0.8);
     controls.target.set(cx, plan.y, cz);
     hud.textContent = `building ${n} (${b.use}) floor ${fl.f}: ${plan.rooms.length} rooms, ${plan.furniture.length} pieces`;
+  }
+  // (&look=vaultDoor: stand in front of the first piece of that kind.)
+  const look = plan.furniture.find((f) => f.kind === q.get('look'));
+  if (look) {
+    const k = Number(q.get('dist') ?? 3.5);
+    camera.position.set(look.x + Math.sin(look.yaw) * k + Math.cos(look.yaw) * 1.2, plan.y + 1.7, look.z + Math.cos(look.yaw) * k - Math.sin(look.yaw) * 1.2);
+    controls.target.set(look.x, plan.y + 1.0, look.z);
   }
   controls.update();
 }
