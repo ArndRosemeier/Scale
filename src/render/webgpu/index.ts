@@ -193,7 +193,37 @@ function shareInstancedShaders(renderer: THREE.WebGPURenderer): void {
 }
 
 /** Node shader builds so far, and pipelines built ahead (compileAsync) or on the spot while drawing. */
-export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>(), pipes: new Map<string, number>() };
+export const nodeBuilds = {
+  count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>(), pipes: new Map<string, number>(),
+  /** Every pipeline: its kind, shader pair (hashes), render state and who asked for it first. */
+  list: [] as { kind: string; vs: string; fs: string; state: string; who: string; code?: { vertex: string; fragment: string } }[],
+};
+
+/** `&pipecode`: `nodeBuilds.list` keeps every pipeline's shader text, to compare look-alikes. */
+const KEEP_CODE = /[?&]pipecode\b/.test((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.name ?? location.href);
+
+function hash(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** A pipeline's render state in short, to see which ones differ only by state (`nodeBuilds.list`). */
+function stateOf(m: THREE.Material): string {
+  const f: string[] = [];
+  if (m.transparent) f.push('transparent');
+  if (m.blending !== THREE.NormalBlending) f.push(`blend${m.blending}`);
+  if (m.side !== THREE.FrontSide) f.push(m.side === THREE.DoubleSide ? 'double' : 'back');
+  if (!m.depthWrite) f.push('noDepthWrite');
+  if (!m.depthTest) f.push('noDepthTest');
+  if (m.depthFunc !== THREE.LessEqualDepth) f.push(`depthFunc${m.depthFunc}`);
+  if (m.polygonOffset) f.push(`offset${m.polygonOffsetFactor}/${m.polygonOffsetUnits}`);
+  if (m.alphaToCoverage) f.push('a2c');
+  if (!m.colorWrite) f.push('noColor');
+  if (m.stencilWrite) f.push('stencil');
+  if (m.premultipliedAlpha) f.push('premult');
+  return f.join(' ') || 'plain';
+}
 
 function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   // `&buildlog`: every 10 s, what had its node shaders built (material, extra geometry attributes,
@@ -393,6 +423,10 @@ function watchVertexBuffers(renderer: THREE.WebGPURenderer): void {
       const attrs = Object.keys(o.geometry?.attributes ?? {}).filter((k) => k !== 'position' && k !== 'normal' && k !== 'uv').join(',');
       const k = `${m.name || m.type}${o.isInstancedMesh ? ' inst' : ''}${o.isSkinnedMesh ? ' skinned' : ''} [${attrs}]`;
       nodeBuilds.pipes.set(k, (nodeBuilds.pipes.get(k) ?? 0) + 1);
+      const st = renderObject.getNodeBuilderState?.();
+      const names: string[] = [];
+      for (let a = o; a && names.length < 4; a = a.parent) names.push(a.name || a.type);
+      nodeBuilds.list.push({ kind: k, vs: hash(st?.vertexShader ?? ''), fs: hash(st?.fragmentShader ?? ''), state: stateOf(m) + ` ctx${renderObject.context?.id ?? ''}`, who: names.join(' < '), code: KEEP_CODE ? { vertex: st?.vertexShader ?? '', fragment: st?.fragmentShader ?? '' } : undefined });
     }
     building = `${o.type} "${o.name}" (parent "${o.parent?.name ?? ''}") ${m.type} "${m.name}"`;
     const state = renderObject.getNodeBuilderState?.();

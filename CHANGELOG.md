@@ -2,11 +2,17 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.320 — 2026-11-28
+## 0.321 — 2026-11-28
 
 - **Fire stations.** A few per city, in low blocks and in warehouse halls out in the industrial and port districts: a red **FIRE STATION** board over the door, a fire engine parked outside and an **F** on the map once you have been near it.
 - **Engines and ambulances come from somewhere.** A fire engine called to a burning facade or to get someone down from a roof now leaves from the nearest fire station, and the ambulances for a triage tent leave from the nearest hospital, when you are not looking at the place.
 - The stations have no engine bays or hose tower yet, and plain rooms inside (docs/CITY_PLAN.md). Admin: `dev.stations.fire()`.
+
+## 0.320 — 2026-11-28
+
+- **The loading bar is honest.** "Preparing shaders" was the last 3% of the bar and took a fifth of the time. It now has the last fifth, moves while the shaders build, and says how many are ready. The steps before it got shares that match how long they take, the bar no longer jumps backwards between "Teaching people to walk" and "Building streets", and it keeps creeping while the city is planned.
+- **Shaders start earlier (WebGPU).** Shaders that do not depend on the city (interiors, countryside trees, ambulances) start compiling while the first streets are still being built.
+- Admin: `nodeBuilds.list` in the console lists every GPU pipeline with its render state and owner (`&pipecode` keeps the shader text too), to find look-alike shaders.
 
 ## 0.319 — 2026-11-28
 
