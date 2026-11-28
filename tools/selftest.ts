@@ -4567,6 +4567,43 @@ section('lawless district', async () => {
   check(/if \(!H\.lawless\?\.\(e\.x, e\.z\)\) this\.heat \+= heat/.test(read('crime/Justice.ts')), 'lawless: no heat for what happens there (Justice)');
 });
 
+// The lawless district's streets (src/game/lawless/dressing.ts): barricades where a street runs in
+// from the free side, wrecks and fires along the streets inside, checkpoints outside, nothing in
+// free streets, and the same plan every time.
+section('lawless district: street dressing', async () => {
+  const { planDressing, edgeSide, DRESS } = await import('../src/game/lawless/dressing');
+  // A grid of streets 80 m apart, x and z from 0 to 480; the district is the square 160..400 (its
+  // border streets run along x = 160 / 400 and z = 160 / 400).
+  const N = 7, step = 80;
+  const nodes: { x: number; z: number; edges: number[] }[] = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) nodes.push({ x: i * step, z: j * step, edges: [] });
+  const edges: { a: number; b: number; pts: number[]; len: number; width: number; sidewalk: number; cls: number }[] = [];
+  const link = (a: number, b: number) => { const id = edges.length; edges.push({ a, b, pts: [nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z], len: step, width: 9, sidewalk: 3, cls: 2 }); nodes[a].edges.push(id); nodes[b].edges.push(id); };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (i + 1 < N) link(j * N + i, j * N + i + 1); if (j + 1 < N) link(j * N + i, (j + 1) * N + i); }
+  const held = (x: number, z: number) => x > 160 && x < 400 && z > 160 && z < 400;
+  const D = planDressing(edges, nodes, held, 42), D2 = planDressing(edges, nodes, held, 42), D3 = planDressing(edges, nodes, held, 43);
+  check(JSON.stringify(D.items) === JSON.stringify(D2.items) && JSON.stringify(D.items) !== JSON.stringify(D3.items), 'dressing: the same streets every time, other streets for another seed');
+  const mid = (e: typeof edges[0]) => [(e.pts[0] + e.pts[2]) / 2, (e.pts[1] + e.pts[3]) / 2];
+  const sides = edges.map((e) => edgeSide(e, held));
+  check(sides.filter((s) => s === 'in').length === D.inside.size && D.inside.size === 12 && sides.filter((s) => s === 'edge').length === 12, `dressing: streets inside, along the border and outside told apart (${D.inside.size} in, ${sides.filter((s) => s === 'edge').length} border)`);
+  check([...D.inside].every((i) => held(mid(edges[i])[0], mid(edges[i])[1])), 'dressing: only streets inside are closed to cars');
+  // Every inside street ends on the border here: eight ways in, one barricade each.
+  check(D.stats.barricades === 8, `dressing: a barricade at every way in (${D.stats.barricades} of 8)`);
+  const inZone = (it: { x: number; z: number }) => it.x > 160 - 1 && it.x < 400 + 1 && it.z > 160 - 1 && it.z < 400 + 1;
+  const street = D.items.filter((it) => it.kind !== 'policeCar' && it.kind !== 'barrier');
+  check(street.length > 20 && street.every(inZone), `dressing: wrecks, fires and junk stand inside only (${street.length})`);
+  const wrecksAcross = D.items.filter((it) => it.kind === 'wreck' || it.kind === 'junk').filter((it) => Math.min(Math.abs(it.x - 160), Math.abs(it.x - 400), Math.abs(it.z - 160), Math.abs(it.z - 400)) < DRESS.setBack + 2);
+  check(wrecksAcross.length >= 8, `dressing: the barricades are made of wrecks and junk walls (${wrecksAcross.length} pieces)`);
+  // A gap to walk through at every barricade: across the street some stretch of DRESS.gap is free.
+  check(D.stats.fires >= 8 && D.items.filter((it) => it.kind === 'fire').length === D.stats.fires, `dressing: a fire burns behind each barricade (${D.stats.fires} fires)`);
+  const cps = D.items.filter((it) => it.kind === 'policeCar');
+  check(cps.length === D.stats.checkpoints && cps.length >= 1 && cps.length <= DRESS.checkpoints && cps.every((c) => !held(c.x, c.z)) && D.items.filter((it) => it.kind === 'barrier').length === cps.length * 2, `dressing: police checkpoints stand outside the district (${cps.length})`);
+  check(cps.every((c, i) => cps.every((d, k) => k === i || Math.hypot(c.x - d.x, c.z - d.z) > 60)), 'dressing: checkpoints are spread out');
+  const none = planDressing(edges, nodes, () => false, 42);
+  check(none.items.length === 0 && none.inside.size === 0, 'dressing: a freed district has nothing left in its streets');
+  check(D.items.every((it) => Number.isFinite(it.x + it.z + it.yaw) && it.hx > 0 && it.hz > 0 && it.h > 0), 'dressing: every piece has a place and a size');
+});
+
 // Screen overlays (health tags, target brackets, speech bubbles): one projection for all of them,
 // right in front of and behind the camera with either depth convention (src/render/screen.ts).
 section('screen overlays', async () => {

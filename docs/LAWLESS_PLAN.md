@@ -67,10 +67,21 @@ A zone of seven blocks is about 25 stopped crimes.
 ## Steps
 
 1. **Rules, rings, start, map** (v0.312, this change). Everything above. No new art.
-2. **The look.** Barricades of wrecked cars where streets enter, boarded shopfronts, burnt-out
-   cars, barrel fires, dead street lamps, heavy graffiti in the ruler's colours, almost no
-   traffic, few ordinary people and many crew members standing about. Police checkpoints on the
-   free side of the border; patrol cars that turn round at it. Needs a GPU check.
+2. **The look.** In two parts.
+   - **2a, the streets** (this change): no cars drive inside (`RoadNet.noCars`), three of four
+     walks into or out of it are not made (`Pedestrians.thin`). Where a street runs in from the
+     border a barricade stands across it, nine metres in: burnt-out cars and walls of pallets,
+     sheet iron, drums and sandbags, with a gap to walk through on one pavement and a fire drum
+     behind it. Along the streets inside: burnt-out cars at the kerb or slewed across a lane, fire
+     drums, tyres, pallets. Three of four street lamps are dead; at night the nearest fire drums
+     borrow lights from the pool. Everything bigger than a pallet is solid. On the free side of up
+     to four ways in, a patrol car with its light bar on and two barriers. A freed block loses
+     its dressing and gets its lamps and traffic back. Planned by `lawless/dressing.ts` (pure,
+     self-tested) from the loaded road graph, drawn by `lawless/Look.ts` in the shared vehicle
+     material (no new shader); models in `props/lawless.ts`.
+   - **2b, the houses and the people**: boarded shopfronts, heavy graffiti in the ruler's colours,
+     crew members standing about at the fires, officers at the checkpoints, patrol cars that turn
+     round at the border.
 3. **The fight for it.** Crews that go for the hero on sight inside (more so the more the hero
    has hurt them). Lookouts at the entrances. More and better-armed crews by ring. A lieutenant
    per inner block and the boss in the heart, so the last blocks end with a fight and not with a
@@ -94,6 +105,6 @@ A zone of seven blocks is about 25 stopped crimes.
 
 ## Known gaps after step 1
 
-- A patrol car that spawned outside may still drive through. Step 2 turns them round.
+- (Since 2a no car drives through at all.) Parked cars inside are still whole.
 - Threat responses (monsters, the army) still go in. That is meant: a giant worm is not a mugging.
 - Old saves get the district, all blocks held, wherever the hero is.

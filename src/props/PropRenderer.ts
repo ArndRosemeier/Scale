@@ -519,6 +519,13 @@ export class PropRenderer {
     this.patch(p);
   }
 
+  /** A lamp's light back on (the lawless district's dead lamps in a block set free). */
+  relight(p: Prop): void {
+    if (!p.dark) return;
+    p.dark = false;
+    this.patch(p);
+  }
+
   /**
    * Resize a prop (shrink ray): f = factor of its own size (1 restores it). Collision follows;
    * only its instance is rewritten, not the whole batch.
