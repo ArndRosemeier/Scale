@@ -5481,6 +5481,11 @@ section('hospitals: which building', async () => { for (const [seed, size] of [[
   check(pickHospital(blocks, 0, 0, 5) === 1, 'defeat: the planned hospital wins over nearer fitting blocks');
   blocks[1].alive = false;
   check(pickHospital(blocks, 0, 0, 5) === 0, 'defeat: no hospital standing: a fitting block');
+  // Never a block with a café or shop downstairs while another will do (Arnd woke up and walked out of a café).
+  blocks[0].shop = true;
+  blocks.push({ id: 4, x: 900, z: 0, base: 0, top: 30, area: 600, use: 'office', roof: 'flat', alive: true });
+  check(pickHospital(blocks, 0, 0, 5) === 3, 'defeat: no hospital standing: a fitting block without a shop or café downstairs');
+  check(pickHospital([{ ...blocks[0] }], 0, 0, 5) === 0, 'defeat: only a block with a café: it still will do');
 } });
 
 section('fire stations: which building', async () => { for (const [seed, size] of [[42, 0.35], [7, 0.5]] as const) {

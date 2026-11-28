@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.332 — 2026-11-28
+
+- **No more waking up in a café.** When the city's hospitals were too far away, the rescue drones fell back to any big flat-roofed block, and that could be one with a café or shop on the ground floor: you walked out of the café. They now pick a block without a shop downstairs whenever there is one, and they look for the real hospitals twice as far away as before.
+
 ## 0.331 — 2026-11-28
 
 - **Real palm trees** indoors, in the malls, the airport and the botanical garden's palm house. Each has a slim, ringed trunk that bends a little and a crown of arching, drooping fronds with narrow leaflets. Before, it was a pole with a few flat green boards on top.
