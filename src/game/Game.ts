@@ -1364,7 +1364,7 @@ export class Game {
     const st = c.plan.police >= 0 ? c.plan.buildings[c.plan.police] : null;
     if (st) {
       const d = stationDoor({ desc: st });
-      const near = list.map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 45).sort((a, b) => a.d - b.d).slice(0, 2);
+      const near = list.map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d).slice(0, 2);
       for (const { v } of near) { v.kind = 'police'; v.variant = 0; v.length = 4.9; }
     }
     this.parked.set(c.id, list);
