@@ -9,7 +9,7 @@
  *  - Sometimes (SHARD.gangChance, where a group holds the street) the group got to it first: two or
  *    three of them stand guard round it (CrimeSystem.postGuards, like a hideout door). It can only
  *    be taken once they are dealt with.
- *  - E (or walking into it) takes it. Carried (a badge on screen), it can be offered to anyone in a conversation (the
+ *  - E (or walking into it) takes it. Carried (in the pocket, game/pocket), it can be offered to anyone in a conversation (the
  *    talk menu's "Offer them the shard"): shardRules.offerAnswer decides what they say. Someone
  *    with a matter of their own asks a favour first (People.askVisit) and says yes once it is done.
  *  - The awakening: the shard floats from the hero's hand to them, its light spirals into them, a
@@ -120,7 +120,6 @@ export class Sidekick {
   private scene: Scene | null = null;
   private markKey = '';
   private edge: HTMLDivElement;
-  private badge: HTMLDivElement;
   private camDir = new THREE.Vector3();
   private v = new THREE.Vector3();
   private w = new THREE.Vector3();
@@ -158,11 +157,6 @@ export class Sidekick {
     this.edge = document.createElement('div');
     this.edge.id = 'shard-pull';
     document.body.appendChild(this.edge);
-    this.badge = document.createElement('div');
-    this.badge.id = 'shard-badge';
-    this.badge.innerHTML = '<i></i><span><b>You carry the second shard</b><br>Talk to someone (E) to offer it</span>';
-    this.badge.title = 'You carry the second shard. Offer it to someone you trust: talk to them (E).';
-    document.body.appendChild(this.badge);
     try { this.restore(JSON.parse(localStorage.getItem(STORE(g)) ?? 'null'), false); } catch { /* storage unavailable */ }
     g.people.extraOptions = (a) => this.options(a);
     // Phase 4: what the hero does to people near the sidekick, and to people close to them.
@@ -205,7 +199,11 @@ export class Sidekick {
     this.fxHold -= dt;
     this.fx.group.visible = !!this.scene || (this.phase === 'reported' && this.fx.shard.visible) || this.fxHold > 0;
     if (this.fx.group.visible) this.fx.update(dt, this.time, g.renderer.camera, g.renderer.gl);
-    this.badge.classList.toggle('on', this.phase === 'carried' && !g.map.open);
+    // Carried: the shard is in the pocket (it cannot be dropped; it is given to someone in a talk).
+    if ((this.phase === 'carried') !== g.pocket.has('shard')) {
+      if (this.phase === 'carried') g.pocket.put({ id: 'shard', icon: '💠', name: 'The second shard', note: 'Offer it to someone you trust: talk to them (E)' });
+      else g.pocket.take('shard');
+    }
     this.markers();
   }
 

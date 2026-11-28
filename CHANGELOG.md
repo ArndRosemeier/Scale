@@ -2,11 +2,27 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.313 — 2026-11-28
+## 0.315 — 2026-11-28
 
 - **The slimes have real bodies now.** They were plain squashed balls in one flat colour. The Lumen and the colony slimes are jelly: see-through in the middle and thick at the rim, with a wet highlight, a nucleus and bubbles glowing inside, a foot that spreads in lobes, two dark bead eyes that blink, and a pool of their own light on the floor. Their bodies ripple and sway, more when they move. Colony slimes face where they go, turn to look at you when they notice you, and the talking circle looks at each other. The Lumen council, guards and sentries wear a crown of stalks with glowing bulbs.
 - **The Murk look the part.** Hunched lumps of dark tar with real spines that run hot towards their tips, an ember glowing through from inside (brighter in a fight), glaring eyes and a jagged grin. Brutes, jailers and the Maw are their own heavier shape with fewer, thicker spines, two horns and a jaw.
 - All slimes share one small unlit shader (no scene lights, no new point lights), so it stays far below the shader compile budget.
+
+## 0.314 — 2026-11-28
+
+- **Every city now has a lawless district.** One rough part of town has fallen out of the law's hands: no patrol cars, nobody on the beat, and nobody answers a call from there. Its streets belong to one of the city's gangs, and crime gets thicker toward its heart. The map shows it dark red and hatched, and walking in tells you where you are.
+- **You can take it back, block by block.** Every crime you stop inside loosens the crews' hold on that block; after a few it is free for good, the police return and the city hears about it. The edge blocks give first, then the ones behind them, and the heart only when everything around it is free. The tracker (J) follows how much is left. Blocks you leave half done tighten again.
+- **New heroes start right beside it**, on a calm street across the road from its edge, so there is something to do from the first minute. Games in progress keep their place and get the district too.
+- **The police do not follow you in.** A wanted hero can lie low there until the heat dies down, and what you do inside brings no police, though people who see it still judge you.
+- This is the first step. The look of the place (barricades, wrecks, boarded shops), crews that go for you on sight, and a boss in the heart come next (`docs/LAWLESS_PLAN.md`).
+
+## 0.313 — 2026-11-28
+
+- **A pocket.** Small things you pick up no longer ride in your arms. Stolen goods taken off criminals (a handbag, a wallet, a cash bag, an envelope of money), a wallet someone lost and the second shard now go into your pocket: a short row of icons above the energy bar, empty most of the time. Click or tap an icon, or press **I**, to see what a thing is and where it goes; **I** again steps to the next thing.
+- **You can let go.** Stolen goods used to stay on you until you had brought them back. Now the card has a **Drop** button, and **X** drops the thing you are looking at. Stolen goods you keep in your pocket for ten minutes find their own way back, with no reward and no penalty.
+- **X puts down who you carry.** With no pocket thing looked at, **X** puts down the cat or the injured person in your arms. E no longer does this as a side effect (it used to fail next to a bench, a person or a manhole). Both keys can be changed in Help › Keys; on a touch screen "Put down" is under ⋯.
+- The badge for the second shard at the top left is gone; the shard shows in the pocket.
+- Behind the scenes: a plan for city improvements built around gameplay (docs/CITY_PLAN.md): the services get real buildings (police station, hospital, fire station), then more shop kinds and a shopping mall, then a working port and boats. Admin: `dev.pocket`.
 
 ## 0.312 — 2026-11-28
 

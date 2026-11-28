@@ -32,6 +32,8 @@ export interface JusticeHost {
   witnesses(x: number, z: number, r: number, except?: object): number;
   /** Officers within r of a point. */
   officersNear(x: number, z: number, r: number): number;
+  /** A street the police have given up (game/lawless): what happens there brings no heat, and a wanted player in there is out of their reach. */
+  lawless?(x: number, z: number): boolean;
   karma(amount: number, reason: string): void;
   rep(delta: number, reason: string): void;
   repValue(): number;
@@ -78,6 +80,7 @@ export function lockedAway(rep: number): boolean {
 export class Justice {
   heat = 0;
   wanted = 0;
+  private hidToast = false;
   /** Seconds with no officer within reach (while wanted). */
   private unseen = 0;
   /** When the current pursuit began (the police need time to arrive before one can "lose" them). */
@@ -164,7 +167,8 @@ export class Justice {
     const seen = always || H.witnesses(e.x, e.z, JUSTICE.witnessR, e.ref) > 0 || H.officersNear(e.x, e.z, JUSTICE.policeSeeR) > 0;
     if (!seen) return;
     this.stats.offences++;
-    this.heat += heat;
+    // In the lawless district nobody calls the police (people still saw it: karma and reputation count).
+    if (!H.lawless?.(e.x, e.z)) this.heat += heat;
     if (karma < 0) H.karma(Math.round(karma), msg || 'misdeed');
     if (rep < 0) H.rep(rep, msg || 'misdeed');
     if (msg && H.time - this.hurtT > 6) { this.hurtT = H.time; H.toast(`${msg} — people saw it${H.noKarma ? '' : ` (<b>${Math.round(karma)} karma</b>)`}`, 'warn'); }
@@ -197,7 +201,7 @@ export class Justice {
     if (this.wanted <= 0) {
       this.heat = Math.max(0, this.heat - JUSTICE.decay * dt);
       // A manhunt: the first officer who sees the public menace goes after them.
-      if (H.repValue() <= JUSTICE.manhunt && H.time - this.huntT > JUSTICE.manhuntGap && H.officersNear(H.player.x, H.player.z, JUSTICE.manhuntR) > 0) {
+      if (H.repValue() <= JUSTICE.manhunt && !H.lawless?.(H.player.x, H.player.z) && H.time - this.huntT > JUSTICE.manhuntGap && H.officersNear(H.player.x, H.player.z, JUSTICE.manhuntR) > 0) {
         this.huntT = H.time;
         H.toast('An officer recognises you — the city wants you behind bars', 'warn');
         this.heat = Math.max(this.heat, this.thresholds()[0]);
@@ -206,7 +210,10 @@ export class Justice {
       return;
     }
     // Out of reach of every officer long enough: one level down.
-    const near = H.officersNear(H.player.x, H.player.z, JUSTICE.reachR);
+    const hidden = !!H.lawless?.(H.player.x, H.player.z);
+    const near = hidden ? 0 : H.officersNear(H.player.x, H.player.z, JUSTICE.reachR);
+    if (hidden && !this.hidToast) { this.hidToast = true; H.toast('The police will not follow you in here — lie low and the heat dies down', 'info'); }
+    if (!hidden) this.hidToast = false;
     this.unseen = near > 0 || H.time - this.since < JUSTICE.grace ? 0 : this.unseen + dt;
     if (this.unseen > JUSTICE.loseBase + JUSTICE.losePer * this.wanted) {
       this.unseen = 0;
