@@ -11,7 +11,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, float, int, vec2, vec3, mix, normalize, min, max, abs, fract, floor, smoothstep, sub, add, mul, dot, step, pow, clamp, select,
-  sqrt, If, struct, attribute, varying, uniform, positionGeometry, normalView, determinant, mat3,
+  sqrt, sin, If, struct, attribute, varying, uniform, positionGeometry, normalView, determinant, mat3,
 } from 'three/tsl';
 import { shared } from './common';
 import { setDiffuse } from './ground';
@@ -176,6 +176,12 @@ export function createVehicleNodeMaterial(
       const dirt = sub(1.0, smoothstep(1.1, 2.0, vObjPos.y)).mul(0.25).add(mul(0.1, vhNoise(vObjPos.mul(2.0))));
       vhCol.assign(mix(vhCol, vec3(0.3, 0.28, 0.25), dirt));
       vhRough.assign(0.45); vhMetal.assign(0.2);
+    });
+    If(vp.equal(19), () => {
+      // Open flame: yellow at the root, red at the tips, licking.
+      const lick = add(0.75, mul(0.25, sin(uTime.mul(11.0).add(vObjPos.x.mul(17.0)).add(vObjPos.z.mul(13.0))).mul(sin(uTime.mul(6.3).add(vObjPos.y.mul(9.0))))));
+      vhCol.assign(vec3(0.03, 0.01, 0.0)); vhRough.assign(1.0);
+      vhEmis.assign(mix(vec3(1.0, 0.55, 0.08), vec3(1.0, 0.13, 0.01), smoothstep(1.0, 1.42, vObjPos.y)).mul(add(1.5, mul(0.3, uNight))).mul(lick));
     });
     If(vp.equal(17).or(vp.equal(18)), () => {
       // Military paint and canvas: matte, dusty low down, mottled; canvas in folds; scorched when hit.

@@ -2,11 +2,16 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.319 — 2026-11-28
+## 0.320 — 2026-11-28
 
 - **Fire stations.** A few per city, in low blocks and in warehouse halls out in the industrial and port districts: a red **FIRE STATION** board over the door, a fire engine parked outside and an **F** on the map once you have been near it.
 - **Engines and ambulances come from somewhere.** A fire engine called to a burning facade or to get someone down from a roof now leaves from the nearest fire station, and the ambulances for a triage tent leave from the nearest hospital, when you are not looking at the place.
 - The stations have no engine bays or hose tower yet, and plain rooms inside (docs/CITY_PLAN.md). Admin: `dev.stations.fire()`.
+
+- **The lawless district now looks the part.** Where a street runs in from the free side a barricade stands across it: burnt-out cars and walls of pallets, sheet iron, drums and sandbags, with a gap to squeeze through on one pavement. Inside, wrecks sit at the kerb or slewed across a lane, fires burn in oil drums, and tyres and junk line the pavements. All of it is solid.
+- **Its streets are empty.** No car drives inside any more, and far fewer people walk in or out. Most street lamps there are dead, so at night the fire drums are the light.
+- **Police hold the line outside.** On the free side of a few ways in, a patrol car stands with its lights on behind two barriers.
+- A block you free loses its barricades and wrecks, and gets its lamps and its traffic back.
 
 ## 0.318 — 2026-11-28
 

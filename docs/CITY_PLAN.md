@@ -1,6 +1,6 @@
 # City improvements and the pocket — plan
 
-Status: **the pocket, police stations, hospitals and fire stations built** (v0.313, v0.316, v0.318, v0.319, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+Status: **the pocket, police stations, hospitals and fire stations built** (v0.313, v0.316, v0.318, v0.320, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
 the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
 to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
 he has not ruled on yet.
@@ -81,7 +81,7 @@ Ambulances, fire engines and police cars come from nowhere today; the hospital i
    hero to the nearest one, and the injured can be carried to its door (the triage tent's reward). Still to come:
    an emergency entrance and a real ward inside, ambulances that leave from it, visiting a bonded sidekick in
    the ward.
-3. **Fire stations** *(built, v0.319)*: a few per city, in low blocks and warehouse halls, with a red board over
+3. **Fire stations** *(built, v0.320)*: a few per city, in low blocks and warehouse halls, with a red board over
    the door, an engine at the kerb and an F on the map. Engines called to a burning facade or to the floating
    man leave from the nearest one, and the triage tent's ambulances from the nearest hospital. Still to come:
    real engine bays and a hose tower (needs new facade parts), crews inside.
@@ -117,7 +117,7 @@ dumps first; new big visuals and anything touching performance get a GPU check.
 
 ## Built
 
-- **v0.319, arc A step 3: fire stations.** `plan/services.ts` (`pickFireStation`, `CellPlan.fire`), board, parked
+- **v0.320, arc A step 3: fire stations.** `plan/services.ts` (`pickFireStation`, `CellPlan.fire`), board, parked
   engine, `Stations.fire` and `Stations.depart` (engines and ambulances start at their stations).
 - **v0.318, arc A step 2: hospitals.** `plan/services.ts` (`pickHospitalBuilding`, `CellPlan.hospital`), the board
   in `future/Signs`, the ambulance in `Game.addParked`, `Stations.hospitals`, `Defeat.findHospital`, `Rescues.admit`.
