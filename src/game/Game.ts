@@ -90,9 +90,12 @@ import { PowerCores } from './abilities/PowerCores';
 import { planCoreSites, LOOT_INFO } from './abilities/cores';
 import { Deeds } from './Deeds';
 import { PowerHud } from '../ui/PowerHud';
+import { Pocket } from './pocket/Pocket';
+import { PocketHud } from '../ui/PocketHud';
 import { PowersScreen } from '../ui/PowersScreen';
 import { TouchControls } from '../ui/TouchControls';
 import { isTouch } from '../ui/touch';
+import { howToUse } from './keybinds';
 import { Targeting, type Target } from './Targeting';
 import { spared, type FoeWorld } from './friendFoe';
 import { defaultRelations, bindHero } from './factions/relations';
@@ -311,6 +314,9 @@ export class Game {
   /** The Wardens: the station in the sky, their discs and walkers, how people take them (game/aliens). */
   wardens!: Wardens;
   powerHud!: PowerHud;
+  /** The small things the hero has on them (game/pocket, docs/CITY_PLAN.md §2). */
+  readonly pocket = new Pocket();
+  pocketHud!: PocketHud;
   powers!: PowersScreen;
   parked = new Map<number, Vehicle[]>();
   private parkedList: Vehicle[] = [];
@@ -678,6 +684,12 @@ export class Game {
       if (dev) dev.people = { list: () => this.people.report(), forget: () => this.people.forget(), talk: () => this.people.use() };
       // Typed chat: the lines nobody understood (chat/log.ts), and saying something to the one you talk to.
       if (dev) dev.chat = { log: () => readMissed(), clear: () => clearMissed(), say: (t: string) => this.people.sayTyped(t), model: () => this.people.chat.understand.modelReady };
+      if (dev) dev.pocket = {
+        list: () => this.pocket.items.map((i) => ({ id: i.id, name: i.name, note: this.pocket.noteOf(i), drop: !!i.drop })),
+        look: () => { this.pocket.cycle(); return this.pocket.current?.id ?? null; },
+        drop: () => this.pocket.dropSelected(),
+        test: () => this.pocket.put({ id: 'test', icon: '🧪', name: 'Test thing', note: 'Put here by dev.pocket.test()', drop: () => this.powerHud.toast('Dropped the test thing') }),
+      };
       if (dev) dev.sidekick = {
         status: () => this.sidekick.status(),
         report: (gang?: boolean) => this.sidekick.devReport(gang),
@@ -920,6 +932,7 @@ export class Game {
       this.stationLife?.update(dt, this.player.pos.x, this.player.pos.y, this.player.pos.z);
       this.rideFx(dt);
       this.updateHoles();
+      this.pocketKeys();
       this.manholeKey();
     });
     this.T('ragdoll', () => this.ragdolls.update(dt, this.renderer.camera.position));
@@ -969,6 +982,7 @@ export class Game {
       this.T('render', () => { const t = performance.now(); this.graphics.render(() => this.renderer.render()); this.renderMs = performance.now() - t; });
       this.hud.update(dt);
       this.powerHud.update();
+      this.pocketHud.update();
       this.targetHud.update();
       this.matePanel?.update();
       if (this.tracker) { this.tracker.setVisible(!this.freeCam && !this.intro); this.tracker.update(dt); }
@@ -1144,6 +1158,7 @@ export class Game {
     setAimCursor(() => this.input.cursorNdc());
     this.abilities = new AbilitySystem(this.progress, this.player, this.interactions, cam);
     this.powerHud = new PowerHud(this.abilities);
+    this.pocketHud = new PocketHud(this.pocket, document.getElementById('powerbar')!);
     this.powerFx = new PowerFx(this.renderer.scene, this.dust, this.player);
     this.powers = new PowersScreen(this, this.abilities);
     // Targeting and the elemental powers.
@@ -1206,8 +1221,9 @@ export class Game {
       toast(`<b>+${amount} karma</b> — ${reason}`, 'karma');
       this.audio.chime('karma');
     });
+    this.powerHud.openPowers = () => this.powers.toggle(true);
     this.powers.onBuy = (id, r) => {
-      toast(r === 1 ? `<b>${ABILITY[id].name}</b> unlocked!${ABILITY[id].kind === 'active' ? ` It's on your hotbar.` : ''}` : `<b>${ABILITY[id].name}</b> is now rank ${r}`, 'core');
+      toast(r === 1 ? `<b>${ABILITY[id].name}</b> unlocked! ${howToUse(id, this.progress.slots.indexOf(id), isTouch())}` : `<b>${ABILITY[id].name}</b> is now rank ${r}`, 'core', r === 1 ? 8000 : undefined);
       this.audio.chime('buy');
     };
     this.powers.onSense = (id) => {
@@ -1486,7 +1502,7 @@ export class Game {
     // Manholes are climbed from the sewers only (not from metro halls, passages or trains).
     const under = this.underground.inSewer(p.x, p.y + 0.5, p.z);
     const m = under || !this.underground.feetUnder(p.x, p.y, p.z) ? this.underground.nearestManhole(p.x, p.z, under ? 3 : 1.4) : null;
-    if (!m) return this.crime?.deeds.putDownHint() ?? null;
+    if (!m) return null;
     if (under) return 'Manhole above — press <b>E</b> to climb out';
     if (this.player.height >= 2.4) return 'A manhole — you are too big to fit through';
     return this.underground.isOpen(m) ? 'Open manhole — press <b>E</b> to climb down into the sewer' : 'Manhole — press <b>E</b> to open it and climb down into the sewer';
@@ -1511,6 +1527,18 @@ export class Game {
     });
     // Indoors: chairs, sofas, armchairs of the open interior.
     return best ?? this.interiors.seatNear(P.pos.x, P.pos.y, P.pos.z, 1.3);
+  }
+
+  /**
+   * The pocket's keys: I looks at the next thing in it; X drops the thing looked at, or, with
+   * nothing looked at, puts down who or what is in the hero's arms (an injured person, a cat).
+   */
+  private pocketKeys(): void {
+    if (this.freeCam || this.powers.open || this.map.open || this.menu.paused) return;
+    if (this.input.hit('KeyI')) this.pocket.cycle();
+    if (!this.input.hit('KeyX')) return;
+    if (this.pocket.dropSelected()) { this.player.action = { id: 'pickup', t0: this.player.animClock, dur: 0.8 }; return; }
+    if (!this.aftermath.putDown()) this.crime.deeds.putDown();
   }
 
   /** E: open a manhole above a sewer and drop in; underground: climb out at the nearest manhole. */
@@ -1549,8 +1577,7 @@ export class Game {
     const p = this.player.pos;
     const under = this.underground.inSewer(p.x, p.y + 0.5, p.z);
     const m = under || !this.underground.feetUnder(p.x, p.y, p.z) ? this.underground.nearestManhole(p.x, p.z, under ? 3 : 1.4) : null;
-    // Nothing else to do with E: put down what you carry (a rescued cat, a found wallet).
-    if (!m) { if (this.crime.deeds.putDown()) this.input.pressed.delete('KeyE'); return; }
+    if (!m) return;
     // Climb out (pushing the lid off if it is on) or open the lid and climb down: see ManholeClimb.
     if (under) { this.manhole.start(m, 'up'); this.input.pressed.delete('KeyE'); }
     else if (ManholeClimb.fits(this.player.height)) { this.manhole.start(m, 'down'); this.input.pressed.delete('KeyE'); }

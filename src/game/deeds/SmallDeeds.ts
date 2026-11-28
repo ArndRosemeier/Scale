@@ -22,6 +22,8 @@ import type { MapMarker } from '../../ui/map/GameMap';
 import { makeActor, attach, release, setState, play, goTo, stand, lookAt, followRoute } from '../../sim/actors/Actor';
 import { makeCat, makeDog, makeItem, makeGlint, type Critter } from './critters';
 import { voice } from '../../ui/voices';
+import { keyLabel } from '../keybinds';
+import type { Pocket } from '../pocket/Pocket';
 
 export type SmallDeedKind = 'cat' | 'dog' | 'wallet';
 
@@ -44,6 +46,8 @@ export interface SmallDeedHost {
   markers(list: MapMarker[]): void;
   /** A crime is running near the player (no deed then). */
   busy(): boolean;
+  /** Where a picked-up wallet goes (absent in tests: it is just "carried"). */
+  pocket?: Pocket;
 }
 
 export const SMALL_DEEDS = {
@@ -53,6 +57,8 @@ export const SMALL_DEEDS = {
   rep: { cat: 1.5, dog: 1.5, wallet: 1 } as Record<SmallDeedKind, number>,
   ringMin: 35, ringMax: 120, timeout: 240, notice: 70,
 };
+
+const WALLET_ID = 'wallet';
 
 interface Deed {
   kind: SmallDeedKind;
@@ -188,6 +194,7 @@ export class SmallDeeds {
     const o = d.owner;
     if (!o || !o.alive || d.t > SMALL_DEEDS.timeout || Math.hypot(d.x - p.x, d.z - p.z) > 260) { this.end(false); return; }
     const oa = o.actor;
+    this.syncPocket(d);
     if (d.critter) d.critter.update(dt, d.kind === 'dog' && d.phase !== 'done' ? d.speed : 0, now);
     if (d.glint) {
       d.glint.visible = d.phase === 'waiting';
@@ -206,7 +213,7 @@ export class SmallDeeds {
     if (d.kind === 'cat') this.stepCat(d, dt);
     else if (d.kind === 'dog') this.stepDog(d, dt);
     else this.stepWallet(d, dt);
-    // Carried things sit in the player's arms.
+    // A carried cat sits in the player's arms (a wallet is in the pocket: syncPocket).
     if (d.phase === 'carried') {
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), h = P.height;
       const obj = d.critter?.object ?? d.item;
@@ -313,6 +320,15 @@ export class SmallDeeds {
     }
   }
 
+  /** A picked-up wallet is in the pocket (not drawn); dropping it there puts it down. */
+  private syncPocket(d: Deed): void {
+    const K = this.h.pocket, want = d.kind === 'wallet' && d.phase === 'carried';
+    if (d.item && d.phase !== 'done') d.item.visible = !want;
+    if (!K || want === K.has(WALLET_ID)) return;
+    if (want) K.put({ id: WALLET_ID, icon: '👛', name: 'A lost wallet', note: 'Someone dropped it. Give it back to them: the amber dot on your minimap', drop: () => { this.putDown(); } });
+    else K.take(WALLET_ID);
+  }
+
   // ------------------------------------------------------------------ the player
 
   /** Hint text for E, or null. */
@@ -324,6 +340,7 @@ export class SmallDeeds {
     if (d.kind === 'wallet' && d.phase === 'waiting' && Math.hypot(p.x - d.x, p.z - d.z) < 1.6) return 'Press <b>E</b> to pick up the wallet';
     if (d.phase === 'carried' && d.owner && Math.hypot(p.x - d.owner.x, p.z - d.owner.z) < 2.6) return d.kind === 'cat' ? 'Press <b>E</b> to hand the cat back' : 'Press <b>E</b> to give the wallet back';
     if (d.phase === 'set down' && Math.hypot(p.x - d.x, p.z - d.z) < 1.6) return `Press <b>E</b> to pick up the ${d.kind}`;
+    if (d.kind === 'cat' && d.phase === 'carried') return `Bring the cat to its owner (<b>${keyLabel('drop')}</b> puts it down)`;
     return null;
   }
 
@@ -355,13 +372,7 @@ export class SmallDeeds {
     return false;
   }
 
-  /** While carrying (and E does nothing else here): the hint to put it down. */
-  putDownHint(): string | null {
-    const d = this.current;
-    return d && d.phase === 'carried' ? `Press <b>E</b> to put the ${d.kind} down` : null;
-  }
-
-  /** E with nothing else to do: put what you carry down in front of you. True when used. */
+  /** Put what you carry down in front of you (the Drop key; a wallet: dropped from the pocket). True when used. */
   putDown(): boolean {
     const d = this.current;
     if (!d || d.phase !== 'carried') return false;
@@ -401,6 +412,7 @@ export class SmallDeeds {
     const d = this.current;
     if (!d) return;
     this.current = null;
+    this.h.pocket?.take(WALLET_ID);
     this.cleanup(d);
     this.markKey = '';
     this.h.markers([]);

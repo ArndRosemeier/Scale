@@ -5,6 +5,7 @@
 import type { AbilitySystem } from '../game/abilities/AbilitySystem';
 import { ABILITY, ABILITIES, HOTBAR_SLOTS } from '../game/abilities/defs';
 import { keyLabel, keysVersion } from '../game/keybinds';
+import { isTouch } from './touch';
 
 export type ToastKind = 'karma' | 'info' | 'warn' | 'core' | 'deny';
 
@@ -17,6 +18,11 @@ export class PowerHud {
   private karmaEl: HTMLDivElement;
   private toasts: HTMLDivElement;
   private chip: HTMLDivElement;
+  /** New hero: "choose your first powers", until the first purchase. */
+  private nudge: HTMLDivElement;
+  private nudgeKey = '';
+  /** Open the powers screen (the nudge is clickable). */
+  openPowers?: () => void;
   private shown = '';
   private lastE = '';
   private lastTrend = '';
@@ -59,6 +65,10 @@ export class PowerHud {
     this.chip.textContent = sandbox ? 'Sandbox' : 'Normal';
     this.chip.title = sandbox ? 'Sandbox mode: every power at full strength' : 'Normal mode: earn karma with good deeds, buy powers with P';
     document.body.appendChild(this.chip);
+    this.nudge = document.createElement('div');
+    this.nudge.id = 'firstpowers';
+    this.nudge.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); this.openPowers?.(); });
+    document.body.appendChild(this.nudge);
     abilities.progress.onChange.push(() => { this.shown = ''; });
   }
 
@@ -82,6 +92,7 @@ export class PowerHud {
 
   setVisible(v: boolean): void {
     this.root.style.display = v ? '' : 'none';
+    this.nudge.style.display = v ? '' : 'none';
   }
 
   update(): void {
@@ -100,6 +111,16 @@ export class PowerHud {
         el.title = def ? `${def.name}${pr.unlocked(def.id) ? ` (rank ${pr.rank(def.id)})` : ' (locked)'}` : 'Empty slot — assign a power with P';
       });
       this.karmaEl.innerHTML = `<b>${pr.karma}</b> karma`;
+    }
+    // A new hero with karma to spend and nothing bought yet: say so until the first purchase.
+    // (Not while the powers screen is open: abilities are off then.)
+    const nk = !pr.sandbox && a.enabled && !pr.boughtAny && pr.canBuyAny ? `${pr.karma}|${keysVersion()}` : '';
+    if (nk !== this.nudgeKey) {
+      this.nudgeKey = nk;
+      this.nudge.classList.toggle('on', !!nk);
+      if (nk) this.nudge.innerHTML = isTouch()
+        ? `You have <b>${pr.karma} karma</b> — tap here to choose your first powers`
+        : `You have <b>${pr.karma} karma</b> — press <b>${keyLabel('powers')}</b> to choose your first powers`;
     }
     // Sweeps (energy still missing for a tap power, or its short debounce) and the active state.
     this.slots.forEach((el, i) => {
