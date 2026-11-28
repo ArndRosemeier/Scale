@@ -2,7 +2,7 @@
  * Name boards of cafés and restaurants (plan/eatery.ts): one 1024² canvas of 32 slots of
  * 512 × 64 (2 columns × 16 rows). Slots 0–7 are fixed generic boards per kind ("CAFÉ",
  * "PIZZERIA", …) for eateries farther away (slot 0, no kind: the police board), slot 8 is the
- * hospital board; slots 9–31 hold the real names of the nearest ones
+ * hospital board, slot 9 the fire station's; slots 10–31 hold the real names of the nearest ones
  * and are reassigned as the player moves (least recently used first). The canvas is uploaded
  * at most once a second, only when a slot was redrawn. Drawn by the sign shader (Signs).
  */
@@ -13,7 +13,8 @@ import { TERRACE_PALETTE } from '../plan/terrace';
 const SLOT_W = 512, SLOT_H = 64, COLS = 2, ROWS = 16;
 /** The slot after the generic boards: the hospital's board. */
 const HOSPITAL_SLOT = EATERY_KINDS;
-const FIRST_NAMED = EATERY_KINDS + 1;
+const FIRE_SLOT = EATERY_KINDS + 1;
+const FIRST_NAMED = EATERY_KINDS + 2;
 export const NAME_SLOTS = COLS * ROWS - FIRST_NAMED;
 
 /** uv rect (u0, v0, u1, v1) of a slot (flipY: canvas top = v 1). */
@@ -43,6 +44,7 @@ export class NameAtlas {
     this.g.fillRect(0, 0, 1024, 1024);
     this.drawService();
     this.drawHospital();
+    this.drawFire();
     for (let k = 1; k < EATERY_KINDS; k++) this.draw(k, kindWord(k as Eatery), k as Eatery, k === Eatery.Bar ? 6 : k === Eatery.Pizzeria ? 2 : k === Eatery.IceCream ? 7 : 1);
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
@@ -53,7 +55,23 @@ export class NameAtlas {
   }
 
   /** The board of a public service (plan/services.ts): slot 0, which no eatery kind uses. */
-  service(kind: 'police' | 'hospital' = 'police'): [number, number, number, number] { return slotRect(kind === 'hospital' ? HOSPITAL_SLOT : 0); }
+  service(kind: 'police' | 'hospital' | 'fire' = 'police'): [number, number, number, number] { return slotRect(kind === 'hospital' ? HOSPITAL_SLOT : kind === 'fire' ? FIRE_SLOT : 0); }
+
+  /** A fire station's board: red, white letters. */
+  private drawFire(): void {
+    const g = this.g, x0 = (FIRE_SLOT % COLS) * SLOT_W, y0 = Math.floor(FIRE_SLOT / COLS) * SLOT_H;
+    g.save();
+    g.beginPath(); g.rect(x0, y0, SLOT_W, SLOT_H); g.clip();
+    const gr = g.createLinearGradient(0, y0, 0, y0 + SLOT_H);
+    gr.addColorStop(0, '#b3201c'); gr.addColorStop(1, '#8a1512');
+    g.fillStyle = gr; g.fillRect(x0, y0, SLOT_W, SLOT_H);
+    g.strokeStyle = 'rgba(255,232,170,0.95)'; g.lineWidth = 3; g.strokeRect(x0 + 4, y0 + 4, SLOT_W - 8, SLOT_H - 8);
+    g.fillStyle = '#fff3d6';
+    g.font = '700 40px Arial, Helvetica, sans-serif';
+    g.textBaseline = 'middle'; g.textAlign = 'center';
+    g.fillText('FIRE STATION', x0 + SLOT_W / 2, y0 + SLOT_H / 2 + 2);
+    g.restore();
+  }
 
   /** A hospital's board: white, a red cross, "HOSPITAL". */
   private drawHospital(): void {
