@@ -20,6 +20,7 @@ import { createInstancedVehicleGeometry, vehicleModel, type VehicleKind } from '
 import { oilDrum, fireDrum, tyreStack, pallet, junkWall } from '../../props/lawless';
 import { barrier } from '../../props/aftermath';
 import { lightPool } from '../../render/lightPool';
+import { makeInstBatch, type InstBatch } from '../../render/geoInstances';
 import { G } from '../../render/materials/globals';
 import { hash32, hashToFloat } from '../../core/rng';
 import { planDressing, type DressItem, type Dressing } from './dressing';
@@ -31,7 +32,7 @@ const CAP: Record<BatchKind, number> = { wreck0: 160, wreck1: 160, wreck2: 120, 
 /** Share of the lamps inside that are dead, and of the walks into or out of the district not made. */
 export const LOOK = { deadLamps: 0.75, fewerWalks: 0.75, fireLights: 3, fireRange: 60 };
 
-interface Batch { mesh: THREE.InstancedMesh; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
+interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -51,14 +52,14 @@ export class LawlessLook {
     const mat = g.vehicles.material;
     const add = (k: BatchKind, geo: THREE.BufferGeometry, shadow = true) => {
       const ig = createInstancedVehicleGeometry(geo, CAP[k]);
-      const mesh = new THREE.InstancedMesh(ig, mat, CAP[k]);
-      mesh.count = 0;
-      mesh.frustumCulled = false;
+      // (WebGPU: one shader build for all kinds, like the car batches; render/geoInstances.ts.)
+      const batch = makeInstBatch(ig, mat, CAP[k]);
+      const mesh = batch.object;
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       mesh.name = `lawless:${k}`;
       this.group.add(mesh);
-      this.batches.set(k, { mesh, paint: ig.getAttribute('iPaint') as THREE.InstancedBufferAttribute, state: ig.getAttribute('iState') as THREE.InstancedBufferAttribute, n: 0, cap: CAP[k] });
+      this.batches.set(k, { mesh: batch, paint: ig.getAttribute('iPaint') as THREE.InstancedBufferAttribute, state: ig.getAttribute('iState') as THREE.InstancedBufferAttribute, n: 0, cap: CAP[k] });
     };
     WRECKS.forEach(([kind, v], i) => add(`wreck${i}` as BatchKind, vehicleModel(kind, v).body));
     add('junk', junkWall());
@@ -121,9 +122,9 @@ export class LawlessLook {
     this.fires = [];
     for (const it of this.plan.items) this.place(it);
     for (const b of this.batches.values()) {
-      b.mesh.count = b.n;
+      b.mesh.setCount(b.n);
       if (!b.n) continue;
-      for (const a of [b.mesh.instanceMatrix, b.paint, b.state]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * a.itemSize); a.needsUpdate = true; }
+      for (const a of [b.paint, b.state]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * a.itemSize); a.needsUpdate = true; }
     }
     this.grid.clear();
     for (const o of this.solids) { const k = Math.floor(o.x / 16) * 65536 + Math.floor(o.z / 16); const l = this.grid.get(k); if (l) l.push(o); else this.grid.set(k, [o]); }

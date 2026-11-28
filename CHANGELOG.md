@@ -2,6 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.318 — 2026-11-28
+
+- **The lawless district now looks the part.** Where a street runs in from the free side a barricade stands across it: burnt-out cars and walls of pallets, sheet iron, drums and sandbags, with a gap to squeeze through on one pavement. Inside, wrecks sit at the kerb or slewed across a lane, fires burn in oil drums, and tyres and junk line the pavements. All of it is solid.
+- **Its streets are empty.** No car drives inside any more, and far fewer people walk in or out. Most street lamps there are dead, so at night the fire drums are the light.
+- **Police hold the line outside.** On the free side of a few ways in, a patrol car stands with its lights on behind two barriers.
+- A block you free loses its barricades and wrecks, and gets its lamps and its traffic back.
+
 ## 0.317 — 2026-11-28
 
 - **Far fewer shaders to prepare (WebGPU).** Loading built the same few shaders hundreds of times: once for every batch of a car model, every tree species and every kind of street furniture. All cars now share one, all trees and shrubs a handful, street furniture one, and every species' leaves use the same leaf shader (it was 23 look-alikes). In a test city the count went from 681 shader builds to 212 and from 162 pipelines to 127, so "Preparing shaders" has much less to do, and a car model or tree species showing up for the first time in play no longer needs a shader of its own.
