@@ -432,11 +432,14 @@ export class PropRenderer {
   private refresh(cp: THREE.Vector3): void {
     const groups = new Map<string, Prop[]>();
     const push = (k: string, p: Prop) => { let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(p); };
-    const gpu = !!this.gpu;
+    // (GPU draws: only the signals are batched here.)
+    if (this.gpu) {
+      for (const p of this.signals) if (!p.broken && Math.hypot(p.x - cp.x, p.z - cp.z) < FURN_RANGE * 1.6) push(p.kind, p);
+      this.fill(groups, (k) => !k.startsWith('far:'));
+      return;
+    }
     this.near(cp.x, cp.z, FURN_RANGE * 1.6, (p) => {
       if (p.broken) return;
-      // (GPU draws: only the signals are batched here.)
-      if (gpu && p.node === undefined) return;
       const d = Math.hypot(p.x - cp.x, p.z - cp.z);
       if (p.tree) {
         if (d < SHADOW_TREE) push(p.kind, p);
