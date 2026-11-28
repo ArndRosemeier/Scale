@@ -46,7 +46,7 @@ export const LOOK = {
   /** Tags per door of a house without a shop (either side), and the most tags drawn. */
   tagChance: 0.7, maxTags: 4000,
   /** Houses measured for the first time per planning pass (each costs a terrain and a ground query). */
-  frontsPerPass: 200,
+  frontsPerPass: 50,
 };
 
 interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
@@ -158,7 +158,7 @@ export class LawlessLook {
     const g = this.g;
     this.wait -= dt;
     // (More houses to measure: only the houses again, not the whole plan.)
-    if (this.more && this.wait <= 0 && !this.dirty) { this.wait = 0.5; this.more = false; this.houses(); }
+    if (this.more && this.wait <= 0 && !this.dirty) { this.wait = 0.4; this.more = false; this.houses(); }
     if ((this.dirty || g.net.version !== this.netVer) && this.wait <= 0) {
       this.wait = 1.5;
       this.netVer = g.net.version;
