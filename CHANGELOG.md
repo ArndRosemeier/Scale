@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.320 — 2026-11-28
+
+- **The loading bar is honest.** "Preparing shaders" was the last 3% of the bar and took a fifth of the time. It now has the last fifth, moves while the shaders build, and says how many are ready. The steps before it got shares that match how long they take, the bar no longer jumps backwards between "Teaching people to walk" and "Building streets", and it keeps creeping while the city is planned.
+- **Shaders start earlier (WebGPU).** Shaders that do not depend on the city (interiors, countryside trees, ambulances) start compiling while the first streets are still being built.
+- Admin: `nodeBuilds.list` in the console lists every GPU pipeline with its render state and owner (`&pipecode` keeps the shader text too), to find look-alike shaders.
+
 ## 0.319 — 2026-11-28
 
 - **The lawless district now looks the part.** Where a street runs in from the free side a barricade stands across it: burnt-out cars and walls of pallets, sheet iron, drums and sandbags, with a gap to squeeze through on one pavement. Inside, wrecks sit at the kerb or slewed across a lane, fires burn in oil drums, and tyres and junk line the pavements. All of it is solid.
