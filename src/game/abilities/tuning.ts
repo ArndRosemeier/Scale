@@ -32,8 +32,8 @@ export const KARMA_COST = {
 } as const;
 
 export const KARMA = {
-  /** Balance of a new Normal game: enough for one cheap first purchase. */
-  start: 25,
+  /** Balance of a new Normal game: a starter kit (three cheap powers, or flight and speed). */
+  start: 100,
   /** Helping up someone who fell, was hit by a car, … */
   helpUp: 15,
   /** … someone a building collapse knocked down (collapses are usually the player's doing). */
