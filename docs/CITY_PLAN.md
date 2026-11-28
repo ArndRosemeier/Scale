@@ -1,6 +1,6 @@
 # City improvements and the pocket — plan
 
-Status: **step 1 built** (v0.312: the pocket, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+Status: **step 1 built** (v0.313: the pocket, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
 the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
 to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
 he has not ruled on yet.
@@ -110,5 +110,5 @@ dumps first; new big visuals and anything touching performance get a GPU check.
 
 ## Built
 
-- **v0.312, step 1: the pocket.** §2 as written. Stolen goods, a lost wallet and the second shard go into the
+- **v0.313, step 1: the pocket.** §2 as written. Stolen goods, a lost wallet and the second shard go into the
   pocket; I looks, X drops or puts down; stolen goods left for ten minutes go back by themselves.
