@@ -135,7 +135,7 @@ export class LawlessLook {
   private place(it: DressItem): void {
     const g = this.g;
     // Not on a bridge or a quay's edge (the ground there is the water's).
-    if (g.terrain.isWater(it.x, it.z, 4)) return;
+    if (g.world.wet(it.x, it.z, 4) || Number.isFinite(g.world.bridgeDeck(it.x, it.z))) return;
     const y = g.terrain.height(it.x, it.z) + g.world.surfaceOffset(it.x, it.z);
     const u = (k: number) => hashToFloat(hash32(it.seed + k * 7919));
     let kind: BatchKind, paint: [number, number, number], sink = 0, pitch = 0, roll = 0, lit = 0, blink = 0, dmg = 0, s = 1;
