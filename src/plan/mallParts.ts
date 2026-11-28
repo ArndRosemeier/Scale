@@ -9,7 +9,7 @@ import { Rng, deriveSeed } from '../core/rng';
 import type { Landmark } from './landmarks';
 import {
   Kit, mat, wallRun, entranceSteps, type Opt, type PartMat, type RGB,
-  WIN, CURTAIN, ROOF, GLOW, PLASTER, PANEL, METAL, GLASS, GRANITE, GRAVEL, WHITE, LIME,
+  WIN, CURTAIN, ROOF, GLOW, LIT, PLASTER, PANEL, METAL, GLASS, GRANITE, GRAVEL, WHITE, LIME,
 } from './landmarkParts';
 import { emptyDesign, type Design } from '../interior/design/types';
 import { pointInPoly } from '../core/geom2';
@@ -24,7 +24,7 @@ const T = 0.6, DOOR_W = 7, DOOR_H = 4.6, HALL = 0.26, SHOP_H = 5.6, CROSS = 8;
 
 export function mall(k: Kit, lm: Landmark, r: Rng): void {
   const P = lm.p, B = k.B, top = B + P.h;
-  const hw = P.w / 2, hd = P.d / 2, vb = lm.hv - 3 - hd, fv = vb - hd, bv = vb + hd;
+  const hw = P.w / 2, hd = P.d / 2, vb = lm.hv - 9 - hd, fv = vb - hd, bv = vb + hd;
   const foot = k.box(0, vb, hw, hd, B, top, mat(PLASTER), { solid: false, map: 1 });
   foot.hidden = true;
   foot.footprint = true;
@@ -43,7 +43,7 @@ export function mall(k: Kit, lm: Landmark, r: Rng): void {
   for (const s of [-1, 1]) k.box(s * pw, fv - 2.2, 0.5, 2.2, B, B + DOOR_H + 2.6, clad, { foot: true });
   k.box(0, fv - 2.2, pw + 0.5, 2.2, B + DOOR_H + 0.6, B + DOOR_H + 2.6, clad, { top: roof });
   // The mall's colour: a lit sign on the canopy, a stripe along the band.
-  const sign = mat(PANEL, SIGNS[lm.seed % SIGNS.length], GLOW);
+  const sign = mat(PANEL, SIGNS[lm.seed % SIGNS.length], LIT);
   k.box(0, fv - 4.45, pw * 0.8, 0.06, B + DOOR_H + 0.95, B + DOOR_H + 2.25, sign, { detail: true, solid: false });
   k.box(0, fv - 0.33, hw, 0.04, top - 1.1, top - 0.8, sign, { detail: true, solid: false });
   const hu = HALL * (hw - T);
@@ -74,8 +74,8 @@ function inside(k: Kit, lm: Landmark, vb: number, hw: number, hd: number, top: n
   k.room(-iu, iv0, iu, iv1, B - 0.5, top - 0.6);
   // Lining inside the outer walls: daylight behind the glass front, plaster elsewhere.
   const lin = 0.05, D: Opt = { detail: true };
-  wallRun(k, 'u', iv0 + lin / 2, -iu, iu, B, top - 0.6, lin, mat(PANEL, [1.9, 2.1, 2.4], GLOW), [{ a: 0, w: DOOR_W, y0: B, y1: B + DOOR_H }], D);
-  wallRun(k, 'u', iv1 - lin / 2, -iu, iu, B, top - 0.6, lin, Th.wall, [], D);
+  wallRun(k, 'u', iv0 + lin / 2, -iu, iu, B, top - 0.1, lin, mat(PANEL, [1, 1, 1], GLOW), [{ a: 0, w: DOOR_W, y0: B, y1: B + DOOR_H }], D);
+  wallRun(k, 'u', iv1 - lin / 2, -iu, iu, B, top - 0.1, lin, Th.wall, [], D);
   for (const s of [-1, 1]) wallRun(k, 'v', s * (iu - lin / 2), iv0, iv1, B, top - 0.6, lin, Th.wall, [], D);
   const Ds = emptyDesign();
   fillStorey(Ds, {
@@ -111,7 +111,7 @@ function inside(k: Kit, lm: Landmark, vb: number, hw: number, hd: number, top: n
   const fronts = shopFronts(Ds);
   k.inner(() => {
     emitDesign(k, Ds, Th);
-    for (const f of fronts) k.box(f.u, f.v, f.hl, 0.05, B + 3.2, B + 3.95, mat(PANEL, f.color, GLOW), { detail: true, map: 0, rot: f.rot });
+    for (const f of fronts) k.box(f.u, f.v, f.hl, 0.05, B + 3.2, B + 3.95, mat(PANEL, f.color, LIT), { detail: true, map: 0, rot: f.rot });
   });
   setDesign(lm, Ds);
   // Beams under the glass roof, a lit cornice along the concourse over the shops.
@@ -123,7 +123,8 @@ function inside(k: Kit, lm: Landmark, vb: number, hw: number, hd: number, top: n
 }
 
 /** Sign colours over the shop fronts. */
-const SIGNS: RGB[] = [[2.4, 0.5, 0.4], [0.4, 1.2, 2.4], [2.4, 1.7, 0.4], [0.5, 2.1, 0.8], [2.2, 0.6, 1.8], [2.4, 1.1, 0.3], [0.8, 0.8, 2.5], [0.4, 2.0, 1.8]];
+/** (Tints are stored in a byte each: nothing above 1.) */
+const SIGNS: RGB[] = [[1, 0.16, 0.12], [0.12, 0.45, 1], [1, 0.72, 0.1], [0.15, 0.85, 0.3], [0.95, 0.2, 0.75], [1, 0.42, 0.08], [0.3, 0.3, 1], [0.1, 0.85, 0.8]];
 
 /**
  * Shop fronts: wherever a shop's or café's wall borders the public floor it becomes a row of

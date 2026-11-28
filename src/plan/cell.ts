@@ -1294,7 +1294,8 @@ function placeLandmarkProps(plan: CellPlan, lm: Landmark, terrain: Terrain): voi
     }
     case 'mall': {
       // The car park: pairs of rows nose to nose either side of the walk up to the door, lamps between, trees along the street.
-      const fv = hv - 3 - L.d;
+      // (9 m of plot behind the block: the street trees' crowns there reach 10 m.)
+      const fv = hv - 9 - L.d;
       for (const su of [-1, 1]) {
         for (let v = -hv + 6; v < fv - 9; v += 11.5) {
           for (let u = 10; u < hu - 4; u += 2.8) for (const dv of [0, 5.2]) if (r.chance(0.6)) put(PropType.ParkedCar, su * u, v + dv, face(0, 1) + (dv ? Math.PI : 0), 1.2, 1, r.int(0, 1 << 20));

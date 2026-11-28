@@ -3,7 +3,7 @@
  * (fill/starship lists it, fill/place finds the spots); the prop catalogue (design/props) builds
  * each piece in these materials.
  */
-import { mat, METAL, PANEL, CONC, GLASS, GLOW, PLASTER, GRANITE, GRAVEL, type PartMat, type RGB } from '../../plan/landmarkParts';
+import { mat, METAL, PANEL, CONC, GLASS, GLOW, LIT, PLASTER, GRANITE, GRAVEL, type PartMat, type RGB } from '../../plan/landmarkParts';
 
 export type PropName = 'pod' | 'locker' | 'console' | 'holo' | 'table' | 'stool' | 'bench' | 'planter' | 'screen' | 'crate' | 'counter' | 'rack'
   | 'case' | 'statue' | 'bigStatue' | 'seat' | 'painting' | 'reception'
@@ -61,7 +61,7 @@ export function mallTheme(): Theme {
     trim: mat(METAL, [0.75, 0.76, 0.78]),
     glass: mat(GLASS, [0.85, 0.95, 1.0]),
     // (Door frames and screens: warm light.)
-    glow: mat(PANEL, [1.25, 1.1, 0.8], GLOW),
+    glow: mat(PANEL, [1, 0.92, 0.7], LIT),
     furniture: mat(PLASTER, [0.3, 0.3, 0.33]),
   };
 }

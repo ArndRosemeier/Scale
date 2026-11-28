@@ -343,7 +343,7 @@ export function mallDesign(): Designer {
   return (r, k) => {
     if (k < 0.6) return null;
     const w = Math.round(r.range(96, 132) * k), d = Math.round(r.range(58, 74) * k), fc = Math.round(r.range(30, 40) * k);
-    return { style: r.int(0, 2), hu: w / 2 + 6, hv: (d + fc) / 2 + 4, maxRange: 5, p: { w, d, fc, h: r.range(11.5, 14), tint: r.int(0, 3) } };
+    return { style: r.int(0, 2), hu: w / 2 + 9, hv: (d + fc) / 2 + 7, maxRange: 5, p: { w, d, fc, h: r.range(11.5, 14), tint: r.int(0, 3) } };
   };
 }
 
@@ -708,7 +708,7 @@ export function siteZones(lm: Landmark): { base: ZoneKind; zones: SiteZone[] } {
     case 'marvel': return { base: 'plaza', zones: [] };
     case 'mall': {
       // The car park either side of the walk up to the door.
-      const fv = lm.hv - 3 - P.d;
+      const fv = lm.hv - 9 - P.d;
       return { base: 'plaza', zones: [-1, 1].map((s) => ({ kind: 'paved' as ZoneKind, poly: R(s < 0 ? -lm.hu + 2 : 7, -lm.hv + 2, s < 0 ? -7 : lm.hu - 2, fv - 3) })) };
     }
   }
