@@ -10,18 +10,44 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { G } from '../render/materials/globals';
 import { statusOf } from '../shared/status';
 import { WEBGPU } from '../render/gpuMode';
+import { GeoBatch } from '../render/geoInstances';
 
 const CAP = 160;
 const MOVE_RANGE = 420;
 const PARK_RANGE = 170;
 
+/**
+ * One instanced batch. WebGL: an InstancedMesh. WebGPU: a GeoBatch, because three builds the node
+ * shaders of every InstancedMesh separately (some 200 builds of this one material for the ~100
+ * batches); through geometry attributes they all share one build (render/geoInstances.ts).
+ */
+interface Batch {
+  object: THREE.Mesh;
+  geometry: THREE.BufferGeometry;
+  setMatrixAt(i: number, m: THREE.Matrix4): void;
+  /** Draw the first n instances; their matrices are uploaded. */
+  setCount(n: number): void;
+}
+
+function makeBatch(geometry: THREE.BufferGeometry, material: THREE.Material, cap: number): Batch {
+  if (WEBGPU) {
+    const b = new GeoBatch(geometry, material, cap);
+    return { object: b.mesh, geometry: b.geometry, setMatrixAt: (i, m) => b.setMatrixAt(i, m), setCount: (n) => b.setCount(n) };
+  }
+  const im = new THREE.InstancedMesh(geometry, material, cap);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.count = 0;
+  im.frustumCulled = false;
+  return { object: im, geometry, setMatrixAt: (i, m) => im.setMatrixAt(i, m), setCount: (n) => { im.count = n; if (n) upload(im.instanceMatrix, n); } };
+}
+
 interface Bucket {
   model: VehicleModel;
-  body: THREE.InstancedMesh;
-  wheels: THREE.InstancedMesh;
+  body: Batch;
+  wheels: Batch;
   /** A tank's turret and gun (models with one). */
-  turret: THREE.InstancedMesh | null;
-  gun: THREE.InstancedMesh | null;
+  turret: Batch | null;
+  gun: Batch | null;
   paint: THREE.InstancedBufferAttribute;
   state: THREE.InstancedBufferAttribute;
   wPaint: THREE.InstancedBufferAttribute;
@@ -56,10 +82,21 @@ export class VehicleRenderer {
 
   constructor(private physics: Physics) {
     this.mat = createVehicleMaterial(true);
-    // WebGPU builds the shaders of every instanced mesh separately (render/geoInstances.ts): a
-    // model's batch made the first time that car shows up stalled the frame. All batches exist
-    // from the start instead, so the warm-up draws (and builds) them behind the loading screen.
-    if (WEBGPU) for (const k of VEHICLE_KINDS) for (let v = 0; v < 4; v++) this.bucket(k, v);
+  }
+
+  /** One car of the batches' kind for the start-up warm-up (WebGPU: their one shared shader build). */
+  warmupObject(): THREE.Object3D {
+    const g = new THREE.Group();
+    if (!WEBGPU) return g;
+    const model = vehicleModel(VEHICLE_KINDS[0], 0);
+    for (const geo of [model.body, model.wheel]) {
+      const b = makeBatch(createInstancedVehicleGeometry(geo, 1), this.mat, 1);
+      b.setMatrixAt(0, new THREE.Matrix4().makeScale(0.02, 0.02, 0.02));
+      b.setCount(1);
+      b.object.castShadow = b.object.receiveShadow = true;
+      g.add(b.object);
+    }
+    return g;
   }
 
   /** The shared instanced vehicle material (the army's aircraft and sandbags draw with it too: one program). */
@@ -73,18 +110,15 @@ export class VehicleRenderer {
     const model = vehicleModel(kind, variant);
     const bg = createInstancedVehicleGeometry(model.body, CAP);
     const wg = createInstancedVehicleGeometry(model.wheel, CAP * model.wheels.length);
-    const body = new THREE.InstancedMesh(bg, this.mat, CAP);
-    const wheels = new THREE.InstancedMesh(wg, this.mat, CAP * model.wheels.length);
+    const body = makeBatch(bg, this.mat, CAP);
+    const wheels = makeBatch(wg, this.mat, CAP * model.wheels.length);
     const T = model.turret;
-    const turret = T ? new THREE.InstancedMesh(createInstancedVehicleGeometry(T.geo, TURRET_CAP), this.mat, TURRET_CAP) : null;
-    const gun = T ? new THREE.InstancedMesh(createInstancedVehicleGeometry(T.gun, TURRET_CAP), this.mat, TURRET_CAP) : null;
+    const turret = T ? makeBatch(createInstancedVehicleGeometry(T.geo, TURRET_CAP), this.mat, TURRET_CAP) : null;
+    const gun = T ? makeBatch(createInstancedVehicleGeometry(T.gun, TURRET_CAP), this.mat, TURRET_CAP) : null;
     for (const m of [body, wheels, ...(turret && gun ? [turret, gun] : [])]) {
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.count = 0;
-      m.frustumCulled = false;
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.group.add(m);
+      m.object.castShadow = true;
+      m.object.receiveShadow = true;
+      this.group.add(m.object);
     }
     b = {
       model, body, wheels, turret, gun, n: 0, nw: 0,
@@ -211,18 +245,19 @@ export class VehicleRenderer {
     for (const v of parked) draw(v, PARK_RANGE, true);
     let total = 0;
     for (const b of this.buckets.values()) {
-      b.body.count = b.n;
-      b.wheels.count = b.nw;
+      // (Only the instances in use are uploaded; the buffers hold CAP.)
+      b.body.setCount(b.n);
+      b.wheels.setCount(b.nw);
       if (b.turret && b.gun) {
         const nt = Math.min(b.n, TURRET_CAP);
-        b.turret.count = b.gun.count = nt;
-        if (nt) for (const m of [b.turret, b.gun]) { upload(m.instanceMatrix, nt); upload(m.geometry.getAttribute('iPaint') as THREE.BufferAttribute, nt); upload(m.geometry.getAttribute('iState') as THREE.BufferAttribute, nt); }
+        b.turret.setCount(nt);
+        b.gun.setCount(nt);
+        if (nt) for (const m of [b.turret, b.gun]) { upload(m.geometry.getAttribute('iPaint') as THREE.BufferAttribute, nt); upload(m.geometry.getAttribute('iState') as THREE.BufferAttribute, nt); }
       }
       total += b.n;
       if (b.n) {
-        // Upload only the instances in use (the buffers hold CAP).
-        upload(b.body.instanceMatrix, b.n); upload(b.paint, b.n); upload(b.state, b.n);
-        upload(b.wheels.instanceMatrix, b.nw); upload(b.wPaint, b.nw); upload(b.wState, b.nw);
+        upload(b.paint, b.n); upload(b.state, b.n);
+        upload(b.wPaint, b.nw); upload(b.wState, b.nw);
       }
     }
     this.stats.drawn = total;

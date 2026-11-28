@@ -16,6 +16,7 @@ import {
 import { shared } from './common';
 import { setDiffuse } from './ground';
 import { hash3 as vhHash, noise3 as vhNoise, instanceMatrixOf } from './propsCommon';
+import { geometryInstancingCast, geoInstanceMatrix } from './fx';
 
 const VhSurf = struct({ col: 'vec3', rough: 'float', metal: 'float', cc: 'float', ccr: 'float', emis: 'vec3' }, 'VehicleSurf');
 
@@ -58,7 +59,8 @@ export function createVehicleNodeMaterial(
   const vState = instanced ? varying(attribute('iState', 'vec4'), 'vState') : uState;
   // vMirror = determinant(mat3(instanceMatrix)) < 0.0 ? -1.0 : 1.0 (instanced meshes only).
   const vMirror = varying(Fn((_, builder) => {
-    const m = instanceMatrixOf(builder);
+    // (A GeoBatch carries the matrix in its geometry; an InstancedMesh has its own.)
+    const m = builder.hasGeometryAttribute('iM0') ? geoInstanceMatrix() : instanceMatrixOf(builder);
     return m ? select(determinant(mat3(m)).lessThan(0.0), float(-1.0), float(1.0)) : float(1.0);
   })(), 'vMirror');
 
@@ -215,5 +217,6 @@ export function createVehicleNodeMaterial(
   });
   mat.normalNode = vehicleNormal();
   mat.clearcoatNormalNode = vehicleNormal();
+  if (instanced) geometryInstancingCast(mat);
   return mat;
 }

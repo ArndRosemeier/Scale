@@ -57,3 +57,43 @@ export class GeoInstances {
 }
 
 const _p = new THREE.Vector3();
+
+/**
+ * A permanent, refilled batch (cars, props) drawn through geometry attributes: the stand-in for an
+ * `InstancedMesh` whose matrices are rewritten and whose count changes every frame. `geometry` is
+ * the batch's own (its base buffers and per-instance attributes are taken over, not copied: such
+ * batches live as long as the game and are never disposed). The material reads iM0..iM3
+ * (webgpu/fx.ts `geometryInstancingCast`). Never frustum culled; hidden while empty.
+ */
+export class GeoBatch {
+  readonly mesh: THREE.Mesh;
+  private m: Float32Array;
+  private ib: THREE.InstancedInterleavedBuffer;
+
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, readonly capacity: number) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.index = geometry.index;
+    for (const n of Object.keys(geometry.attributes)) g.setAttribute(n, geometry.attributes[n]);
+    g.boundingBox = geometry.boundingBox;
+    g.boundingSphere = geometry.boundingSphere;
+    this.m = new Float32Array(capacity * 16);
+    this.ib = new THREE.InstancedInterleavedBuffer(this.m, 16, 1);
+    for (let k = 0; k < 4; k++) g.setAttribute(`iM${k}`, new THREE.InterleavedBufferAttribute(this.ib, 4, k * 4));
+    g.instanceCount = 0;
+    this.mesh = new THREE.Mesh(g, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+
+  get geometry(): THREE.BufferGeometry { return this.mesh.geometry; }
+  get count(): number { return (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount; }
+
+  setMatrixAt(i: number, m: THREE.Matrix4): void { m.toArray(this.m, i * 16); }
+
+  /** Draw the first `n` instances (their matrices are uploaded). */
+  setCount(n: number): void {
+    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n;
+    this.mesh.visible = n > 0;
+    if (n > 0) { this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, n * 16); this.ib.needsUpdate = true; }
+  }
+}

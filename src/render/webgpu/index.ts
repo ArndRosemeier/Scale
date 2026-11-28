@@ -193,7 +193,7 @@ function shareInstancedShaders(renderer: THREE.WebGPURenderer): void {
 }
 
 /** Node shader builds so far, and pipelines built ahead (compileAsync) or on the spot while drawing. */
-export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>() };
+export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>(), pipes: new Map<string, number>() };
 
 function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   // `&buildlog`: every 10 s, what had its node shaders built (material, extra geometry attributes,
@@ -388,6 +388,12 @@ function watchVertexBuffers(renderer: THREE.WebGPURenderer): void {
     }
     if (promises && promises !== drawSink) nodeBuilds.asyncPipes++; else nodeBuilds.syncPipes++;
     const o = renderObject.object, m = renderObject.material;
+    {
+      // (Every pipeline's kind since the start: `nodeBuilds.pipes` in the console.)
+      const attrs = Object.keys(o.geometry?.attributes ?? {}).filter((k) => k !== 'position' && k !== 'normal' && k !== 'uv').join(',');
+      const k = `${m.name || m.type}${o.isInstancedMesh ? ' inst' : ''}${o.isSkinnedMesh ? ' skinned' : ''} [${attrs}]`;
+      nodeBuilds.pipes.set(k, (nodeBuilds.pipes.get(k) ?? 0) + 1);
+    }
     building = `${o.type} "${o.name}" (parent "${o.parent?.name ?? ''}") ${m.type} "${m.name}"`;
     const state = renderObject.getNodeBuilderState?.();
     buildingCode = { vertex: state?.vertexShader ?? '', fragment: state?.fragmentShader ?? '' };
