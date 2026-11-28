@@ -6,6 +6,7 @@ Every push raises the version by 0.001. Newest first.
 
 - **Parked cars no longer block a street's end.** Kerbside parking now keeps clear of every place where another street joins: the mouth of a side street, junctions, and the crosswalk at a street's end. About one parked car in ten used to stand across such a spot (existing cities lose those cars; the rest stay where they were, give or take).
 - **Torn tail lights fixed.** The tall corner lamps of estates, SUVs and most hatchbacks had jagged bites with paint showing through at the upper outer edge. Lamps, grilles and plates now follow the body's own facets, on both renderers.
+- **New heroes start with 100 karma** (was 25). Enough for a starter kit right after the falling star: speed, strength and super jump, or flight and speed, or one element and a jump. Helping people is still how you grow from there. Games already in progress keep their karma.
 
 ## 0.309 — 2026-11-06
 
