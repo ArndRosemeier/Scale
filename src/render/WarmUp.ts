@@ -113,11 +113,16 @@ async function current(host: WarmHost, progress: (f: number) => void, opts: Warm
     try { gl.initTexture(t); rep.textures++; } catch { /* not uploadable yet */ }
   }
   rep.texMs = performance.now() - tt;
-  progress(0.1);
+  progress(0.02);
   // 3. Compile, then 4. the frame loop with the gate on.
   const tc = performance.now();
-  // (WebGPU: in parts, a few compiling at once, so their pipelines compile in parallel.)
-  await (R.webgpu ? Promise.all(compileParts(scene, 32).map((o) => R.compileAsync(o))) : R.compileAsync(scene));
+  // (WebGPU: in parts, a few compiling at once, so their pipelines compile in parallel. The bar
+  // moves with the parts that are done: this is the longest step of the warm-up by far.)
+  if (R.webgpu) {
+    const parts = compileParts(scene, 32);
+    let done = 0;
+    await Promise.all(parts.map((o) => R.compileAsync(o).then(() => progress(0.02 + 0.63 * (++done / parts.length)))));
+  } else await R.compileAsync(scene);
   rep.compileMs = performance.now() - tc;
   rep.programsCompiled = (gl.info.programs ?? []).length;
   const builds = (window as unknown as { nodeBuilds?: { count: number } }).nodeBuilds;
@@ -126,7 +131,7 @@ async function current(host: WarmHost, progress: (f: number) => void, opts: Warm
   // FX batches, the first crowd — would otherwise compile one program after the other in it.)
   host.gate.enabled = true;
   host.startLoop();
-  progress(0.4);
+  progress(0.65);
   // 5. Views: real frames from all round and from the given shots, empty batches drawn once.
   const tv = performance.now();
   const views: WarmView[] = [];
@@ -158,7 +163,7 @@ async function current(host: WarmHost, progress: (f: number) => void, opts: Warm
     cam.position.copy(saved.pos);
     cam.quaternion.copy(saved.q);
     await host.nextFrame();
-    progress(0.4 + 0.4 * ((i + 1) / views.length));
+    progress(0.65 + 0.15 * ((i + 1) / views.length));
   }
   rep.viewsMs = performance.now() - tv;
   if (builds) rep.nodeBuilds!.push(builds.count);

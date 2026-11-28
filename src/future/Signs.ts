@@ -294,11 +294,13 @@ export class Signs {
     const ox = e0.ax - ux * e0.u0, oz = e0.az - uz * e0.u0;
     let s0 = Infinity, s1 = -Infinity;
     for (const p of g0) { s0 = Math.min(s0, p.u0); s1 = Math.max(s1, p.u0 + p.bayW); }
-    const hh = d.service === 'hospital' ? 0.9 : 0.7, w = Math.min(hh * 8, (s1 - s0) * 0.92);
+    const hh = d.service === 'police' ? 0.7 : 0.9, w = Math.min(hh * 8, (s1 - s0) * 0.92);
     if (w < 1.6) return;
     const door = (L.door.x - ox) * ux + (L.door.z - oz) * uz;
     const sc = Math.max(s0 + w / 2 + 0.05, Math.min(s1 - w / 2 - 0.05, door));
-    const x = ox + ux * sc + nx * 0.08, z = oz + uz * sc + nz * 0.08, y = e0.y1 - 0.18 - w / 16;
+    const x = ox + ux * sc + nx * 0.08, z = oz + uz * sc + nz * 0.08, 
+      // (A warehouse hall's ground floor is the whole wall: the board stays over the door.)
+      y = Math.min(e0.y1 - 0.18 - w / 16, ref.base + 4.6);
     const elems = g0.filter((p) => p.u0 < sc + w / 2 && p.u0 + p.bayW > sc - w / 2).map((p) => p.e);
     if (!elems.length) return;
     _m.makeBasis(_p.set(nz, 0, -nx), _Y, _s.set(nx, 0, nz));

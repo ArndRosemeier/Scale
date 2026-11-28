@@ -2,12 +2,24 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.320 — 2026-11-28
+## 0.322 — 2026-11-28
 
 - **Underground, the city above is no longer drawn.** In the sewers, the metro and the slime caves the game used to draw the whole city overhead (buildings, trees, cars, the people on the street, the sky) and render its sun shadows, all hidden behind the ground. Now only what can be seen is drawn: in a sewer about a quarter of the draw calls and a twentieth of the triangles of before. Through an opening (a metro entrance's stairs, an open manhole, a sinkhole) the street shows as before, and it is back in the same frame you climb out: it keeps loading while you are below.
 - **On the street, the tunnels below are no longer drawn** unless an entrance, an open manhole or a sinkhole is near (about a fifth fewer draw calls on an ordinary street).
 - **Cave floors and walls appear at once (WebGPU).** Arriving in a slime Hall or the Heart, the floor and walls could be missing for ten seconds or more: their pieces waited in line behind every new piece of the city overhead. Now a piece whose shader is already built never waits, and what is in view goes before what the ground hides.
 - Admin: `game.zones.enabled = false` in the console draws everything again, to compare; `game.zones.state()` says which side is drawn. New surface-only things belong in `game.zones.surface` (docs/CONVENTIONS.md, "What is drawn").
+## 0.321 — 2026-11-28
+
+- **Fire stations.** A few per city, in low blocks and in warehouse halls out in the industrial and port districts: a red **FIRE STATION** board over the door, a fire engine parked outside and an **F** on the map once you have been near it.
+- **Engines and ambulances come from somewhere.** A fire engine called to a burning facade or to get someone down from a roof now leaves from the nearest fire station, and the ambulances for a triage tent leave from the nearest hospital, when you are not looking at the place.
+- The stations have no engine bays or hose tower yet, and plain rooms inside (docs/CITY_PLAN.md). Admin: `dev.stations.fire()`.
+
+## 0.320 — 2026-11-28
+
+- **The loading bar is honest.** "Preparing shaders" was the last 3% of the bar and took a fifth of the time. It now has the last fifth, moves while the shaders build, and says how many are ready. The steps before it got shares that match how long they take, the bar no longer jumps backwards between "Teaching people to walk" and "Building streets", and it keeps creeping while the city is planned.
+- **Shaders start earlier (WebGPU).** Shaders that do not depend on the city (interiors, countryside trees, ambulances) start compiling while the first streets are still being built.
+- Admin: `nodeBuilds.list` in the console lists every GPU pipeline with its render state and owner (`&pipecode` keeps the shader text too), to find look-alike shaders.
+
 ## 0.319 — 2026-11-28
 
 - **The lawless district now looks the part.** Where a street runs in from the free side a barricade stands across it: burnt-out cars and walls of pallets, sheet iron, drums and sandbags, with a gap to squeeze through on one pavement. Inside, wrecks sit at the kerb or slewed across a lane, fires burn in oil drums, and tyres and junk line the pavements. All of it is solid.

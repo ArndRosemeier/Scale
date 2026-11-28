@@ -45,10 +45,36 @@ export interface ZoneView {
   inside(x: number, y: number, z: number): boolean;
 }
 
-/** Can anything of the surface show from a camera underground? */
-export function surfaceSeen(v: ZoneView): boolean {
+/**
+ * The lines up the stairs, remembered between frames: each is some hundred point tests, and a
+ * station between its entrances has a dozen or two of them (PC: 3 ms of every frame on a platform
+ * with all of them tested each time). One line is tested per frame, in turn; the others keep
+ * their last answer. A change of side or a cut tests them all at once.
+ */
+export class StairLines {
+  /** Line (hole index * 4 + which of its three) → was it free when last tested? */
+  readonly free = new Map<number, boolean>();
+  cursor = 0;
+  private keys: number[] = [];
+  private live = new Set<number>();
+  begin(): void { this.keys.length = 0; this.live.clear(); }
+  add(key: number): void { this.keys.push(key); this.live.add(key); }
+  /** Forget lines no longer in reach; the next one to test, or -1. */
+  next(): number {
+    for (const k of this.free.keys()) if (!this.live.has(k)) this.free.delete(k);
+    return this.keys.length ? this.keys[this.cursor++ % this.keys.length] : -1;
+  }
+  any(): boolean { for (const f of this.free.values()) if (f) return true; return false; }
+}
+
+/**
+ * Can anything of the surface show from a camera underground? With `lines`, only one of the lines
+ * up the stairs is tested (see StairLines); without, all of them.
+ */
+export function surfaceSeen(v: ZoneView, lines?: StairLines): boolean {
   if (!v.camBelow) return true;
   const H = v.holes;
+  lines?.begin();
   for (let i = 0; i < H.length; i += 6) {
     const hx = H[i], hz = H[i + 1];
     const d2 = Math.hypot(hx - v.x, hz - v.z);
@@ -62,16 +88,26 @@ export function surfaceSeen(v: ZoneView): boolean {
     if (d < STAIRS_NEAR) return true;
     if (d > SEE_FAR) continue;
     // An entrance: up the stair passage, as far as a line to the opening stays in the open.
-    const ux = H[i + 2], uz = H[i + 3], L = H[i + 5];
-    for (const u of [0, -0.7 * L, 0.7 * L]) if (lineToHole(v, hx + ux * u, gy, hz + uz * u, i)) return true;
+    if (lines) { for (let k = 0; k < 3; k++) lines.add(i / 6 * 4 + k); continue; }
+    for (let k = 0; k < 3; k++) if (stairLine(v, i, k)) return true;
   }
-  return false;
+  if (!lines) return false;
+  const key = lines.next();
+  if (key >= 0) lines.free.set(key, stairLine(v, Math.floor(key / 4) * 6, key % 4));
+  return lines.any();
+}
+
+/** Line k (0..2: to the middle and toward both ends of the opening) from the camera to an entrance. */
+function stairLine(v: ZoneView, i: number, k: number): boolean {
+  const H = v.holes, hx = H[i], hz = H[i + 1], u = [0, -0.7, 0.7][k] * H[i + 5];
+  return lineToHole(v, hx + H[i + 2] * u, v.ground(hx, hz), hz + H[i + 3] * u, i);
 }
 
 /** A line from the camera to a point in a hole's opening: every step in the underground's air or under the opening itself. */
 function lineToHole(v: ZoneView, tx: number, ty: number, tz: number, hole: number): boolean {
   const dx = tx - v.x, dy = ty - v.y, dz = tz - v.z, d = Math.hypot(dx, dy, dz);
-  const n = Math.ceil(d / 0.5);
+  // (1 m steps: a wall thinner than that may be missed, which only shows the street once too often.)
+  const n = Math.ceil(d);
   const H = v.holes, hx = H[hole], hz = H[hole + 1], ux = H[hole + 2], uz = H[hole + 3], hw = H[hole + 4] + 0.5, hl = H[hole + 5] + 0.5;
   for (let k = 1; k < n; k++) {
     const t = k / n, x = v.x + dx * t, y = v.y + dy * t, z = v.z + dz * t;
@@ -107,7 +143,6 @@ export class Zones {
   enabled = true;
   private surfaceOut = 0;
   private underOut = 0;
-  private frame = 0;
   private seenS = true;
   private seenU = true;
 
@@ -122,16 +157,27 @@ export class Zones {
   /** Per frame. `cut`: the camera jumped (a cutscene's cut, a teleport): decide at once. */
   update(dt: number, v: ZoneView, cut = false): void {
     if (!this.enabled) { this.surface.visible = true; if (this.under) this.under.visible = true; return; }
-    // (The lines up the stairs are a few thousand point tests: every third frame, and on a change of side.)
     const side = v.camBelow !== this.lastBelow;
     this.lastBelow = v.camBelow;
-    if (cut || side || this.frame++ % 3 === 0) { this.seenS = surfaceSeen(v); this.seenU = undergroundSeen(v); }
+    if (cut || side) {
+      // At once, every line; they are tested again in turn from here on.
+      this.lines.free.clear();
+      this.seenS = surfaceSeen(v);
+      if (this.seenS && v.camBelow) this.hold = HIDE_AFTER * 2;
+    } else {
+      this.hold = Math.max(0, this.hold - dt);
+      this.seenS = surfaceSeen(v, this.lines) || this.hold > 0;
+    }
+    this.seenU = undergroundSeen(v);
     this.surfaceOut = this.seenS ? 0 : this.surfaceOut + dt;
     this.underOut = this.seenU ? 0 : this.underOut + dt;
     this.surface.visible = this.seenS || (!cut && this.surfaceOut < HIDE_AFTER);
     if (this.under) this.under.visible = this.seenU || (!cut && this.underOut < HIDE_AFTER);
   }
   private lastBelow = false;
+  private lines = new StairLines();
+  /** After a full test found the street in view: it stays that long while the lines are tested in turn again (s). */
+  private hold = 0;
 
   state(): { surface: boolean; underground: boolean } { return { surface: this.surfaceShown, underground: this.underShown }; }
 }

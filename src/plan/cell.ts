@@ -21,7 +21,7 @@ import { ROAD_SPEC } from './macro';
 import { STYLES, pickStyle, type BuildingDesc, type StyleId } from './building';
 import { STATION_HALF, ENTRANCE_L, ENTRANCE_W } from './metroDims';
 import { placeEateries, type EateryPlan } from './terrace';
-import { pickStation, pickHospitalBuilding, takeOver } from './services';
+import { pickStation, pickHospitalBuilding, pickFireStation, takeOver } from './services';
 import { landmarksOfCell, siteRect, siteToWorld, siteZones, worldToSite, SITE_STREET_CLEAR, type Landmark, type ZoneKind } from './landmarks';
 import { landmarkParts, solidFootprints } from './landmarkParts';
 export { STATION_HALF, ENTRANCE_L, ENTRANCE_W };
@@ -119,6 +119,8 @@ export interface CellPlan {
   police: number;
   /** The building that is a hospital (plan/services.ts), or -1. */
   hospital: number;
+  /** The building that is a fire station (plan/services.ts), or -1. */
+  fire: number;
 }
 
 interface Grammar {
@@ -160,7 +162,7 @@ export function planCell(macro: MacroPlan, cell: CellInfo, terrain: Terrain): Ce
   const g = GRAMMAR[cell.district];
   const plan: CellPlan = {
     id: cell.id, district: cell.district, streets: [], carriageway: [], sidewalks: [], blocks: [], promenade: [],
-    plazas: [], approaches: [], parks: [], cemeteries: [], cemPaths: [], yards: [], paved: [], lots: [], buildings: [], props: [], junctions: [], bounds: polyBounds(cell.poly), police: -1, hospital: -1, entrances: [], eateries: [],
+    plazas: [], approaches: [], parks: [], cemeteries: [], cemPaths: [], yards: [], paved: [], lots: [], buildings: [], props: [], junctions: [], bounds: polyBounds(cell.poly), police: -1, hospital: -1, fire: -1, entrances: [], eateries: [],
     landmarks: [],
   };
   const sites = landmarksOfCell(macro, cell.id);
@@ -309,6 +311,8 @@ export function planCell(macro: MacroPlan, cell: CellInfo, terrain: Terrain): Ce
   if (plan.police >= 0) takeOver(plan.buildings[plan.police], 'police');
   plan.hospital = pickHospitalBuilding(macro, cell, plan.buildings);
   if (plan.hospital >= 0) takeOver(plan.buildings[plan.hospital], 'hospital');
+  plan.fire = pickFireStation(macro, cell, plan.buildings);
+  if (plan.fire >= 0) takeOver(plan.buildings[plan.fire], 'fire');
   // (The sites' ground comes last: terraces are for the cafés' own squares, not a landmark's.)
   for (const lm of sites) placeLandmarkGround(plan, lm, terrain);
   return plan;

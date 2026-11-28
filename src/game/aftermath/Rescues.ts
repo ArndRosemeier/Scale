@@ -576,7 +576,8 @@ export class Rescues {
       // In the street in front of the tent, one behind the other along the kerb.
       const slot = this.kerbSlot(T.x + fx * 9, T.z + fz * 9, k * 8);
       const ang = this.rng.range(0, Math.PI * 2);
-      const car = g.traffic.spawnVehicle('ambulance', T.x + Math.cos(ang) * 260, T.z + Math.sin(ang) * 260, 120, slot);
+      const hs = g.stations?.depart('hospital', T.x, T.z);
+      const car = (hs && g.traffic.spawnVehicle('ambulance', hs.x, hs.z, 80, slot ?? undefined)) || g.traffic.spawnVehicle('ambulance', T.x + Math.cos(ang) * 260, T.z + Math.sin(ang) * 260, 120, slot);
       if (car) {
         car.task = { x: slot.x, z: slot.z, arrived: false };
         car.siren = true; car.fear = 0; car.state = VState.Drive; car.vmax = 18;

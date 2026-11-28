@@ -68,7 +68,9 @@ export class FireCrew {
     const o = { x: 0, z: 0, dx: 0, dz: 0 };
     net.pointAt(net.edges[ne.e], ne.s, 0, o);
     const a = this.rng.range(0, Math.PI * 2);
-    const car = g.traffic.spawnVehicle('firetruck', o.x + Math.cos(a) * 280, o.z + Math.sin(a) * 280, 120, o);
+    // From the fire station when one is near (and the hero is not watching it); else from down the road.
+    const st = g.stations?.depart('fire', o.x, o.z);
+    const car = (st && g.traffic.spawnVehicle('firetruck', st.x, st.z, 80, o)) || g.traffic.spawnVehicle('firetruck', o.x + Math.cos(a) * 280, o.z + Math.sin(a) * 280, 120, o);
     if (!car) return;
     car.task = { x: o.x, z: o.z, arrived: false };
     car.siren = true; car.fear = 0; car.state = VState.Drive; car.vmax = 17;

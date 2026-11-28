@@ -158,6 +158,8 @@ import { POWER_HIT } from './abilities/tuning';
 import { BRUSH_MAX_H, CAR_CRUSH_H, downCauseOf, harmCauseOf, stompDownCause } from '../shared/cause';
 
 /** What someone the hero brushed past or landed beside calls after them: stern, not hurt. */
+/** Where on the loading bar "Preparing shaders" starts (it takes about the last fifth of the time on the PC). */
+const SHADERS_FROM = 0.78;
 const BRUSH_LINES = ['Hey! Watch it!', 'Slow down, hero!', 'Some of us walk here!', 'Watch where you\'re going!', 'Unbelievable…', 'Mind the people!', 'This is a sidewalk!', 'Show-off!'];
 
 export class Game {
@@ -346,14 +348,28 @@ export class Game {
     this.input = new Input(canvas);
   }
 
-  async start(progress: (msg: string, f: number) => void): Promise<void> {
+  async start(report: (msg: string, f: number) => void): Promise<void> {
     const loadT0 = performance.now();
+    // The bar's shares follow the time each step takes on the PC, it never runs backwards, and
+    // while this thread only waits for the workers (`upTo`: where the step will end) it creeps on.
+    let shown = 0, cap = 0, said = '';
+    const progress = (msg: string, f: number, upTo = f): void => {
+      said = msg;
+      shown = Math.max(shown, f);
+      cap = Math.max(upTo, shown);
+      report(msg, shown * SHADERS_FROM);
+    };
+    const creep = window.setInterval(() => {
+      if (shown >= cap - 0.002) return;
+      shown += (cap - shown) * 0.04;
+      report(said, shown * SHADERS_FROM);
+    }, 250);
     await this.renderer.init();
     this.profile = makeProfile(this.settings);
     progress('Generating materials', 0);
     const tex = new TextureLibrary();
-    const texP = tex.load((f) => progress('Generating materials', f * 0.5));
-    progress('Planning the city', 0.05);
+    const texP = tex.load((f) => progress('Generating materials', f * 0.18));
+    void texP.then(() => progress('Planning the city', 0.18, 0.5));
     this.terrain = new Terrain(this.profile);
     // Each city worker holds the terrain and plan and builds whole cells: 4 keep streaming fast
     // (more mainly multiplied memory - all workers live in the tab's process).
@@ -361,7 +377,7 @@ export class Game {
     const macroP = this.pool.init(this.settings);
     const [macro] = await Promise.all([macroP, texP]);
     this.macro = macro;
-    progress('Building streets', 0.6);
+    progress('Building streets', 0.52);
     this.sky = new SkySystem(this.renderer.gl, this.renderer.scene, this.renderer.reversed);
     // (The sky and the stars are only seen from above the ground or through an opening: render/zones.)
     this.zones.surface.add(this.sky.sky, this.sky.stars);
@@ -381,7 +397,7 @@ export class Game {
     this.streamer.onCellReady = (c) => this.world.addCell(c);
     this.streamer.onCellEvicted = (c) => this.world.removeCell(c);
     this.tex = tex;
-    progress('Waking up the people', 0.62);
+    progress('Waking up the people', 0.54);
     this.physics = new Physics(this.terrain, (x, z) => this.world.groundHeight(x, z));
     actors.renderer = this.renderer.gl;
     await Promise.all([actors.ready(), clipLibraryReady(), this.physics.init(), this.audio.init()]);
@@ -422,8 +438,8 @@ export class Game {
       hitch.measure('cell:skyline', () => syncSky());
     };
     this.streamer.onCellEvicted = (c) => hitch.measure('cell:evict', () => { this.world.removeCell(c); this.destruction.forgetCell(c); this.net.markDirty(); this.parked.delete(c.id); this.parkedList = [...this.parked.values()].flat(); this.props?.removeCell(c); setTimeout(syncSky, 0); });
-    progress('Teaching people to walk', 0.64);
-    const templates = await bakeCrowdTemplates((f) => progress('Teaching people to walk', 0.64 + f * 0.1));
+    progress('Teaching people to walk', 0.72);
+    const templates = await bakeCrowdTemplates((f) => progress('Teaching people to walk', 0.72 + f * 0.14));
     this.crowd = new CrowdRenderer(templates, this.renderer.scene);
     this.renderer.scene.add(this.crowd.group);
     this.crowd.prepare = (o) => this.renderer.compileAsync(o);
@@ -461,12 +477,19 @@ export class Game {
     const c = this.startAt ?? macro.centres[0];
     const cam = this.renderer.camera;
     cam.position.set(c.x, this.terrain.height(c.x, c.z) + 1.7, c.z);
+    // Shaders that do not depend on the city (interiors, stand-ins, countryside trees, ambulances):
+    // their compiles start now, while the workers build the first cells and this thread mostly
+    // waits. The warm-up stages the same objects later and finds them compiled.
+    const early = { interiors: interiorWarmup(), standins: this.gate.warmStandins(), later: [this.countryside.warmupObject(), this.rural.warmupObject(), MedFleet.warmupObject()] };
+    if (this.renderer.webgpu) {
+      for (const o of [early.interiors, early.standins, ...early.later]) void this.renderer.compileAsync(o).catch(() => undefined);
+    }
     // Wait for the nearest cells.
     const t0 = performance.now();
     while (performance.now() - t0 < 20000) {
       this.streamer.update(0.3, cam.position);
       const near = [...this.streamer.cells.values()].filter((s) => s.status === 'ready').length;
-      progress('Building streets', 0.6 + Math.min(1, near / 12) * 0.4);
+      progress('Building streets', 0.86 + Math.min(1, near / 12) * 0.14);
       if (near >= 12 || (near > 0 && this.pool.queued === 0 && this.pool.inFlight === 0)) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -695,6 +718,7 @@ export class Game {
       // Typed chat: the lines nobody understood (chat/log.ts), and saying something to the one you talk to.
       if (dev) dev.chat = { log: () => readMissed(), clear: () => clearMissed(), say: (t: string) => this.people.sayTyped(t), model: () => this.people.chat.understand.modelReady };
       if (dev) dev.stations = {
+        fire: () => this.stations.fire.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z), cell: s.ref.cell.id, floors: s.ref.desc.floors })),
         hospitals: () => this.stations.hospitals.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z), cell: s.ref.cell.id, floors: s.ref.desc.floors })),
         list: () => this.stations.list.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z), cell: s.ref.cell.id, floors: s.ref.desc.floors })),
         go: (i = 0) => { const s = this.stations.list[i]; if (!s) return 'no station loaded near you'; this.player.pos.set(s.x + s.nx * 6, this.world.groundHeight(s.x + s.nx * 6, s.z + s.nz * 6), s.z + s.nz * 6); return { x: s.x, z: s.z }; },
@@ -750,18 +774,28 @@ export class Game {
     // in parallel before the first frame (then the frame loop starts), the start looked at from all
     // round, content that only appears later (interiors, trees, furniture) staged via small meshes,
     // then simulating until frames are calm — so nothing compiles or uploads once the player sees it.
-    progress('Preparing shaders', 0.97);
+    // The bar says how many shaders are done so far, so the longest step visibly moves.
+    let warmF = 0;
+    const sayShaders = (): void => {
+      const n = (window as unknown as { nodeBuilds?: { count: number } }).nodeBuilds?.count;
+      report(n ? `Preparing shaders (${n} ready)` : 'Preparing shaders', SHADERS_FROM + warmF * (1 - SHADERS_FROM));
+    };
+    clearInterval(creep);
+    sayShaders();
+    const shaderTicker = window.setInterval(sayShaders, 200);
     const shadersAt = performance.now();
-    const warm = await warmUp(this, (f) => progress('Preparing shaders', 0.97 + f * 0.03), {
-      staging: [interiorWarmup(), this.gate.warmStandins()],
-      later: [this.vehicles.warmupObject(), this.props.warmupObject(), this.countryside.warmupObject(), this.rural.warmupObject(), MedFleet.warmupObject(), this.defeat.ward.warmupObject(), this.wardens.warmupObject(), ...(this.intro?.stagingObjects() ?? [Sidekick.warmupObject()])],
+    const buildsBefore = (window as unknown as { nodeBuilds?: { count: number } }).nodeBuilds?.count ?? 0;
+    const warm = await warmUp(this, (f) => { warmF = f; sayShaders(); }, {
+      staging: [early.interiors, early.standins],
+      later: [this.vehicles.warmupObject(), this.props.warmupObject(), ...early.later, this.defeat.ward.warmupObject(), this.wardens.warmupObject(), ...(this.intro?.stagingObjects() ?? [Sidekick.warmupObject()])],
       views: this.intro?.warmViews(),
       waitFor: [this.player.rig.whenDressed, warmRigs(this.renderer.scene, this.player.pos)],
     });
+    clearInterval(shaderTicker);
     (window as unknown as { warmReport: unknown }).warmReport = warm;
     console.log(`[warm-up] ${warm.totalMs.toFixed(0)} ms: ${warm.textures} textures ${warm.texMs.toFixed(0)} ms, compile ${warm.compileMs.toFixed(0)} ms (${warm.programsCompiled} programs), ${warm.views} views ${warm.viewsMs.toFixed(0)} ms, calm ${warm.calmMs.toFixed(0)} ms, ${warm.programs} programs${warm.nodeBuilds ? `, node builds ${warm.nodeBuilds.join(' / ')} (pipelines ${(window as unknown as { nodeBuilds: { asyncPipes: number } }).nodeBuilds.asyncPipes} in advance, ${(window as unknown as { nodeBuilds: { syncPipes: number } }).nodeBuilds.syncPipes} while drawing)` : ''}`);
     if (warm.gateWaiting.length) console.log(`[warm-up] still waiting for shaders: ${warm.gateWaiting.join(", ")}`);
-    console.log(`[load] ${((performance.now() - loadT0) / 1000).toFixed(1)} s in all, ${((performance.now() - shadersAt) / 1000).toFixed(1)} s preparing shaders`);
+    console.log(`[load] ${((performance.now() - loadT0) / 1000).toFixed(1)} s in all, ${((performance.now() - shadersAt) / 1000).toFixed(1)} s preparing shaders${this.renderer.webgpu ? ` (${buildsBefore} shaders built before that)` : ''}`);
     hitch.clear();
     hitch.arm();
     // From now on nothing new may stall a frame on a shader compile.
@@ -1382,11 +1416,21 @@ export class Game {
       const near = list.map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d).slice(0, 2);
       for (const { v } of near) { v.kind = 'police'; v.variant = 0; v.length = 4.9; }
     }
+    // The car parked nearest a fire station's door is a fire engine (much longer: its neighbours make room).
+    const fb = c.plan.fire >= 0 ? c.plan.buildings[c.plan.fire] : null;
+    if (fb) {
+      const d = stationDoor({ desc: fb });
+      const eng = list.filter((v) => v.kind !== 'police').map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d)[0]?.v;
+      if (eng) {
+        eng.kind = 'firetruck'; eng.variant = 0; eng.length = 8.2; eng.width = 2.5;
+        for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; if (v !== eng && Math.hypot(v.x - eng.x, v.z - eng.z) < 8) list.splice(i, 1); }
+      }
+    }
     // The car parked nearest a hospital's door is an ambulance (longer: its neighbours make room).
     const hb = c.plan.hospital >= 0 ? c.plan.buildings[c.plan.hospital] : null;
     if (hb) {
       const d = stationDoor({ desc: hb });
-      const amb = list.filter((v) => v.kind !== 'police').map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d)[0]?.v;
+      const amb = list.filter((v) => v.kind !== 'police' && v.kind !== 'firetruck').map((v) => ({ v, d: Math.hypot(v.x - d.x, v.z - d.z) })).filter((e) => e.d < 80).sort((a, b) => a.d - b.d)[0]?.v;
       if (amb) {
         amb.kind = 'ambulance'; amb.variant = 0; amb.length = 6; amb.width = 2.2;
         for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; if (v !== amb && Math.hypot(v.x - amb.x, v.z - amb.z) < 6.2) list.splice(i, 1); }

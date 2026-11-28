@@ -110,7 +110,7 @@ import { LINES, CHAT, type Topic } from '../src/game/people/lines';
 import { planHoods, LiveIndex, LIVE, policePresence, policeCarWeight, beatPairs, responseFactor, safeStart, rollOffScreen, safetyOf, type Safety } from '../src/game/news/pulse';
 import { headline, gossip, whenWord, localRemark } from '../src/game/news/headlines';
 import { Pocket } from '../src/game/pocket/Pocket';
-import { policeCell, hospitalCell, centralCells, frontOf } from '../src/plan/services';
+import { policeCell, hospitalCell, fireCell, centralCells, frontOf } from '../src/plan/services';
 import { PEOPLE, onTheirWay, newKnown, applyDeed, remember, opinionOf, savePeople, restorePeople, addSaid } from '../src/game/people/memory';
 import { rescueAllowed, pickHospital, hospitalFit, planFlight, flightAt, wardInside, wardExit, hospitalName, padSpot, WARD, type HospitalCandidate } from '../src/game/defeat/rules';
 
@@ -5454,6 +5454,26 @@ section('hospitals: which building', async () => { for (const [seed, size] of [[
   check(pickHospital(blocks, 0, 0, 5) === 0, 'defeat: no hospital standing: a fitting block');
 } });
 
+section('fire stations: which building', async () => { for (const [seed, size] of [[42, 0.35], [7, 0.5]] as const) {
+  const terrain = new Terrain(makeProfile({ seed, size }));
+  const macro = buildMacroPlan(terrain);
+  const cc = [...centralCells(macro)], third = cc[cc.length - 1];
+  const chosen = macro.cells.filter((c) => fireCell(seed, c, c.id === third));
+  let stations = 0, bad = 0;
+  for (const c of chosen) {
+    const p = planCell(macro, c, terrain);
+    if (p.fire < 0) { if (p.buildings.some((b) => b.service === 'fire')) bad++; continue; }
+    stations++;
+    const b = p.buildings[p.fire];
+    if (b.service !== 'fire' || (b.style !== 'warehouse' && (b.use !== 'civic' || b.floors < 2 || b.floors > 5)) || b.shopfront || b.eatery || b.landmark || p.fire === p.police || p.fire === p.hospital) bad++;
+    if (p.buildings.filter((q) => q.service === 'fire').length !== 1) bad++;
+    if (c === chosen[0]) check(planCell(macro, c, terrain).fire === p.fire, `seed ${seed} cell ${c.id}: the fire station is the same building every time`);
+  }
+  check(bad === 0, `seed ${seed}: fire stations are low civic blocks or warehouse halls, not the police station or the hospital (${bad} wrong)`);
+  check(stations >= 1 && stations <= 12, `seed ${seed} size ${size}: a few fire stations (${stations} in ${chosen.length} chosen cells)`);
+  console.log(`  seed ${seed} size ${size}: ${stations} fire stations in ${chosen.length} chosen cells`);
+} });
+
 section('pocket: put, look, drop', async () => {
   const P = new Pocket();
   const dropped: string[] = [];
@@ -5588,6 +5608,17 @@ section('zones: what the ground hides', async () => {
   check(Z.surfaceShown && !Z.underShown, 'and the tunnels are not drawn from the street');
   Z.update(0.016, below, true);
   check(!Z.surfaceShown && Z.underShown, 'a cut switches both at once');
+  // The lines up the stairs are tested one per frame: the street still shows at the foot of the stairs, and goes when the camera turns the corner.
+  const foot = view(50, -6.5, 0, entrance), far = view(-20, -6, 0, entrance);
+  Z.update(0.016, foot, true);
+  let kept = Z.surfaceShown;
+  for (let k = 0; k < 200; k++) { Z.update(0.016, foot); kept &&= Z.surfaceShown; }
+  check(kept, 'at the foot of the stairs the street stays in view, frame after frame');
+  for (let k = 0; k < 200; k++) Z.update(0.016, far);
+  check(!Z.surfaceShown, 'and goes once no line up the stairs is free');
+  for (let k = 0; k < 12; k++) Z.update(0.016, foot);
+  check(Z.surfaceShown, 'walking back, it is there within a few frames');
+  Z.update(0.016, below, true);
   // Shader priority: what sits in a hidden zone (or will be added to one) is not in view.
   const cell = new THREE.Mesh(), ahead = new THREE.Mesh(), cave = new THREE.Mesh();
   Z.surface.add(cell); under.add(cave); willLiveIn(ahead, Z.surface);
