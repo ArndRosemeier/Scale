@@ -20,9 +20,17 @@ import type { FactionMap } from '../factions/Factions';
 import type { ThreadInfo } from '../story/knowledge';
 import type { LiveIndex, Hoods } from '../news/pulse';
 import { LawlessLook } from './Look';
+import type { HideoutGuard } from '../crime/HideoutGuard';
 import { Grip, LAWLESS, pickZone, rulerOf, ruleZone, seededHold, type Zone } from './zone';
 
 const COLOR = '#f87171';
+
+/**
+ * The crews at the fires: the share of drums that have one, how many stand at once, how near the
+ * hero must be for one to be posted (and not nearer than minR; nearer than unseenR only out of
+ * sight), when they go home, and how many game hours a beaten crew's drum stays empty.
+ */
+export const CREWS = { share: 0.6, max: 2, postR: 80, minR: 22, unseenR: 45, leaveR: 130, awayHours: 10 };
 
 export class Lawless {
   readonly zone: Zone | null;
@@ -68,6 +76,11 @@ export class Lawless {
 
   get info(): ThreadInfo {
     return { id: 'lawless', tab: 'villains', title: `${this.zone?.name ?? 'The city'}: no law`, color: COLOR, glyph: '⛔' };
+  }
+
+  /** The ruling group (null before the turf is bound, or where nobody rules). */
+  get rulerFaction(): FactionMap['factions'][number] | null {
+    return this.turf && this.ruler >= 0 ? this.turf.factions[this.ruler] ?? null : null;
   }
 
   private rulerName(): string {
@@ -138,6 +151,57 @@ export class Lawless {
     this.syncMap();
   }
 
+  readonly stats = { crewsPosted: 0, crewsBeaten: 0 };
+  private crewT = 0;
+  /** Crews standing at fire drums now, by the drum's place. */
+  private posted = new Map<number, HideoutGuard>();
+  /** Drums whose crew the hero has beaten: nobody stands there again until this game hour. */
+  private beaten = new Map<number, number>();
+
+  /**
+   * The crews (plan step 3): members of the ruling group stand at the fire drums of the blocks
+   * they hold, and go for the hero who comes near. More of them toward the heart. A crew the hero
+   * beats counts as a crime stopped in that block (the crime system tells `crimeEnded`), and its
+   * drum stays empty for a while.
+   */
+  private crews(): void {
+    const g = this.g, fires = this.look?.fireSpots, crime = g.crime;
+    if (!fires || !crime?.postGuards || this.ruler < 0) return;
+    const p = g.player.pos, h = g.sky.hoursAbs;
+    const key = (f: { x: number; z: number }) => Math.round(f.x) * 65536 + Math.round(f.z);
+    for (const [k, c] of this.posted) {
+      if (c.paid) {
+        // Beaten by the hero: a crime stopped in that block (the city's own count leaves guards out).
+        this.beaten.set(k, h + CREWS.awayHours);
+        this.posted.delete(k);
+        this.stats.crewsBeaten++;
+        this.crimeEnded(c, crime.cellAt(c.x, c.z), true);
+      } else if (!c.active) {
+        // (Stood down because the hero left: they are back next time. Fled: gone for a while.)
+        if (c.outcome !== 'aborted') this.beaten.set(k, h + CREWS.awayHours);
+        this.posted.delete(k);
+      } else if (!c.committed && Math.hypot(c.x - p.x, c.z - p.z) > CREWS.leaveR) { c.standDown(); this.posted.delete(k); }
+    }
+    if (this.posted.size >= CREWS.max) return;
+    let best: { x: number; z: number; seed: number } | null = null, bd = CREWS.postR;
+    for (const f of fires) {
+      const d = Math.hypot(f.x - p.x, f.z - p.z);
+      if (d >= bd || d < CREWS.minR || (f.seed % 100) / 100 >= CREWS.share) continue;
+      const k = key(f);
+      if (this.posted.has(k) || (this.beaten.get(k) ?? -1) > h || !this.heldAt(f.x, f.z)) continue;
+      // (Not where the hero is looking from close by: they do not pop up.)
+      if (d < CREWS.unseenR && g.crime.visible?.(f.x, f.y + 1, f.z)) continue;
+      best = f; bd = d;
+    }
+    if (!best) return;
+    // They stand round the drum, on the side away from the kerb's wall: toward the hero will do.
+    const dx = p.x - best.x, dz = p.z - best.z, dl = Math.hypot(dx, dz) || 1;
+    const c = crime.postGuards({ x: best.x - (dx / dl) * 1.2, z: best.z - (dz / dl) * 1.2, nx: dx / dl, nz: dz / dl }, this.ruler, Math.max(0, this.ringAt(best.x, best.z)));
+    if (!c) return;
+    this.stats.crewsPosted++;
+    this.posted.set(key(best), c);
+  }
+
   update(): void {
     const g = this.g, G = this.grip;
     if (!G || !this.zone) return;
@@ -149,6 +213,7 @@ export class Lawless {
     const now = performance.now();
     this.look?.update(Math.min(0.5, (now - (this.lookT || now)) / 1000));
     this.lookT = now;
+    if (now - this.crewT > 1000) { this.crewT = now; this.crews(); }
     // Half-done blocks tighten again by the game hour.
     const h = g.sky.hoursAbs;
     if (this.lastHour < 0) this.lastHour = h;
@@ -211,7 +276,7 @@ export class Lawless {
     if (!G || !Z) return 'this city has no lawless district';
     const p = this.g.player.pos;
     return {
-      look: this.look?.stats ?? null,
+      look: this.look?.stats ?? null, crews: { ...this.stats, standing: this.posted.size },
       name: Z.name, ruler: this.rulerName(), blocks: Z.cells.length, left: G.left, here: this.ringAt(p.x, p.z),
       cells: Z.cells.map((i) => ({ cell: i, ring: Z.ring[i], grip: +G.grip[i].toFixed(2), open: G.open(i), x: Math.round(this.g.macro.cells[i].centroid[0]), z: Math.round(this.g.macro.cells[i].centroid[1]) })),
     };

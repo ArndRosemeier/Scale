@@ -2,6 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.326 — 2026-11-28
+
+- **The lawless district's houses show it too.** Most shops there are boarded up, sheet after sheet of plywood over the windows, and the gang that rules the district has sprayed its name beside the doors of the other houses.
+- **Its kerbs are nearly empty.** Most parked cars inside are gone, and some of those that are left stand there burnt out.
+- A block you free gets its shop windows, clean walls and parked cars back.
+- **Crews hold the fires.** Inside the district the gang's people stand round many of the burning drums, more of them the deeper you go. Come close and they go for you. Beat a crew and its block slips a little further out of the gang's hands.
+
 ## 0.325 — 2026-11-28
 
 - **Shopping malls.** Every city of some size now has one, big cities two, in the commercial districts: a long glazed block behind its own car park, with a lit sign over the entrance and a glass roof along its middle. You can walk in. A tall concourse runs from the door to the back, with palms, benches, an information desk and a fountain where the cross arcade meets it; smaller arcades lead off it. Along all of them are about thirty shop units behind shop windows, each under its own lit sign: fashion, jewellery, electronics, books and gifts, general stores, a café or two.
