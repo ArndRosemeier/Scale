@@ -157,8 +157,8 @@ import { POWER_HIT } from './abilities/tuning';
 import { BRUSH_MAX_H, CAR_CRUSH_H, downCauseOf, harmCauseOf, stompDownCause } from '../shared/cause';
 
 /** What someone the hero brushed past or landed beside calls after them: stern, not hurt. */
-/** Where on the loading bar "Preparing shaders" starts (it takes about the last third of the time). */
-const SHADERS_FROM = 0.7;
+/** Where on the loading bar "Preparing shaders" starts (it takes about the last fifth of the time on the PC). */
+const SHADERS_FROM = 0.78;
 const BRUSH_LINES = ['Hey! Watch it!', 'Slow down, hero!', 'Some of us walk here!', 'Watch where you\'re going!', 'Unbelievable…', 'Mind the people!', 'This is a sidewalk!', 'Show-off!'];
 
 export class Game {
@@ -346,14 +346,26 @@ export class Game {
 
   async start(report: (msg: string, f: number) => void): Promise<void> {
     const loadT0 = performance.now();
-    // (Preparing shaders is close to a third of the loading time: it gets that share of the bar.)
-    const progress = (msg: string, f: number): void => report(msg, f * SHADERS_FROM);
+    // The bar's shares follow the time each step takes on the PC, it never runs backwards, and
+    // while this thread only waits for the workers (`upTo`: where the step will end) it creeps on.
+    let shown = 0, cap = 0, said = '';
+    const progress = (msg: string, f: number, upTo = f): void => {
+      said = msg;
+      shown = Math.max(shown, f);
+      cap = Math.max(upTo, shown);
+      report(msg, shown * SHADERS_FROM);
+    };
+    const creep = window.setInterval(() => {
+      if (shown >= cap - 0.002) return;
+      shown += (cap - shown) * 0.04;
+      report(said, shown * SHADERS_FROM);
+    }, 250);
     await this.renderer.init();
     this.profile = makeProfile(this.settings);
     progress('Generating materials', 0);
     const tex = new TextureLibrary();
-    const texP = tex.load((f) => progress('Generating materials', f * 0.5));
-    progress('Planning the city', 0.05);
+    const texP = tex.load((f) => progress('Generating materials', f * 0.18));
+    void texP.then(() => progress('Planning the city', 0.18, 0.5));
     this.terrain = new Terrain(this.profile);
     // Each city worker holds the terrain and plan and builds whole cells: 4 keep streaming fast
     // (more mainly multiplied memory - all workers live in the tab's process).
@@ -361,7 +373,7 @@ export class Game {
     const macroP = this.pool.init(this.settings);
     const [macro] = await Promise.all([macroP, texP]);
     this.macro = macro;
-    progress('Building streets', 0.6);
+    progress('Building streets', 0.52);
     this.sky = new SkySystem(this.renderer.gl, this.renderer.scene, this.renderer.reversed);
     // The only point / spot lights, shared by every system (a fixed, small count keeps shaders small).
     lightPool.attach(this.renderer.scene);
@@ -379,7 +391,7 @@ export class Game {
     this.streamer.onCellReady = (c) => this.world.addCell(c);
     this.streamer.onCellEvicted = (c) => this.world.removeCell(c);
     this.tex = tex;
-    progress('Waking up the people', 0.62);
+    progress('Waking up the people', 0.54);
     this.physics = new Physics(this.terrain, (x, z) => this.world.groundHeight(x, z));
     actors.renderer = this.renderer.gl;
     await Promise.all([actors.ready(), clipLibraryReady(), this.physics.init(), this.audio.init()]);
@@ -419,8 +431,8 @@ export class Game {
       hitch.measure('cell:skyline', () => syncSky());
     };
     this.streamer.onCellEvicted = (c) => hitch.measure('cell:evict', () => { this.world.removeCell(c); this.destruction.forgetCell(c); this.net.markDirty(); this.parked.delete(c.id); this.parkedList = [...this.parked.values()].flat(); this.props?.removeCell(c); setTimeout(syncSky, 0); });
-    progress('Teaching people to walk', 0.64);
-    const templates = await bakeCrowdTemplates((f) => progress('Teaching people to walk', 0.64 + f * 0.1));
+    progress('Teaching people to walk', 0.72);
+    const templates = await bakeCrowdTemplates((f) => progress('Teaching people to walk', 0.72 + f * 0.14));
     this.crowd = new CrowdRenderer(templates, this.renderer.scene);
     this.renderer.scene.add(this.crowd.group);
     this.crowd.prepare = (o) => this.renderer.compileAsync(o);
@@ -470,7 +482,7 @@ export class Game {
     while (performance.now() - t0 < 20000) {
       this.streamer.update(0.3, cam.position);
       const near = [...this.streamer.cells.values()].filter((s) => s.status === 'ready').length;
-      progress('Building streets', 0.6 + Math.min(1, near / 12) * 0.4);
+      progress('Building streets', 0.86 + Math.min(1, near / 12) * 0.14);
       if (near >= 12 || (near > 0 && this.pool.queued === 0 && this.pool.inFlight === 0)) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -760,6 +772,7 @@ export class Game {
       const n = (window as unknown as { nodeBuilds?: { count: number } }).nodeBuilds?.count;
       report(n ? `Preparing shaders (${n} ready)` : 'Preparing shaders', SHADERS_FROM + warmF * (1 - SHADERS_FROM));
     };
+    clearInterval(creep);
     sayShaders();
     const shaderTicker = window.setInterval(sayShaders, 200);
     const shadersAt = performance.now();

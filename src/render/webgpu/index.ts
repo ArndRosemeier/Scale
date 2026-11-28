@@ -70,7 +70,6 @@ export function afterInit(renderer: THREE.WebGPURenderer): void {
   noPerFrameUploads();
   oneNodeBuildAtATime(renderer);
   asyncDrawPipelines(renderer);
-  noWaitPerPipeline(renderer);
   // From AssetGenerator's shared shader policy (vendor/futuremagic/stage): per-object textures of
   // shared graphs (Actors' skin photos and eyes) really switch, and casters alike share one shadow shader.
   const missing = [
@@ -118,42 +117,6 @@ function asyncDrawPipelines(renderer: THREE.WebGPURenderer): void {
   pipelines.updateForRender = function (this: { get(ro: unknown): { pipeline?: unknown }; getForRender(ro: unknown, p: unknown): unknown }, renderObject: unknown) {
     if (drawPipesInFlight >= MAX_DRAW_PIPES && this.get(renderObject).pipeline === undefined) return;
     this.getForRender(renderObject, drawSink);
-  };
-}
-
-/** Pipelines compileAsync has started that are not finished yet, see noWaitPerPipeline. */
-const warmPipes = new Set<Promise<unknown>>();
-const warmSink = {
-  push(p: Promise<unknown>): void {
-    warmPipes.add(p);
-    const done = (): void => { warmPipes.delete(p); };
-    p.then(done, done);
-  },
-};
-
-/** Settles once every pipeline compileAsync has started so far is built (or has failed). */
-export function warmPipelinesSettled(): Promise<unknown> {
-  return Promise.allSettled([...warmPipes]);
-}
-
-/**
- * three's compileAsync takes its objects one by one and waits for each one's pipeline before it
- * builds the next object's shaders, so a lane sat idle for every pipeline (0.1 s and more each on
- * the PC, over a hundred of them). The pipelines are collected here instead and the lane goes
- * straight on to the next node build: the browser compiles them on its own threads meanwhile, and
- * Renderer.compileAsync waits for all of them at the end (warmPipelinesSettled). Only for the
- * plain array compileAsync hands in; draw-time pipelines keep their own sink. Internal:
- * `_pipelines.getForRender(renderObject, promises)` (r186); `&waitpipes` turns it off.
- */
-function noWaitPerPipeline(renderer: THREE.WebGPURenderer): void {
-  const url = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.name ?? location.href;
-  if (/[?&]waitpipes\b/.test(url)) return;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const pipelines = (renderer as any)._pipelines;
-  const get = pipelines?.getForRender;
-  if (typeof get !== 'function') return;
-  pipelines.getForRender = function (this: unknown, renderObject: unknown, promises: unknown = null) {
-    return get.call(this, renderObject, Array.isArray(promises) ? warmSink : promises);
   };
 }
 
