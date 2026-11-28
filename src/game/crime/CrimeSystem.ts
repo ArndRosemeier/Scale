@@ -11,6 +11,7 @@
  *                                      bystander hurt), its reputation, the crowd cheers
  *   returning the stolen bag / wallet  8 karma, +2 rep
  */
+import { tradeOf } from '../../interior/InteriorGen';
 import { menaceNear, defaultRelations, driftGroups, feud, FEUD, saveGroupRelations, restoreGroupRelations, type Menace } from '../factions/relations';
 import * as THREE from 'three';
 import type { Game } from '../Game';
@@ -557,9 +558,9 @@ export class CrimeSystem {
    * Shop entrances in a ring around the player; with `walls`, the doors of buildings without a shop
    * front instead (walls to tag beside them, with the facade's bay width: no shop windows).
    */
-  private shops(rMin: number, rMax: number, walls = false): { x: number; z: number; nx: number; nz: number; bay: number }[] {
+  private shops(rMin: number, rMax: number, walls = false): { x: number; z: number; nx: number; nz: number; bay: number; rich?: boolean }[] {
     const p = this.g.player.pos, W = this.g.world;
-    const out: { x: number; z: number; nx: number; nz: number; bay: number; d: number }[] = [];
+    const out: { x: number; z: number; nx: number; nz: number; bay: number; d: number; rich?: boolean }[] = [];
     for (const r of W.buildingsIn(p.x - rMax, p.z - rMax, p.x + rMax, p.z + rMax)) {
       const d = r.desc;
       const shop = !!d.shopfront || d.use === 'retail';
@@ -570,7 +571,9 @@ export class CrimeSystem {
       // The pavement in front must be free (not inside another building).
       const fx = door.x + door.nx * 3, fz = door.z + door.nz * 3;
       if (!W.standable(fx, fz)) continue;
-      out.push({ ...door, bay: d.bay, d: dist });
+      // (A bank or a jeweller: where robbers would rather go.)
+      const t = shop ? tradeOf(d) : null;
+      out.push({ ...door, bay: d.bay, d: dist, rich: t === 'bank' || t === 'jeweller' });
     }
     out.sort((a, b) => a.d - b.d);
     return out;
@@ -820,15 +823,16 @@ export class CrimeSystem {
     this.casts.rewild(x, z, R);
   }
 
-  /** Shop doors of the tallest buildings near the player, tallest first (a bank to take: the Syndicate's heist). */
+  /** A bank to take (the Syndicate's heist): the banks near the player, then the jewellers, then the shops of the tallest buildings. */
   private banks(rMin: number, rMax: number): { x: number; z: number; nx: number; nz: number }[] {
     const p = this.g.player.pos, W = this.g.world, out: { x: number; z: number; nx: number; nz: number; f: number }[] = [];
     for (const r of W.buildingsIn(p.x - rMax, p.z - rMax, p.x + rMax, p.z + rMax)) {
       const d = r.desc;
-      if (!r.alive || !(d.shopfront || d.use === 'retail') || d.floors < 3) continue;
+      if (!r.alive || !(d.shopfront || d.use === 'retail') || (d.floors < 3 && tradeOf(d) !== 'bank' && tradeOf(d) !== 'jeweller')) continue;
       const door = doorOf(d), dist = Math.hypot(door.x - p.x, door.z - p.z);
       if (dist < rMin || dist > rMax || !W.standable(door.x + door.nx * 3, door.z + door.nz * 3)) continue;
-      out.push({ ...door, f: d.floors + (d.shopfront ? 0.5 : 0) });
+      const t = tradeOf(d);
+      out.push({ ...door, f: d.floors + (d.shopfront ? 0.5 : 0) + (t === 'bank' ? 1000 : t === 'jeweller' ? 500 : 0) });
     }
     return out.sort((a, b) => b.f - a.f);
   }

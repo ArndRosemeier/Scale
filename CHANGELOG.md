@@ -2,10 +2,21 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.323 — 2026-11-28
+## 0.325 — 2026-11-28
 
 - **Trees and street furniture behind you are no longer drawn (WebGPU).** Until now every tree within 1.5 km and every lamp, bench and bin within a few hundred metres was drawn each frame, wherever the camera looked: on a street about 60% of their triangles were outside the view. Now the graphics card itself tests each of them against the view and its distance every frame and draws only the ones that can be seen, or whose shadow can fall into the picture. Nothing is refilled any more when you move or turn, so trees also change between the detailed model and the far one at exactly their distance instead of in steps. The picture is the same (compared at several views: a handful of pixels differ). WebGL, and graphics cards without indirect draws, draw them as before; `?propcull=0` does too, to compare.
 - Under the hood: the culling is `@futuremagic/instances` from the shared AssetGenerator packages (`vendor/futuremagic/instances`, with `core`), used by `src/props/PropDraws.ts`. Furniture colours and lamp states ride in the free entries of each prop's matrix, since the culling packs matrices only; the traffic lights, whose phase changes all the time, stay in their own small batches. `preview-propdraws.html?gpu=webgpu` is a test field for it.
+## 0.324 — 2026-11-28
+
+- **Fewer GPU pipelines (WebGPU): 181 down to 164 at the start on the PC, about 30 fewer after using the powers.** Glows, beams and sparks (see-through, two-sided, additive) were drawn in two passes, back faces and then front faces, each with a pipeline of its own. For additive light the order cannot change the picture, so they are drawn in one pass now: one pipeline instead of two or three each, and half their draw calls.
+- All water shares one wave function and all materials of a texture set share its tile-size table, so look-alike shaders have the same text.
+- Admin: `nodeBuilds.list` also says each pipeline's colour, opacity, map and geometry, to find its owner.
+
+## 0.323 — 2026-11-28
+
+- **More kinds of shop.** Nearly half of the general stores are now something else inside: a **bank** (teller counters, advisers' desks, a cash machine, a vault door at the back, safes in the back room), a **jeweller** (glass cases full of gold, a safe), a **pharmacy** (the counter in front of walls of shelves), a **bookshop** (book walls, aisles, reading chairs) or a **bakery** (a glass counter, bread shelves, a few tables).
+- **Robbers know where the money is.** Banks and jewellers are rare, and when one is in reach a robbery goes there more often than not. The Syndicate's heist takes a real bank when the neighbourhood has one.
+- The shop signs outside do not say which trade it is yet (docs/CITY_PLAN.md).
 
 ## 0.322 — 2026-11-28
 

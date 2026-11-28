@@ -12,6 +12,11 @@
  *  - shops: the sales floor along the street front first, a store room and a toilet behind it.
  *    Grocery: aisles of back-to-back shelving, shelves along the walls, the checkout near the
  *    door. Clothes shop: the fitting mirror (always), display tables, shelving, the checkout.
+ *    Other trades on the same floor plan (docs/CITY_PLAN.md arc B): bank (teller counters along the
+ *    back, the vault door behind them, advisers' desks, a cash machine by the door, safes in the
+ *    back room), jeweller (glass cases, a safe), pharmacy (the counter in front of a wall of
+ *    shelves), bookshop (book walls and aisles, reading chairs), bakery (the glass counter, bread
+ *    shelves behind it, a few tables).
  *  - cafés: the guest room along the street front, the counter against its back wall, tables
  *    with chairs by the windows; a kitchen, a toilet and a store room behind.
  */
@@ -23,7 +28,7 @@ import type { RoomType } from '../InteriorGen';
 import { minAreaRect, polyArea } from '../../core/geom2';
 import { FABRIC, WOOD, LEAF, WHITE_WARE, type C3 } from './palette';
 
-export type Work = 'office' | 'grocery' | 'clothes' | 'cafe';
+export type Work = 'office' | 'grocery' | 'clothes' | 'cafe' | 'bank' | 'jeweller' | 'pharmacy' | 'bookshop' | 'bakery';
 
 export function workProgram(w: Work, ground: boolean): Program {
   const wc = { type: 'bath' as RoomType, len: [1.7, 2.3] as [number, number], max: 1 };
@@ -59,8 +64,8 @@ export function workItems(w: Work, type: RoomType, A: Area, r: Rng): Item[] {
     case 'meeting': return meeting(A, r);
     case 'kitchen': return w === 'cafe' ? cafeKitchen() : teaKitchen(r);
     case 'bath': return toilet();
-    case 'storage': return w === 'office' ? officeStore() : stockRoom(r);
-    case 'shop': return w === 'clothes' ? clothes(A, r) : grocery(A, r);
+    case 'storage': return w === 'office' ? officeStore() : w === 'bank' || w === 'jeweller' ? strongRoom(w === 'bank' ? 5 : 2) : stockRoom(r);
+    case 'shop': return w === 'clothes' ? clothes(A, r) : w === 'bank' ? bank(A, r) : w === 'jeweller' ? jeweller(A, r) : w === 'pharmacy' ? pharmacy(A, r) : w === 'bookshop' ? bookshop(A, r) : w === 'bakery' ? bakery(A, r) : grocery(A, r);
     case 'cafe': return cafe(A, r);
     default: return [];
   }
@@ -254,6 +259,98 @@ function clothes(A: Area, r: Rng): Item[] {
     ...many(Math.min(6, area / 16), { kind: 'clothesShelf', at: 'wall', w: 1.8, d: 0.5, h: 2.1, color: fixture, front: 0.9, score: plainWall }),
     plant(1.3), plant(1.1),
     picture([0.75, 0.8, 0.85], 0.7), picture(r.pick(FABRIC), 0.7),
+  ];
+}
+
+const STEEL: C3 = [0.5, 0.52, 0.55], GOLD: C3 = [0.92, 0.76, 0.32], BREAD: C3 = [0.78, 0.56, 0.3];
+const backWall = (c: Cand, f: Filler) => plainWall(c) * 2 + Math.min(f.doorDist(c.x, c.z), 8) * 0.5;
+const safe = (): Item => ({ kind: 'safe', at: 'wall', w: 0.9, d: 0.75, h: 1.5, color: STEEL, front: 0.8, score: (c, f) => plainWall(c) + Math.min(f.doorDist(c.x, c.z), 6) * 0.3 });
+
+/** The back room of a bank or a jeweller: safes along the walls. */
+function strongRoom(n: number): Item[] {
+  return [...many(n, safe()), { kind: 'shelf', at: 'wall', w: 0.9, d: 0.45, h: 1.8, color: METAL, front: 0.6 }];
+}
+
+function bank(A: Area, r: Rng): Item[] {
+  const area = roomArea(A), wood = r.pick(WOOD);
+  const teller = (w: number): Item => ({
+    kind: 'counter', at: 'wall', w, d: 0.75, h: 1.1, color: wood, use: 'stand', front: 1.3, tag: 'teller',
+    kids: [{ kind: 'monitor', du: -w * 0.25, dv: -0.1, dyaw: Math.PI, w: 0.5, d: 0.3, h: 0.3, color: SCREEN, onTop: true }, { kind: 'monitor', du: w * 0.25, dv: -0.1, dyaw: Math.PI, w: 0.5, d: 0.3, h: 0.3, color: SCREEN, onTop: true }],
+    score: backWall,
+  });
+  const adviser: Item = {
+    kind: 'desk', at: 'free', w: 1.5, d: 0.75, h: 0.75, color: DESK,
+    kids: [seat(0.8, Math.PI), { kind: 'chair', du: 0, dv: -0.75, dyaw: 0, w: 0.45, d: 0.45, h: 0.9, color: DARK, use: 'sit' }, { kind: 'monitor', du: 0.35, dv: 0.1, dyaw: Math.PI, w: 0.5, d: 0.3, h: 0.3, color: SCREEN, onTop: true }],
+    score: (c, f) => -Math.min(f.windowDist(c.x, c.z), 6) * 0.4 + Math.min(f.doorDist(c.x, c.z), 5) * 0.3,
+  };
+  return [
+    // The vault door on the plain wall farthest from the way in, the tellers along the back.
+    { kind: 'vaultDoor', at: 'wall', w: 2.0, d: 0.3, h: 2.3, color: STEEL, front: 1.4, tag: 'vault', score: (c, f) => backWall(c, f) + (c.edge?.kind === 'inner' ? 4 : 0) + centred(c) * 0.2 },
+    teller(3.2), ...(area > 60 ? [teller(3.2)] : []), ...(area > 140 ? [teller(3.2)] : []),
+    { kind: 'cashMachine', at: 'wall', w: 0.8, d: 0.5, h: 1.9, color: [0.2, 0.3, 0.45], use: 'stand', front: 0.9, score: (c, f) => plainWall(c) - Math.min(f.doorDist(c.x, c.z), 8) * 0.5 },
+    ...many(Math.min(8, area / 22), adviser),
+    { kind: 'sofa', at: 'wall', w: 1.8, d: 0.85, h: 0.8, color: r.pick(FABRIC), use: 'sit', front: 0.7, score: (c, f) => -Math.min(f.doorDist(c.x, c.z), 6) * 0.3 },
+    plant(1.5), plant(1.3), picture([0.8, 0.82, 0.86], 1.2),
+  ];
+}
+
+function jeweller(A: Area, r: Rng): Item[] {
+  const area = roomArea(A), wood: C3 = r.pick([[0.16, 0.14, 0.14], [0.3, 0.2, 0.14], [0.2, 0.22, 0.3]]);
+  return [
+    checkout(),
+    ...many(Math.min(16, area / 9), { kind: 'displayCase', at: 'free', sym: true, w: 1.6, d: 0.7, h: 1.05, color: GOLD, front: 0.8, tag: 'case', score: (c, f) => Math.min(f.doorDist(c.x, c.z), 4) * 0.3 }),
+    ...many(Math.min(14, area / 8), { kind: 'displayCase', at: 'wall', w: 1.6, d: 0.55, h: 1.05, color: GOLD, front: 0.8, score: plainWall }),
+    safe(),
+    { kind: 'armchair', at: 'wall', w: 0.8, d: 0.8, h: 0.85, color: wood, use: 'sit', front: 0.6 },
+    plant(1.3), picture(GOLD, 0.7), picture([0.75, 0.8, 0.85], 0.7),
+  ];
+}
+
+function pharmacy(A: Area, r: Rng): Item[] {
+  const area = roomArea(A), white: C3 = [0.9, 0.91, 0.9];
+  return [
+    // The dispensing counter in front of the back wall, shelves of boxes all round.
+    { kind: 'counter', at: 'wall', widths: [3.6, 2.8, 2.0], w: 3.6, d: 0.7, h: 1.0, color: white, use: 'stand', front: 1.2,
+      kids: [{ kind: 'monitor', du: 0.6, dv: -0.1, dyaw: Math.PI, w: 0.5, d: 0.3, h: 0.3, color: SCREEN, onTop: true }], score: backWall },
+    ...many(Math.min(12, area / 7), { kind: 'shopShelf', at: 'wall', w: 1.8, d: 0.45, h: 2.1, color: white, front: 0.8, score: plainWall }),
+    ...many(Math.min(12, area / 12), { kind: 'shopShelf', at: 'free', sym: true, w: 1.6, d: 0.5, h: 1.4, color: white, front: 0.9, score: (c, f) => Math.min(f.doorDist(c.x, c.z), 4) * 0.3 }),
+    { kind: 'fridge', at: 'wall', w: 0.9, d: 0.7, h: 1.9, color: [0.85, 0.9, 0.88], front: 0.9, score: plainWall },
+    { kind: 'chair', at: 'wall', w: 0.45, d: 0.45, h: 0.9, color: [0.3, 0.55, 0.4], use: 'sit', front: 0.5 },
+    { kind: 'chair', at: 'wall', w: 0.45, d: 0.45, h: 0.9, color: [0.3, 0.55, 0.4], use: 'sit', front: 0.5 },
+    plant(1.2), picture([0.25, 0.65, 0.4], 0.6),
+  ];
+}
+
+function bookshop(A: Area, r: Rng): Item[] {
+  const along = alongRoom(A), area = roomArea(A), wood = r.pick(WOOD);
+  const aisle: Item = {
+    kind: 'bookshelf', at: 'free', w: 1.8, d: 0.4, h: 1.7, color: wood, front: 0.9,
+    kids: [{ kind: 'bookshelf', du: 0, dv: -0.41, dyaw: Math.PI, w: 1.8, d: 0.4, h: 1.7, color: wood, front: 0.9, need: true }],
+    score: (c, f) => (along(c) ? 2 : 0) + Math.min(f.doorDist(c.x, c.z), 4) * 0.3,
+  };
+  return [
+    checkout(),
+    ...many(Math.min(16, area / 6), { kind: 'bookshelf', at: 'wall', w: 1.8, d: 0.4, h: 2.2, color: wood, front: 0.8, score: plainWall }),
+    ...many(Math.min(8, area / 14), aisle),
+    ...many(Math.min(2, area / 30), { kind: 'armchair', at: 'free', w: 0.85, d: 0.85, h: 0.85, color: r.pick(FABRIC), use: 'sit', front: 0.6, score: (c, f) => -Math.min(f.windowDist(c.x, c.z), 6) * 0.5 }),
+    { kind: 'floorLamp', at: 'wall', w: 0.35, d: 0.35, h: 1.6, color: [0.9, 0.85, 0.7], score: (c, f) => -f.cornerGap(c) },
+    plant(1.3), { kind: 'rug', at: 'free', sym: true, w: 2.4, d: 1.6, h: 0.02, color: r.pick(FABRIC) },
+  ];
+}
+
+function bakery(A: Area, r: Rng): Item[] {
+  const area = roomArea(A), wood = r.pick(WOOD);
+  return [
+    // The glass counter along the back, bread on the shelves behind it, a few tables by the window.
+    { kind: 'displayCase', at: 'wall', widths: [3.6, 2.8, 2.0], w: 3.6, d: 0.75, h: 1.15, color: BREAD, use: 'stand', front: 1.2, tag: 'bar', score: backWall },
+    ...many(Math.min(4, area / 12), { kind: 'shopShelf', at: 'wall', w: 1.6, d: 0.45, h: 2.0, color: wood, front: 0.8, score: plainWall }),
+    { kind: 'fridge', at: 'wall', w: 0.9, d: 0.7, h: 1.9, color: [0.85, 0.88, 0.9], front: 0.9, score: plainWall },
+    ...many(Math.min(10, area / 10), {
+      kind: 'cafeTable', at: 'free', sym: true, w: 0.75, d: 0.75, h: 0.75, color: WOOD[1],
+      kids: [1, -1].map((s, i): Kid => ({ kind: 'chair', du: 0, dv: s * 0.65, dyaw: s > 0 ? Math.PI : 0, w: 0.45, d: 0.45, h: 0.9, color: WOOD[2], use: 'sit', need: i === 0 })),
+      score: (c, f) => -Math.min(f.windowDist(c.x, c.z), 6) * 0.6,
+    }),
+    plant(1.2), picture(BREAD, 0.8),
   ];
 }
 

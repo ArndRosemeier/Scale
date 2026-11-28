@@ -1,6 +1,6 @@
 # City improvements and the pocket — plan
 
-Status: **the pocket, police stations, hospitals and fire stations built** (v0.313, v0.316, v0.318, v0.321, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
+Status: **the pocket, police stations, hospitals, fire stations and shop trades built** (v0.313, v0.316, v0.318, v0.321, v0.323, see "Built" at the end). Brief (Arnd, 2026-11-28, thread "Find what
 the city still lacks"): "What is missing from a real city. I think there are still lots of things." He then asked
 to look at it from the gameplay angle, and settled the points in §1. Lines marked *(default)* are Claude's picks
 he has not ruled on yet.
@@ -89,8 +89,10 @@ Ambulances, fire engines and police cars come from nowhere today; the hospital i
 
 ### Arc B: the mall and the shops
 
-1. **More shop kinds inside**, on the interior filler: bank (counter, vault door), jeweller, pharmacy, bookshop,
-   bakery counter. The signs outside already name them. Robberies pick banks and jewellers first.
+1. **More shop kinds inside** *(built, v0.323)*: nearly half of the general stores are now a bank (teller
+   counters, vault door, advisers' desks, cash machine, safes in the back room), a jeweller (glass cases, a safe),
+   a pharmacy, a bookshop or a bakery. Banks and jewellers are rare, and robbers and the heist go for them first.
+   Still to come: signs outside that say which trade it is, a map mark for banks, the takings as pocket items.
 2. **The shopping mall**: one or two per city in the commercial districts, by city size. A landmark site with a
    car park, a glazed atrium over two or three galleries, shop units on the filler, escalators, crowds by the
    hour. Fights, hostage scenes and a monster indoors get a stage; the atrium roof breaks.
@@ -117,6 +119,9 @@ dumps first; new big visuals and anything touching performance get a GPU check.
 
 ## Built
 
+- **v0.323, arc B step 1: shop trades.** `InteriorGen.tradeOf`, the trades' items in `interior/fill/work.ts`, four new
+  pieces in `InteriorBuilder` (displayCase, safe, vaultDoor, cashMachine), `CrimeSystem.shops` marks banks and
+  jewellers `rich` (Robbery), `banks()` lists real banks first (heist).
 - **v0.321, arc A step 3: fire stations.** `plan/services.ts` (`pickFireStation`, `CellPlan.fire`), board, parked
   engine, `Stations.fire` and `Stations.depart` (engines and ambulances start at their stations).
 - **v0.318, arc A step 2: hospitals.** `plan/services.ts` (`pickHospitalBuilding`, `CellPlan.hospital`), the board
