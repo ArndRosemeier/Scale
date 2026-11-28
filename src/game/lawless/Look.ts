@@ -17,20 +17,32 @@ import * as THREE from 'three';
 import type { Game } from '../Game';
 import type { Obstacle } from '../../world/Collision';
 import { createInstancedVehicleGeometry, vehicleModel, type VehicleKind } from '../../props/vehicles';
-import { oilDrum, fireDrum, tyreStack, pallet, junkWall } from '../../props/lawless';
+import { oilDrum, fireDrum, tyreStack, pallet, junkWall, boards } from '../../props/lawless';
+import { buildingBase, doorBayOf } from '../../build/buildingLayout';
 import { barrier } from '../../props/aftermath';
 import { lightPool } from '../../render/lightPool';
 import { makeInstBatch, type InstBatch } from '../../render/geoInstances';
 import { G } from '../../render/materials/globals';
 import { hash32, hashToFloat } from '../../core/rng';
+import { pointInPoly } from '../../core/geom2';
 import { planDressing, type DressItem, type Dressing } from './dressing';
 
-type BatchKind = 'wreck0' | 'wreck1' | 'wreck2' | 'junk' | 'drum' | 'fire' | 'tyres' | 'pallet' | 'policeCar' | 'wheel' | 'barrier';
+type BatchKind = 'wreck0' | 'wreck1' | 'wreck2' | 'junk' | 'drum' | 'fire' | 'tyres' | 'pallet' | 'policeCar' | 'wheel' | 'barrier' | 'board';
+/** How far a tag stands off the footprint's edge (the wall's face is a little outside it). */
+const TAG_LIFT = 0.25;
 const WRECKS: [VehicleKind, number][] = [['sedan', 0], ['hatch', 1], ['van', 0]];
-const CAP: Record<BatchKind, number> = { wreck0: 160, wreck1: 160, wreck2: 120, junk: 260, drum: 160, fire: 200, tyres: 300, pallet: 200, policeCar: 8, wheel: 32, barrier: 16 };
+const CAP: Record<BatchKind, number> = { wreck0: 300, wreck1: 300, wreck2: 240, junk: 260, drum: 160, fire: 200, tyres: 300, pallet: 200, policeCar: 8, wheel: 32, barrier: 16, board: 3000 };
 
 /** Share of the lamps inside that are dead, and of the walks into or out of the district not made. */
-export const LOOK = { deadLamps: 0.75, fewerWalks: 0.75, fireLights: 3, fireRange: 60 };
+export const LOOK = {
+  deadLamps: 0.75, fewerWalks: 0.75, fireLights: 3, fireRange: 60,
+  /** Parked cars inside: this share is gone, and of those this share stands there burnt out. */
+  parkedGone: 0.8, parkedBurnt: 0.12,
+  /** Shops boarded up, and of a boarded shop's windows the share that is covered. */
+  shopsBoarded: 0.85, windowsBoarded: 0.8,
+  /** Tags per door of a house without a shop (either side), and the most tags drawn. */
+  tagChance: 0.7, maxTags: 4000,
+};
 
 interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
 
@@ -83,6 +95,7 @@ export class LawlessLook {
     add('policeCar', vehicleModel('police', 0).body);
     add('wheel', vehicleModel('police', 0).wheel);
     add('barrier', barrier());
+    add('board', boards(), false);
     g.renderer.scene.add(this.group);
     g.collision.obstacleProviders.push((x0, z0, x1, z1, out) => {
       if (!this.solids.length) return;
@@ -94,14 +107,17 @@ export class LawlessLook {
       }
     });
     g.net.noCars = (eid) => this.plan.inside.has(eid);
+    // (The services' own cars at their stations stay.)
+    g.parkedHide = (v) => v.kind !== 'police' && v.kind !== 'firetruck' && v.kind !== 'ambulance' && this.held(v.x, v.z) && hashToFloat(hash32(v.id ^ 0x51ed)) < LOOK.parkedGone;
+    this.group.add(this.tagGroup);
     g.peds.thin = (seed, ax, az, bx, bz) => (this.held(ax, az) || this.held(bx, bz)) && hashToFloat(hash32(seed ^ 0x1a77)) < LOOK.fewerWalks;
   }
 
   /** A block was freed (or a save loaded): plan again. */
   invalidate(): void { this.dirty = true; }
 
-  get stats(): Dressing['stats'] & { items: number; solids: number; insideEdges: number } {
-    return { ...this.plan.stats, items: this.plan.items.length, solids: this.solids.length, insideEdges: this.plan.inside.size };
+  get stats(): Dressing['stats'] & { items: number; solids: number; insideEdges: number; boards: number; tags: number } {
+    return { ...this.plan.stats, items: this.plan.items.length, solids: this.solids.length, insideEdges: this.plan.inside.size, boards: this.boardCount, tags: this.tagCount };
   }
 
   update(dt: number): void {
@@ -135,6 +151,8 @@ export class LawlessLook {
     this.solids = [];
     this.fires = [];
     for (const it of this.plan.items) this.place(it);
+    this.kerbs();
+    this.houses();
     for (const b of this.batches.values()) {
       b.mesh.setCount(b.n);
       if (!b.n) continue;
@@ -211,4 +229,97 @@ export class LawlessLook {
     });
   }
   private deadLamps = new WeakSet<object>();
+
+  /** The kerbs: most parked cars inside are gone, and some of those stand there burnt out. */
+  private kerbs(): void {
+    const g = this.g;
+    g.relistParked();
+    for (const list of g.parkedPlanned) for (const v of list) {
+      if (!g.parkedHide?.(v) || hashToFloat(hash32(v.id ^ 0x7b1)) >= LOOK.parkedBurnt) continue;
+      // (Traffic.settle put the car's yaw in the vehicle convention; the dressing's is the same.)
+      this.place({ kind: 'wreck', x: v.x, z: v.z, yaw: v.yaw, seed: hash32(v.id), hx: 0.9, hz: 2.2, h: 1.3 });
+    }
+  }
+
+  private tagGroup = new THREE.Group();
+  private tagCount = 0;
+  private boardCount = 0;
+
+  /**
+   * The houses: shop windows boarded up, and the ruling group's tags beside the doors of the rest
+   * (the tags' own shared material, factions/Graffiti: three merged meshes, no new shader).
+   */
+  private houses(): void {
+    const g = this.g, L = g.city?.lawless, Z = L?.zone;
+    for (const m of this.tagGroup.children) (m as THREE.Mesh).geometry.dispose();
+    this.tagGroup.clear();
+    this.tagCount = this.boardCount = 0;
+    if (!Z || !L) return;
+    let R = 0;
+    for (const i of Z.cells) R = Math.max(R, Math.hypot(g.macro.cells[i].centroid[0] - Z.x, g.macro.cells[i].centroid[1] - Z.z) + g.macro.cells[i].radius);
+    const f = L.rulerFaction, graffiti = g.crime?.graffiti;
+    const quads: number[][] = [[], [], []];
+    const B = this.batches.get('board')!;
+    for (const b of g.world.buildingsIn(Z.x - R, Z.z - R, Z.x + R, Z.z + R)) {
+      const d = b.desc;
+      if (!b.alive || d.floors <= 0) continue;
+      const p = d.poly, n = p.length >> 1, i = d.front % n, j = (i + 1) % n;
+      const ax = p[i * 2], az = p[i * 2 + 1], ex = p[j * 2] - ax, ez = p[j * 2 + 1] - az;
+      const len = Math.hypot(ex, ez);
+      if (len < 3) continue;
+      const ux = ex / len, uz = ez / len;
+      // (Footprints wind either way: out is the side of the front edge that is not the house.)
+      const flip = pointInPoly(p, ax + ex * 0.5 + uz * 0.4, az + ez * 0.5 - ux * 0.4) ? -1 : 1;
+      const nx = uz * flip, nz = -ux * flip;
+      const bays = Math.max(1, Math.round(len / d.bay)), bayW = len / bays, door = doorBayOf(d.seed, bays);
+      const dx = ax + ux * (door + 0.5) * bayW, dz = az + uz * (door + 0.5) * bayW;
+      if (!this.held(dx + nx * 2, dz + nz * 2) || !g.world.standable(dx + nx * 3, dz + nz * 3)) continue;
+      const u = (k: number) => hashToFloat(hash32(d.seed + k * 7919));
+      const y0 = buildingBase(d, g.terrain).base;
+      if (d.shopfront || d.use === 'retail') {
+        if (u(1) >= LOOK.shopsBoarded) continue;
+        const yaw = Math.atan2(nx, nz);
+        for (let k = 0; k < bays && B.n < B.cap; k++) {
+          if (k === door || u(10 + k) >= LOOK.windowsBoarded) continue;
+          const cx = ax + ux * (k + 0.5) * bayW + nx * 0.1, cz = az + uz * (k + 0.5) * bayW + nz * 0.1;
+          _q.setFromEuler(_e.set(0, yaw, (u(40 + k) - 0.5) * 0.02, 'YXZ'));
+          _m.compose(_p.set(cx, y0 + 0.2, cz), _q, _s.set(bayW - 0.12, Math.max(0.8, (d.groundH - 0.75) / 2.5), 1));
+          B.mesh.setMatrixAt(B.n, _m);
+          const w = 0.74 + 0.14 * u(70 + k);
+          B.paint.setXYZ(B.n, w, w * 0.8, w * 0.52);
+          B.state.setXYZW(B.n, 0, 0, 0, u(90 + k) * 0.5);
+          B.n++; this.boardCount++;
+        }
+      } else if (f && graffiti && bays >= 2) {
+        // On the piers either side of the door's bay, big and overlapping: nobody paints them over.
+        for (const side of [-1, 1]) {
+          if (u(side + 3) >= LOOK.tagChance || this.tagCount >= LOOK.maxTags) continue;
+          const off = side * bayW * 0.5, s = 1 + 0.7 * u(side + 6);
+          const cx = dx + ux * off + nx * TAG_LIFT, cz = dz + uz * off + nz * TAG_LIFT, cy = y0 + 1.1 + 0.5 * u(side + 8);
+          const hw = 0.72 * s, hh = 0.45 * s, tx = nz * hw, tz = -nx * hw;
+          quads[Math.floor(u(side + 12) * 3) % 3].push(cx - tx, cy - hh, cz - tz, cx + tx, cy - hh, cz + tz, cx + tx, cy + hh, cz + tz, cx - tx, cy + hh, cz - tz, nx, nz);
+          this.tagCount++;
+        }
+      }
+    }
+    if (!f || !graffiti) return;
+    quads.forEach((Q, v) => {
+      if (!Q.length) return;
+      const k = Q.length / 14, pos = new Float32Array(k * 12), nor = new Float32Array(k * 12), uv = new Float32Array(k * 8), idx: number[] = [];
+      for (let q = 0; q < k; q++) {
+        for (let c = 0; c < 4; c++) { pos.set(Q.slice(q * 14 + c * 3, q * 14 + c * 3 + 3), q * 12 + c * 3); nor.set([Q[q * 14 + 12], 0, Q[q * 14 + 13]], q * 12 + c * 3); }
+        uv.set([0, 0, 1, 0, 1, 1, 0, 1], q * 8);
+        idx.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      const m = new THREE.Mesh(geo, graffiti.tagMaterial(f, v));
+      m.renderOrder = 2;
+      m.name = 'lawless:tags';
+      this.tagGroup.add(m);
+    });
+  }
 }

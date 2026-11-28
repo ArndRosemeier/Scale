@@ -79,9 +79,13 @@ A zone of seven blocks is about 25 stopped crimes.
      its dressing and gets its lamps and traffic back. Planned by `lawless/dressing.ts` (pure,
      self-tested) from the loaded road graph, drawn by `lawless/Look.ts` in the shared vehicle
      material (no new shader); models in `props/lawless.ts`.
-   - **2b, the houses and the people**: boarded shopfronts, heavy graffiti in the ruler's colours,
-     crew members standing about at the fires, officers at the checkpoints, patrol cars that turn
-     round at the border.
+   - **2b, the houses** (this change): most shops inside are boarded up (a plywood sheet over
+     each display window, `props/lawless.ts` `boards`), and the ruling group's tags stand either
+     side of the doors of the other houses (the tags' own shared material, three merged meshes).
+     Four of five parked cars inside are gone (`Game.parkedHide`), and some of those stand at the
+     kerb burnt out. A freed block gets its cars, windows and clean walls back.
+   - **The people** moved to step 3: crews at the fires are the crews that fight, and the
+     officers at the checkpoints come with them.
 3. **The fight for it.** Crews that go for the hero on sight inside (more so the more the hero
    has hurt them). Lookouts at the entrances. More and better-armed crews by ring. A lieutenant
    per inner block and the boss in the heart, so the last blocks end with a fight and not with a
@@ -105,6 +109,7 @@ A zone of seven blocks is about 25 stopped crimes.
 
 ## Known gaps after step 1
 
-- (Since 2a no car drives through at all.) Parked cars inside are still whole.
+- (Since 2a no car drives through at all; since 2b most parked cars are gone or burnt.)
+- A boarded shop that is knocked down keeps its boards until the look is next rebuilt.
 - Threat responses (monsters, the army) still go in. That is meant: a giant worm is not a mugging.
 - Old saves get the district, all blocks held, wherever the hero is.

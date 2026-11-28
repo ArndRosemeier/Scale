@@ -70,6 +70,11 @@ export class Lawless {
     return { id: 'lawless', tab: 'villains', title: `${this.zone?.name ?? 'The city'}: no law`, color: COLOR, glyph: '⛔' };
   }
 
+  /** The ruling group (null before the turf is bound, or where nobody rules). */
+  get rulerFaction(): FactionMap['factions'][number] | null {
+    return this.turf && this.ruler >= 0 ? this.turf.factions[this.ruler] ?? null : null;
+  }
+
   private rulerName(): string {
     const f = this.turf && this.ruler >= 0 ? this.turf.factions[this.ruler] : null;
     return f ? f.name : 'the crews';

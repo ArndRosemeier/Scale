@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.325 — 2026-11-28
+
+- **The lawless district's houses show it too.** Most shops there are boarded up, sheet after sheet of plywood over the windows, and the gang that rules the district has sprayed its name beside the doors of the other houses.
+- **Its kerbs are nearly empty.** Most parked cars inside are gone, and some of those that are left stand there burnt out.
+- A block you free gets its shop windows, clean walls and parked cars back.
+
 ## 0.324 — 2026-11-28
 
 - **Fewer GPU pipelines (WebGPU): 181 down to 164 at the start on the PC, about 30 fewer after using the powers.** Glows, beams and sparks (see-through, two-sided, additive) were drawn in two passes, back faces and then front faces, each with a pipeline of its own. For additive light the order cannot change the picture, so they are drawn in one pass now: one pipeline instead of two or three each, and half their draw calls.
