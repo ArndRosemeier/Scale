@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.310 — 2026-11-28
+
+- **New heroes start with 100 karma** (was 25). Enough for a starter kit right after the falling star: speed, strength and super jump, or flight and speed, or one element and a jump. Helping people is still how you grow from there. Games already in progress keep their karma.
+
 ## 0.309 — 2026-11-06
 
 - **Flying is full speed by default too.** Like running on foot, flight now boosts without any key held; hold **Shift** to cruise slower. Autorun/autoflight (R) keeps the pace you had: full speed, or the slower one if Shift was held. In the Keys tab Shift is now "Walk / cruise". Touch stick unchanged (pushed all the way boosts).
