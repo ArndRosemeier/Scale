@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { lightPool } from '../render/lightPool';
 import { makeInstBatch, singleInst, type InstBatch } from '../render/geoInstances';
-import { treeModel, shrubModel, createBarkMaterial, createLeafMaterial, createFarTreeMaterial, applyVegetationShadow, batchCap, vegetationUniforms, vegetationWarmup, TREE_SPECIES, type TreeSpecies } from './vegetation';
+import { treeModel, shrubModel, createBarkMaterial, sharedLeafMaterial, createFarTreeMaterial, applyVegetationShadow, batchCap, vegetationUniforms, vegetationWarmup, TREE_SPECIES, type TreeSpecies } from './vegetation';
 import { furnitureModel, createFurnitureMaterial, furnitureUniforms, type FurnitureKind } from './furniture';
 import { PropType } from '../plan/cell';
 import type { CellState } from '../stream/CityStreamer';
@@ -270,7 +270,7 @@ export class PropRenderer {
   warmupObject(): THREE.Object3D {
     const leaf = (k: string, sp: TreeSpecies | undefined): THREE.Material => {
       let lm = this.leafMats.get(k);
-      if (!lm) { lm = createLeafMaterial(sp); this.leafMats.set(k, lm); }
+      if (!lm) { lm = sharedLeafMaterial(sp); this.leafMats.set(k, lm); }
       return lm;
     };
     const g = vegetationWarmup(this.bark, this.farMat, (sp) => leaf(sp, sp), TREE_SPECIES, [0, 1, 2, 3].map((k) => leaf(String(k), undefined)));
@@ -310,7 +310,7 @@ export class PropRenderer {
     if (type === 'tree' || type === 'shrub') {
       const m = type === 'tree' ? treeModel(a as TreeSpecies, Number(v)) : shrubModel(Number(a));
       let lm = this.leafMats.get(a);
-      if (!lm) { lm = createLeafMaterial(type === 'tree' ? (a as TreeSpecies) : undefined); this.leafMats.set(a, lm); }
+      if (!lm) { lm = sharedLeafMaterial(type === 'tree' ? (a as TreeSpecies) : undefined); this.leafMats.set(a, lm); }
       const w = mk(m.wood, this.bark, !midTier);
       const l = mk(m.leaves, lm, !midTier);
       applyVegetationShadow(w);

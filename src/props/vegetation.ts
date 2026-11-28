@@ -1809,6 +1809,24 @@ export function createBarkMaterial(): THREE.MeshStandardMaterial {
   return m;
 }
 
+const _leafShared = new Map<number, THREE.MeshStandardMaterial>();
+
+/** How much light a species' leaves let through (needles little). */
+const leafTrans = (species?: TreeSpecies): number => (species === 'pine' || species === 'cypress' ? 0.35 : 0.85);
+
+/**
+ * The leaf material every tree and shrub of the city and the countryside draws with: species
+ * differ only in how translucent their leaves are, so there are two of them, not one per species
+ * (23 shaders and pipelines of the same code before). Never changed or disposed by its users;
+ * something that tints its own leaves (the awakened tree) takes createLeafMaterial.
+ */
+export function sharedLeafMaterial(species?: TreeSpecies): THREE.MeshStandardMaterial {
+  const t = leafTrans(species);
+  let m = _leafShared.get(t);
+  if (!m) { m = createLeafMaterial(species); _leafShared.set(t, m); }
+  return m;
+}
+
 export function createLeafMaterial(species?: TreeSpecies): THREE.MeshStandardMaterial {
   const tex = getLeafAtlas();
   const m = new THREE.MeshStandardMaterial({
@@ -1821,7 +1839,7 @@ export function createLeafMaterial(species?: TreeSpecies): THREE.MeshStandardMat
   });
   m.shadowSide = THREE.DoubleSide;
   const autumn = AUTUMN.map((a) => new THREE.Vector4(srgbToLin(a[0]), srgbToLin(a[1]), srgbToLin(a[2]), a[3]));
-  const trans = species === 'pine' || species === 'cypress' ? 0.35 : 0.85;
+  const trans = leafTrans(species);
   if (WEBGPU) return gpuKit().createLeafNodeMaterial(tex, autumn, trans, vegetationUniforms) as unknown as THREE.MeshStandardMaterial;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uSeason = vegetationUniforms.uSeason;
