@@ -3,7 +3,7 @@
  * default WebGL build does not carry three's node system. See docs/WEBGPU_PLAN.md.
  */
 import * as THREE from 'three/webgpu';
-import { balancedBindingRelease, keepTextureUpdates, rebindSwitchedTextures, shareShadowNodes } from '@futuremagic/stage/patches';
+import { balancedBindingRelease, deferLateBuilds, keepTextureUpdates, rebindSwitchedTextures, shareShadowNodes } from '@futuremagic/stage/patches';
 import { renderOutput, texture, toneMappingExposure, vec4 } from 'three/tsl';
 import { gradedAgX, syncGrade } from './grade';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -78,6 +78,8 @@ export function afterInit(renderer: THREE.WebGPURenderer): void {
     shareShadowNodes(renderer) ? '' : 'shared shadow nodes',
     // three.js bug: never-drawn render objects released shared bind groups (the hero lost hair, body or shoes).
     balancedBindingRelease(renderer) ? '' : 'balanced binding release',
+    // A shader nobody compiled ahead builds while drawing only in a frame with room under the cap.
+    lateBuildsUnderCap(renderer) ? '' : 'late builds under the cap',
     // Meshes streamed out or dropped kept their render objects (and so their geometry) forever.
     releaseDroppedRenderObjects(renderer) ? '' : 'release dropped render objects',
   ].filter(Boolean);
@@ -193,7 +195,41 @@ function shareInstancedShaders(renderer: THREE.WebGPURenderer): void {
 }
 
 /** Node shader builds so far, and pipelines built ahead (compileAsync) or on the spot while drawing. */
-export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0 };
+export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0, late: 0 };
+
+/**
+ * A shader nobody compiled ahead (a material switched on a mesh already shown, a shadow caster of a
+ * kind not seen yet, a mesh that got past the gate) used to build while drawing at once, whatever
+ * the cap said: several in one frame were a hitch. With AssetGenerator's `deferLateBuilds` such a
+ * draw is skipped until a frame has room under the shader cap and builds there, taking that frame's
+ * slot: the mesh (or its shadow) shows a few frames later. Only the game's own frame of the scene
+ * (Post.render, its shadow passes included) does this: a render made once (a portrait, a map tile,
+ * the sky's environment, the creator's preview) must draw everything in that one go, and
+ * full-screen passes are never skipped. `nodeBuilds.late` counts the
+ * shaders that had to wait (`&buildlog` names them). `&latebuilds=0` turns it off.
+ * Internal: `_renderObjectDirect`, `_objects.get`, `_nodes.nodeBuilderCache` (r186).
+ */
+function lateBuildsUnderCap(renderer: THREE.WebGPURenderer): boolean {
+  const url = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.name ?? location.href;
+  if (/[?&]latebuilds=0\b/.test(url)) return true;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const nodes = (renderer as any)._nodes;
+  if (typeof nodes?.get !== 'function' || typeof nodes.getForRenderCacheKey !== 'function' || !nodes.nodeBuilderCache) return false;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const needsBuild = (ro: any): boolean => inGameFrame && ro?.object?.isQuadMesh !== true && nodes.get(ro).nodeBuilderState === undefined && !nodes.nodeBuilderCache.has(nodes.getForRenderCacheKey(ro));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const label = (ro: any): string => `${ro?.material?.name || ro?.material?.type || '?'} of ${ro?.object?.type ?? '?'} "${ro?.object?.name ?? ''}"`;
+  // (The package's cap and monitor classes, as far as the hook uses them, on Scale's own cap.)
+  const cap = { get active() { return shaderCap.active && shaderCap.maxPerSecond > 0; }, room: () => shaderCap.room(), take: () => { shaderCap.take(); return () => undefined; } };
+  const monitor = { note: '', record: (_kind: string, _ms: number, what: string) => { nodeBuilds.late++; lateLog?.(what); } };
+  return deferLateBuilds(renderer, cap as never, monitor as never, needsBuild, label);
+}
+
+/** True while the game's frame of the scene is drawn (see lateBuildsUnderCap). */
+let inGameFrame = false;
+
+/** `&buildlog`: called with each shader that waited for room under the cap. */
+let lateLog: ((what: string) => void) | null = null;
 
 function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   // `&buildlog`: every 10 s, what had its node shaders built (material, extra geometry attributes,
@@ -212,6 +248,8 @@ function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   (window as unknown as { nodeBuilds: typeof nodeBuilds }).nodeBuilds = nodeBuilds;
   if (!log) return;
   const gpu = timeGpuCompiles();
+  const late: string[] = [];
+  lateLog = (what) => { if (late.length < 12) late.push(what); };
   // (Hitches: frames over 50 ms, and the longest one, to see stutter while playing.)
   let frames = 0, hitches = 0, worst = 0, last = 0;
   const tick = (t: number): void => {
@@ -225,8 +263,9 @@ function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   requestAnimationFrame(tick);
   setInterval(() => {
     const top = [...log].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${n} ${k}`).join('; ');
-    console.log(`[buildlog] ${(performance.now() / 1000).toFixed(0)} s, ${(frames / 10).toFixed(1)} fps, ${hitches} hitches > 50 ms (worst ${worst.toFixed(0)} ms), ${nodeBuilds.count} builds; ${gpu()}; last 10 s: ${top || 'none'}`);
+    console.log(`[buildlog] ${(performance.now() / 1000).toFixed(0)} s, ${(frames / 10).toFixed(1)} fps, ${hitches} hitches > 50 ms (worst ${worst.toFixed(0)} ms), ${nodeBuilds.count} builds; ${gpu()}; last 10 s: ${top || 'none'}${late.length ? `; waited for the cap: ${late.join('; ')}` : ''}`);
     log.clear();
+    late.length = 0;
     frames = hitches = worst = 0;
   }, 10000);
 }
@@ -560,7 +599,8 @@ export class Post {
     if (this.target.width !== this.size.x || this.target.height !== this.size.y) this.target.setSize(this.size.x, this.size.y);
     const prev = r.getRenderTarget();
     r.setRenderTarget(this.target);
-    r.render(this.scene, this.camera);
+    inGameFrame = true;
+    try { r.render(this.scene, this.camera); } finally { inGameFrame = false; }
     r.setRenderTarget(prev);
     this.pipeline.render();
   }

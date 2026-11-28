@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.310 — 2026-11-28
+
+- **Fewer hitches from shaders that turn up late (WebGPU).** A shader nobody prepared ahead (a material switched on something already shown, a new kind of shadow caster) used to be built in the middle of a frame at once, several in one frame if it came to that. Now such a thing waits until a frame has room under the shader cap, so it shows up a few frames later instead of stalling the picture. The hook comes from the shared AssetGenerator code (`deferLateBuilds`). `&buildlog` names what had to wait; `&latebuilds=0` turns it off.
+
 ## 0.309 — 2026-11-06
 
 - **Flying is full speed by default too.** Like running on foot, flight now boosts without any key held; hold **Shift** to cruise slower. Autorun/autoflight (R) keeps the pace you had: full speed, or the slower one if Shift was held. In the Keys tab Shift is now "Walk / cruise". Touch stick unchanged (pushed all the way boosts).
