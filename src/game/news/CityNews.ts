@@ -17,6 +17,7 @@ import {
   planHoods, LiveIndex, LIVE, PULSE, rollOffScreen, policePresence, policeCarWeight, safetyOf, SAFETY_LABEL, presenceLabel,
   type Hoods, type Safety,
 } from './pulse';
+import { Lawless } from '../lawless/Lawless';
 import { headline, gossip, localRemark, storyKind, whenWord, type NewsEnd, type NewsItem, type NewsWhat } from './headlines';
 
 /** Recent news kept (and saved). */
@@ -24,12 +25,14 @@ const KEEP = 32;
 /** Seconds between two map refreshes while the index moves. */
 const MAP_REFRESH = 12;
 
-export interface SavedNews { live: [number, number][]; news: NewsItem[]; tick: number }
+export interface SavedNews { live: [number, number][]; news: NewsItem[]; tick: number; lawless?: unknown }
 
 export class CityNews {
   readonly hoods: Hoods;
   readonly base: Float32Array;
   readonly live: LiveIndex;
+  /** The district the law has given up (game/lawless). */
+  readonly lawless: Lawless;
   /** Recent news, oldest first. */
   news: NewsItem[] = [];
   readonly art: NewsArt | null;
@@ -44,6 +47,7 @@ export class CityNews {
   /** The neighbourhood the hero is in (-2: not looked yet — the first one is not told). */
   private hereHood = -2;
   private hereT = 0;
+  private hereLaw = false;
   /** Photos posted to the billboards (press shots of the hero …), newest last, until a game hour. */
   private photos: { card: NewsCard; until: number }[] = [];
   private photoN = 0;
@@ -54,11 +58,13 @@ export class CityNews {
     this.base = crimeIndex(g.macro, seed);
     this.hoods = planHoods(g.macro, seed);
     this.live = new LiveIndex(this.base, this.hoods.near);
+    this.lawless = new Lawless(g, this.hoods, this.base, this.live);
+    this.lawless.onChange = () => { this.mapDirty = true; this.mapT = 0; };
     this.bands = this.hoods.list.map((h) => safetyOf(this.hoodIndex(h.id)));
     let art: NewsArt | null = null;
     try { art = new NewsArt(); } catch (e) { console.warn('[news] no billboard cards', e); }
     this.art = art;
-    g.traffic.policeWeight = (x, z) => policeCarWeight(this.presenceAt(x, z));
+    g.traffic.policeWeight = (x, z) => { const p = this.presenceAt(x, z); return p <= 0 ? 0 : policeCarWeight(p); };
     g.map.hoodInfo = (x, z) => this.hoodLine(x, z);
     this.syncMapHoods();
   }
@@ -67,7 +73,7 @@ export class CityNews {
   freshStart(cell: number): void {
     const h = cell >= 0 ? this.hoods.of[cell] : -1;
     const cells = h >= 0 ? this.hoods.list[h].cells : cell >= 0 ? [cell] : [];
-    for (const i of [...cells, ...(cell >= 0 ? this.hoods.near[cell] : [])]) if (this.base[i] > 0) this.live.live[i] = Math.min(this.live.live[i], LIVE.startCap);
+    for (const i of [...cells, ...(cell >= 0 ? this.hoods.near[cell] : [])]) if (this.base[i] > 0 && !this.lawless.heldCell(i)) this.live.live[i] = Math.min(this.live.live[i], LIVE.startCap);
     this.bands = this.hoods.list.map((x) => safetyOf(this.hoodIndex(x.id)));
     this.mapDirty = true;
   }
@@ -81,8 +87,8 @@ export class CityNews {
     return i < 0 ? 0.3 : this.live.live[i];
   }
 
-  /** Police presence at a point (0..1). */
-  presenceAt(x: number, z: number): number { return policePresence(this.indexAt(x, z)); }
+  /** Police presence at a point (0..1); none at all in the lawless district. */
+  presenceAt(x: number, z: number): number { return this.lawless.heldAt(x, z) ? 0 : policePresence(this.indexAt(x, z)); }
 
   hoodIndex(h: number): number {
     const cells = this.g.macro.cells;
@@ -104,6 +110,7 @@ export class CityNews {
   hoodLine(x: number, z: number): string | null {
     const h = this.hoodAt(x, z);
     if (h < 0) return null;
+    if (this.lawless.heldAt(x, z)) return `${this.hoods.list[h].name} — lawless · the police do not come here`;
     const v = this.hoodIndex(h);
     return `${this.hoods.list[h].name} — crime ${SAFETY_LABEL[safetyOf(v)].toLowerCase()} · ${presenceLabel(policePresence(v))} police presence`;
   }
@@ -118,6 +125,8 @@ export class CityNews {
     this.stats.near++;
     const escaped = c.outcome === 'escaped';
     this.live.bump(cell, escaped ? LIVE.escaped : hero ? LIVE.heroStopped : LIVE.arrested);
+    this.lawless.crimeEnded(c, cell, hero);
+    this.lawless.floors();
     const f = c.faction >= 0 ? this.g.crime.factions.factions[c.faction] : null;
     this.push({ what: c.kind, hood: this.hoodName(cell), end: escaped ? 'escaped' : hero ? 'hero' : 'stopped', t: this.g.sky.hoursAbs, ...(f ? { group: f.name } : {}) });
     this.mapDirty = true;
@@ -191,7 +200,7 @@ export class CityNews {
       for (let i = 0; i < recent.length; i++) { t -= w[i]; if (t <= 0) return gossip(recent[i], now, Math.random()); }
       return gossip(recent[recent.length - 1], now, Math.random());
     }
-    if (u < 0.8) return localRemark(safetyOf(this.indexAt(x, z)), Math.random());
+    if (u < 0.8) return localRemark(safetyOf(this.indexAt(x, z)), Math.random(), this.lawless.heldAt(x, z));
     return null;
   }
 
@@ -217,6 +226,7 @@ export class CityNews {
       this.live.relax(this.relaxAcc, held);
       this.relaxAcc = 0;
     }
+    this.lawless.update();
     // Off-screen crime.
     this.acc += dt;
     if (this.acc >= PULSE.tick) {
@@ -261,7 +271,7 @@ export class CityNews {
         this.push({ what: c.kind, hood: this.hoods.list[c.hood].name, end: c.stopped ? 'stopped' : 'escaped', t: g.sky.hoursAbs, ...(f ? { group: f.name } : {}) });
       }
     }
-    if (list.length) this.mapDirty = true;
+    if (list.length) { this.lawless.floors(); this.mapDirty = true; }
     // Trends: a neighbourhood that changed its band.
     this.hoods.list.forEach((h, k) => {
       const b = safetyOf(this.hoodIndex(k)), was = this.bands[k];
@@ -282,10 +292,21 @@ export class CityNews {
     const g = this.g, p = g.player.pos;
     if (g.camRig?.underground) return;
     const h = this.hoodAt(p.x, p.z);
-    if (h === this.hereHood) return;
+    // The lawless district is its own place: walking in (or out of it within a neighbourhood) is told too.
+    const law = this.lawless.ringAt(p.x, p.z) >= 0;
+    if (h === this.hereHood && law === this.hereLaw) return;
     const first = this.hereHood === -2;
+    const sameHood = h === this.hereHood;
     this.hereHood = h;
-    if (h < 0 || first || g.intro) return;
+    this.hereLaw = law;
+    if (h < 0 || g.intro) return;
+    if (law) {
+      this.lawless.entered();
+      if (!first) g.powerHud.toast(this.lawless.line(p.x, p.z)!, 'warn', 4200);
+      return;
+    }
+    if (first) return;
+    if (sameHood) { g.powerHud.toast(`You are out of the lawless blocks of <b>${this.hoods.list[h].name}</b>`, 'info', 2600); return; }
     const v = this.hoodIndex(h), s = safetyOf(v);
     const col = s === 'safe' || s === 'quiet' ? '#4ade80' : s === 'mixed' ? '#facc15' : '#f87171';
     g.powerHud.toast(`<b>${this.hoods.list[h].name}</b> · crime <b style="color:${col}">${SAFETY_LABEL[s].toLowerCase()}</b> · ${presenceLabel(policePresence(v))} police presence`, s === 'rough' || s === 'dangerous' ? 'warn' : 'info', 3600);
@@ -323,12 +344,13 @@ export class CityNews {
   // ------------------------------------------------------------------ saves
 
   save(): SavedNews {
-    return { live: this.live.save(), news: this.news.slice(-24).map((n) => ({ ...n, t: Math.round(n.t * 100) / 100 })), tick: this.tick };
+    return { lawless: this.lawless.save(), live: this.live.save(), news: this.news.slice(-24).map((n) => ({ ...n, t: Math.round(n.t * 100) / 100 })), tick: this.tick };
   }
 
   restore(d: unknown): void {
     const o = (d && typeof d === 'object' ? d : {}) as Partial<SavedNews>;
     this.live.restore(o.live ?? null);
+    this.lawless.restore(o.lawless ?? null);
     this.tick = Number.isInteger(o.tick) ? (o.tick as number) : 0;
     const ok = (n: unknown): n is NewsItem => {
       const x = n as NewsItem;
@@ -337,6 +359,7 @@ export class CityNews {
     this.news = Array.isArray(o.news) ? o.news.filter(ok).slice(-KEEP).map((n) => ({ what: n.what, hood: n.hood.slice(0, 60), end: n.end, t: n.t, ...(n.group ? { group: n.group.slice(0, 60) } : {}) })) : [];
     this.bands = this.hoods.list.map((h) => safetyOf(this.hoodIndex(h.id)));
     this.hereHood = -2;
+    this.hereLaw = false;
     this.mapDirty = true;
     this.mapT = 0;
   }

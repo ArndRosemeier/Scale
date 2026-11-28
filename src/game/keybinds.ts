@@ -54,6 +54,8 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'powers', group: 'powers', label: 'Powers screen', info: 'Buy, upgrade, assign to the hotbar', defaults: ['KeyP'] },
   { id: 'target', group: 'act', label: 'Target', info: 'Pick a target near the crosshair; again: cycle (with Shift: back). On a giant creature: its body parts, weak spots first. Esc clears it', defaults: ['Tab'] },
   { id: 'use', group: 'act', label: 'Use / talk', info: 'Talk to someone · help someone up · pick up / give back · turn yourself in next to an officer · fitting mirror · open a manhole · hold to dig someone out · carry the injured to the triage tent', defaults: ['KeyE'] },
+  { id: 'pocket', group: 'act', label: 'Pocket', info: 'Look at what you have on you (stolen goods to bring back, a found wallet, the second shard); again: the next thing, then closed', defaults: ['KeyI'] },
+  { id: 'drop', group: 'act', label: 'Drop / put down', info: 'Drop the pocket thing you are looking at · with none looked at: put down who or what you carry in your arms', defaults: ['KeyX'] },
   { id: 'rally', group: 'act', label: 'Rally soldiers', info: 'The soldiers near you follow you (reputation 40+ with the army)', defaults: ['KeyG'] },
   { id: 'strike', group: 'act', label: 'Airstrike', info: 'On your target, a giant creature (reputation 70+)', defaults: ['KeyT'] },
   { id: 'sidekick', group: 'act', label: 'Call your sidekick', info: 'Once you have given someone the second shard', defaults: ['KeyK'] },

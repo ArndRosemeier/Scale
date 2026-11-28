@@ -78,6 +78,7 @@ Its open items are consolidated here one PR at a time.
 | Two villain groups at war | `hostileGroups(F, a, b)` in `game/factions/Factions.ts` | Comparing archetype `rivals` lists |
 | Change how two villain groups feel about each other | `feud(R, a, b, d)` (both ways); the hourly drift is `driftGroups` (CrimeSystem.groupHours); saved by `saveGroupRelations` | `R.set` on one direction only, or a flag of your own |
 | Should someone run from a threat? | `menaceNear(R, from, x, y, z, threats, sameSide?)` + `scatterReach(height)` in `game/factions/relations.ts` (crimes: `CrimeWorld.menace`, the crew scatters in `Crime.lookRound`) | A distance check of your own against `threats.actors()` |
+| Is this street in the lawless district (no police, no calls, no heat)? | `g.city.lawless.heldAt(x, z)` (`game/lawless`, `docs/LAWLESS_PLAN.md`); for police numbers `g.city.presenceAt(x, z)` already gives 0 there | A crime-index threshold of your own (`index > 0.6`): rough streets still have some police, lawless ones none, and a freed block is rough for a while but lawful |
 
 ## Telling the hero (the tracker)
 
@@ -140,3 +141,8 @@ compile a second shader variant at the first draw (seconds, no three.js program 
 Point and spot lights come from the shared pool (`lightPool.want` / `wantSpot` in
 `src/render/lightPool.ts`), never `new THREE.PointLight` in game code: every light is written out
 in every lit shader, and Arnd's rule is that no shader may take more than 0.1 s to compile on his PC.
+
+Every slime (the colonies, the sewers' lone ones, the Lumen, the Murk) is drawn through a
+`SlimeBatch` (`src/underground/slimeLook.ts`): `begin`, `put` per slime, `end`. No slime code
+builds its own meshes or materials; a new kind of slime is a new look there. All bodies share the
+one unlit `slimeMaterial` (twin: `slimeNodeMaterial`).

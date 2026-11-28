@@ -9,7 +9,8 @@ import type { CrimeKind } from '../crime/Crime';
 import type { Safety } from './pulse';
 
 /** shard: the glowing stone found in the city (game/sidekick); swarm / walker / stare: the Wardens (game/aliens). */
-export type NewsWhat = CrimeKind | 'rising' | 'falling' | 'turf' | 'shard' | 'mourn' | WardenNews;
+/** freed: a block of the lawless district taken back (end 'hero': the last one, the district is free). */
+export type NewsWhat = CrimeKind | 'rising' | 'falling' | 'turf' | 'shard' | 'mourn' | 'freed' | WardenNews;
 /** teens: the runaway saucer (end 'hero': the hero handed it over; 'stopped': the Nannies caught it; 'none': it got away). */
 export type WardenNews = 'swarm' | 'walker' | 'stare' | 'teens';
 const WARDEN_NEWS: readonly NewsWhat[] = ['swarm', 'walker', 'stare', 'teens'];
@@ -77,6 +78,7 @@ export function headline(it: NewsItem): string {
   if (it.what === 'falling') return `${it.hood} getting safer`;
   if (it.what === 'turf') return `${it.group ?? 'A gang'} moves into ${it.hood}`;
   if (it.what === 'shard') return `Strange glowing stone found in ${it.hood}`;
+  if (it.what === 'freed') return it.end === 'hero' ? `${it.hood} is free: police return after the hero breaks the crews` : `Hero takes back a block of lawless ${it.hood}`;
   if (it.what === 'swarm') return 'Hundreds of discs over the city. The Wardens won\'t say why';
   if (it.what === 'walker') return `Warden walker stands in ${it.hood}, staring`;
   if (it.what === 'stare') return `Disc hangs over ${it.hood} for hours. No comment`;
@@ -90,6 +92,7 @@ export function headline(it: NewsItem): string {
 /** The kind of story (the card's colour band): crime, police, hero, city. */
 export function storyKind(it: NewsItem): 'crime' | 'police' | 'hero' | 'city' {
   if (it.what === 'teens' && it.end === 'hero') return 'hero';
+  if (it.what === 'freed') return 'hero';
   if (it.what === 'rising' || it.what === 'falling' || it.what === 'turf' || it.what === 'shard' || it.what === 'mourn' || WARDEN_NEWS.includes(it.what)) return 'city';
   return it.end === 'hero' ? 'hero' : it.end === 'stopped' ? 'police' : 'crime';
 }
@@ -113,6 +116,9 @@ export function gossip(it: NewsItem, now: number, u: number): string {
   if (it.what === 'rising') return pick(['They say {hood} is getting rougher by the day.', 'I don\'t go to {hood} after dark any more.']);
   if (it.what === 'falling') return pick(['{hood} has really calmed down lately.', 'My sister says {hood} is safe again. Finally.']);
   if (it.what === 'turf') return pick(['{Group} are moving into {hood}, I heard.', 'Word is {group} took over part of {hood}.']);
+  if (it.what === 'freed') return it.end === 'hero'
+    ? pick(['{hood} is free! There were police on the corner {when}. Police! In {hood}!', 'They say a hero cleared the crews out of {hood} for good.'])
+    : pick(['Somebody is taking {hood} back from the crews, block by block.', 'A whole block of {hood} got cleared {when}. People are going home.', 'My aunt moved back to {hood}. Her street is safe again, she says.']);
   if (it.what === 'mourn') return pick(['The one who flew with the hero… they didn\'t make it. From {hood}, I heard.', 'They\'re burying the hero\'s companion. People in {hood} are leaving flowers.', 'Even with powers you can die. That poor soul from {hood}.']);
   if (it.what === 'shard') return pick(['Did you see the news? Somebody found a glowing stone in {hood}. Glowing!', 'They say a stone in {hood} hums at night. Like the one from that falling star.', 'A glowing rock in {hood}, apparently. I wouldn\'t touch it.']);
   if (it.what === 'swarm') return pick(['Did you see the sky {when}? Hundreds of discs. Nobody knows why.', 'All those saucers {when}! The news called it a festival. The Wardens didn\'t call it anything.', 'My kid counted the discs {when}. Got to ninety and gave up.']);
@@ -129,7 +135,7 @@ export function gossip(it: NewsItem, now: number, u: number): string {
 }
 
 /** What a passer-by says about the streets they are in. */
-export function localRemark(s: Safety, u: number): string {
+export function localRemark(s: Safety, u: number, lawless = false): string {
   const L: Record<Safety, readonly string[]> = {
     safe: ['Nice and quiet round here.', 'Plenty of police about. Good.', 'Nothing ever happens here. I like it.'],
     quiet: ['Pretty safe around here, mostly.', 'You see a patrol car now and then. Helps.'],
@@ -137,8 +143,11 @@ export function localRemark(s: Safety, u: number): string {
     rough: ['Never see a cop round here when you need one.', 'Don\'t walk here alone at night.', 'Hand on your wallet, round here.'],
     dangerous: ['This place is falling apart. Nobody helps.', 'The police don\'t even come here any more.', 'I\'m moving out the first chance I get.'],
   };
-  const l = L[s];
+  const l = lawless ? LAWLESS_REMARKS : L[s];
   return l[Math.floor(u * l.length) % l.length];
 }
+
+/** What the few people still living in the lawless district say. */
+const LAWLESS_REMARKS: readonly string[] = ['No police here. Not for a long time now.', 'You shouldn\'t be here. Nobody should.', 'Keep your head down and keep walking.', 'They own these streets. Everybody knows it.', 'I\'d leave, but where would I go?'];
 
 function cap(s: string): string { return s.charAt(0).toUpperCase() + s.slice(1); }

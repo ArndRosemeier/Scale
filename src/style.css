@@ -394,6 +394,21 @@ body.looking #crosshair { display: block; }
 .pslot.on .ic { color: #ffd36b; filter: drop-shadow(0 0 4px rgba(255, 211, 107, 0.7)); }
 .pslot .cd { position: absolute; inset: 0; background: conic-gradient(rgba(8, 11, 15, 0.72) calc(var(--f, 0) * 360deg), transparent 0); pointer-events: none; }
 .pslot.cooling .ic { opacity: 0.55; }
+/* The pocket (ui/PocketHud): icons above the energy bar, a card for the thing looked at. */
+.pb-pocket { display: none; position: relative; justify-content: center; }
+.pb-pocket.on { display: flex; }
+.pk-row { display: flex; gap: 5px; align-items: center; padding: 3px 6px; border-radius: 10px; background: rgba(15, 20, 26, 0.6); border: 1px solid rgba(255,255,255,0.1); }
+.pk-item { pointer-events: auto; cursor: pointer; width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1; background: rgba(15, 20, 26, 0.78); border: 1px solid rgba(255,255,255,0.14); }
+.pk-item.sel { border-color: #d8b56a; box-shadow: 0 0 0 1px #d8b56a inset; }
+.pk-key { margin-left: 2px; font: 700 10px/12px ui-monospace, Consolas, monospace; color: #9aa8b6; }
+.pk-card { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: min(340px, 86vw); flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 10px; background: rgba(15, 20, 26, 0.9); border: 1px solid #3a4654; color: #cfd6de; font-size: 12px; line-height: 16px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.pk-card.on { display: flex; }
+body.pocket:not(.touch) #hint { bottom: 190px; }
+body.pocket-card:not(.touch) #hint { bottom: 290px; }
+.pk-card b { color: #e8ecf0; font-size: 13px; }
+.pk-card em { color: #8fa3b5; font-style: normal; }
+.pk-drop { pointer-events: auto; cursor: pointer; align-self: flex-start; margin-top: 2px; padding: 3px 10px; border-radius: 7px; background: #2a3442; color: #e3e8ee; border: 1px solid #435063; font: inherit; }
+.pk-drop i { font: 700 10px/12px ui-monospace, Consolas, monospace; font-style: normal; color: #9aa8b6; margin-left: 4px; }
 /* Toasts */
 #toasts { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 12; pointer-events: none; }
 .toast { padding: 8px 16px; border-radius: 18px; background: rgba(15, 20, 26, 0.86); border: 1px solid #3a4654; color: #e3e8ee; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.3); opacity: 0; transform: translateY(-8px); transition: opacity .3s, transform .3s; max-width: min(640px, 90vw); text-align: center; }
@@ -735,12 +750,6 @@ body.looking #crosshair { display: block; }
 
 /* The second shard (game/sidekick): its pull at the edge of the screen, and the badge while carried. */
 #shard-pull { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
-#shard-badge { position: fixed; left: 10px; top: 50px; display: none; align-items: center; gap: 9px; padding: 5px 12px 5px 9px; border-radius: 10px; font: 500 12px/16px system-ui, sans-serif; color: #cfe6ff; background: rgba(15, 20, 26, 0.6); border: 1px solid rgba(140, 200, 255, 0.45); box-shadow: 0 0 12px rgba(120, 180, 255, 0.25); z-index: 5; pointer-events: auto; }
-#shard-badge.on { display: flex; }
-#shard-badge b { font-weight: 700; color: #e8f4ff; }
-#shard-badge i { flex: none; width: 12px; height: 18px; background: linear-gradient(160deg, #e8f4ff, #7fb8ff 55%, #5a3fd0); clip-path: polygon(50% 0, 100% 45%, 50% 100%, 0 45%); animation: shard-badge 2.2s ease-in-out infinite; }
-@keyframes shard-badge { 50% { filter: brightness(1.6) drop-shadow(0 0 3px #9fd0ff); } }
-
 /* Game master developer panel (game/gm, dev.gm.panel()). */
 #gm-panel { position: fixed; left: 12px; top: 120px; width: min(360px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; background: rgba(10, 14, 20, 0.92); border: 1px solid #4a3d66; border-radius: 10px; color: #dfe4ea; font: 12px/1.35 ui-monospace, monospace; padding: 8px 10px; z-index: 30; }
 #gm-panel .gm-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }

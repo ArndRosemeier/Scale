@@ -1,0 +1,240 @@
+/**
+ * The lawless district in the running game (rules: lawless/zone.ts; plan: docs/LAWLESS_PLAN.md).
+ * `game.city.lawless`. It owns the zone and the crews' grip on its blocks, and answers the rest
+ * of the game:
+ *
+ *   heldAt / heldCell   is this street lawless now? (CityNews.presenceAt gives 0 there: no patrol
+ *                       cars spawn, nobody walks the beat; Police drops calls from there and lets
+ *                       a wanted hero go; Justice counts no heat and lets the wanted level run out)
+ *   floors              the crime index of a lawless block never falls below its ring's floor
+ *   crimeEnded          a crime the hero stopped loosens that block; at 0 it is free for good:
+ *                       the index drops, the ruling group loses the block, the city hears of it
+ *   bindTurf            the ruling group holds the lawless blocks in the turf map
+ *
+ * Told through the tracker (thread `lawless`), toasts, the news and the map (the hatched blocks
+ * of the crime layer). Saved with the neighbourhoods (`cityLife.lawless`). dev.lawless.*.
+ */
+import type { Game } from '../Game';
+import type { Crime } from '../crime/Crime';
+import type { FactionMap } from '../factions/Factions';
+import type { ThreadInfo } from '../story/knowledge';
+import type { LiveIndex, Hoods } from '../news/pulse';
+import { Grip, LAWLESS, pickZone, rulerOf, ruleZone, seededHold, type Zone } from './zone';
+
+const COLOR = '#f87171';
+
+export class Lawless {
+  readonly zone: Zone | null;
+  readonly grip: Grip | null;
+  /** The ruling group (an index into the factions; -1 before the turf is bound, or none). */
+  ruler = -1;
+  private seeded: Float32Array | null = null;
+  private turf: FactionMap | null = null;
+  private lastHour = -1;
+  private toldIn = false;
+  private closedT = -1e9;
+  private devDone = false;
+  /** Something changed that the map shows. */
+  onChange: (() => void) | null = null;
+
+  constructor(private g: Game, hoods: Hoods, base: Float32Array, private live: LiveIndex) {
+    this.zone = pickZone(g.macro, hoods, base, g.settings.seed);
+    this.grip = this.zone ? new Grip(this.zone) : null;
+    this.floors();
+    this.syncMap();
+  }
+
+  // ------------------------------------------------------------------ queries
+
+  heldCell(i: number): boolean { return !!this.grip && this.grip.held(i); }
+
+  /** Is this point in a block that is lawless now? */
+  heldAt(x: number, z: number): boolean {
+    if (!this.grip || !this.g.crime) return false;
+    return this.grip.held(this.g.crime.cellAt(x, z));
+  }
+
+  /** Ring of the lawless block at a point (-1: not lawless). */
+  ringAt(x: number, z: number): number {
+    if (!this.grip || !this.zone || !this.g.crime) return -1;
+    const i = this.g.crime.cellAt(x, z);
+    return this.grip.held(i) ? this.zone.ring[i] : -1;
+  }
+
+  get info(): ThreadInfo {
+    return { id: 'lawless', tab: 'villains', title: `${this.zone?.name ?? 'The city'}: no law`, color: COLOR, glyph: '⛔' };
+  }
+
+  private rulerName(): string {
+    const f = this.turf && this.ruler >= 0 ? this.turf.factions[this.ruler] : null;
+    return f ? f.name : 'the crews';
+  }
+
+  // ------------------------------------------------------------------ the rules
+
+  /** Lawless blocks keep their index up at their ring's floor. */
+  floors(): void {
+    if (!this.grip) return;
+    const L = this.live.live;
+    for (const i of this.grip.zone.cells) { const f = this.grip.floor(i); if (f > 0 && L[i] < f) L[i] = f; }
+  }
+
+  /** The turf map is there (CrimeSystem): the ruling group takes the zone. */
+  bindTurf(F: FactionMap): void {
+    this.turf = F;
+    if (!this.zone || !this.grip) return;
+    this.ruler = rulerOf(F, this.zone);
+    this.seeded = seededHold(F, this.ruler);
+    ruleZone(F, this.zone, this.ruler, this.seeded, (i) => this.grip!.held(i), true);
+  }
+
+  /** A crime near the hero ended in a block (CityNews.crimeEnded). */
+  crimeEnded(c: Crime, cell: number, hero: boolean): void {
+    const G = this.grip;
+    if (!G || !G.held(cell)) return;
+    if (c.outcome === 'escaped') { G.escaped(cell); return; }
+    if (!hero) return;
+    const innerWas = G.freeShare(0) >= LAWLESS.open;
+    const r = G.stopped(cell, c.kind === 'heist' || c.kind === 'takeover' || c.kind === 'uprising' || c.kind === 'awakening' ? 2 : 1);
+    const g = this.g, now = performance.now();
+    if (r === 'closed') {
+      if (now - this.closedT > 90000) {
+        this.closedT = now;
+        g.story?.tell(this.info, G.zone.ring[cell] === 2
+          ? `The heart of <b>${G.zone.name}</b> will not fall while the crews hold the blocks around it.`
+          : `The crews hold firm this deep in <b>${G.zone.name}</b>. Free more of its outer blocks first.`, { kind: 'warn', x: c.x, z: c.z });
+      }
+      return;
+    }
+    if (r === 'freed') this.freed(cell, c.x, c.z, innerWas);
+    else if (r === 'loosened') g.powerHud?.toast(`The crews' hold on this block is slipping: <b>${Math.round((1 - G.grip[cell]) * 100)}%</b> taken back`, 'info', 3200, COLOR);
+    this.onChange?.();
+  }
+
+  /** A block is free for good. */
+  private freed(cell: number, x: number, z: number, innerWas = true): void {
+    const g = this.g, G = this.grip!, Z = G.zone;
+    this.live.live[cell] = Math.min(this.live.live[cell], LAWLESS.freedIndex);
+    if (this.turf && this.seeded) ruleZone(this.turf, Z, this.ruler, this.seeded, (i) => G.held(i), false);
+    g.map?.setTurf?.(this.turf!);
+    g.city?.report('freed', x, z, G.done ? 'hero' : 'none');
+    g.audio?.chime?.('story', 0.6);
+    if (G.done) {
+      g.story?.close(this.info, 'The law is back', `<b>${Z.name} is free.</b> The last block has fallen, the police are coming back, and ${this.rulerName()} have lost their stronghold.`, { kind: 'karma', ms: 9000, x, z });
+      g.story?.place(this.info.id, null);
+      g.crime?.reward({ rep: 8, why: 'freed a district' });
+    } else {
+      const left = G.left;
+      const more = left === 1 ? ': only the heart of it is left' : !innerWas && G.freeShare(0) >= LAWLESS.open && Z.cells.some((i) => Z.ring[i] === 1) ? '. The blocks deeper in can be taken now' : '';
+      g.story?.tell(this.info, `<b>A block of ${Z.name} is free again.</b> ${G.freed} of ${Z.cells.length} taken back${more}.`, { kind: 'karma', ms: 6500, x, z });
+      g.crime?.reward({ rep: 2, why: 'freed a block' });
+    }
+    this.syncMap();
+  }
+
+  update(): void {
+    const g = this.g, G = this.grip;
+    if (!G || !this.zone) return;
+    if (!this.devDone) this.installDev();
+    // Half-done blocks tighten again by the game hour.
+    const h = g.sky.hoursAbs;
+    if (this.lastHour < 0) this.lastHour = h;
+    if (h - this.lastHour >= 1) { G.drift(Math.min(48, h - this.lastHour)); this.lastHour = h; }
+    this.floors();
+  }
+
+  /** The hero walked into the zone (CityNews.watchHood): the first time opens the thread. */
+  entered(): void {
+    const Z = this.zone, G = this.grip;
+    if (!Z || !G || G.done || this.toldIn) return;
+    this.toldIn = true;
+    const g = this.g;
+    g.story?.note(this.info, `The police do not come into ${Z.name} any more. ${G.left} of its ${Z.cells.length} blocks belong to ${this.rulerName()}. Stopping their crimes block by block takes it back: the edge first, its heart last.`, { x: Z.x, z: Z.z });
+    g.story?.place(this.info.id, { x: Z.x, z: Z.z, label: `${Z.name} (lawless)` });
+  }
+
+  /** The words for a lawless point (toast, map hover line), or null. */
+  line(x: number, z: number): string | null {
+    const r = this.ringAt(x, z);
+    if (r < 0 || !this.zone) return null;
+    return `<b>${this.zone.name}</b> · <b style="color:${COLOR}">lawless</b> · the police do not come here${r === 2 ? ' · the heart of it' : r === 1 ? ' · deep in' : ''}`;
+  }
+
+  // ------------------------------------------------------------------ the map
+
+  private syncMap(): void {
+    const g = this.g, G = this.grip;
+    if (!g.map) return;
+    if (!G) { g.map.world.lawless = null; return; }
+    const m = g.map.world.lawless ?? new Uint8Array(G.grip.length);
+    for (let i = 0; i < m.length; i++) m[i] = G.held(i) ? G.zone.ring[i] + 1 : 0;
+    g.map.world.lawless = m;
+    g.map.lawlessLabel = G.done ? null : { x: G.zone.x, z: G.zone.z, name: 'Lawless' };
+    g.map.tiles?.invalidate();
+  }
+
+  // ------------------------------------------------------------------ saves
+
+  save(): unknown {
+    return this.grip ? { ...this.grip.save(), told: this.toldIn } : null;
+  }
+
+  restore(d: unknown): void {
+    const G = this.grip;
+    if (!G) return;
+    G.restore(d);
+    this.toldIn = !!(d as { told?: boolean } | null)?.told;
+    this.lastHour = -1;
+    if (this.turf && this.seeded) { ruleZone(this.turf, G.zone, this.ruler, this.seeded, (i) => G.held(i), false); this.g.map?.setTurf?.(this.turf); }
+    this.floors();
+    this.syncMap();
+  }
+
+  // ------------------------------------------------------------------ dev
+
+  status(): unknown {
+    const G = this.grip, Z = this.zone;
+    if (!G || !Z) return 'this city has no lawless district';
+    const p = this.g.player.pos;
+    return {
+      name: Z.name, ruler: this.rulerName(), blocks: Z.cells.length, left: G.left, here: this.ringAt(p.x, p.z),
+      cells: Z.cells.map((i) => ({ cell: i, ring: Z.ring[i], grip: +G.grip[i].toFixed(2), open: G.open(i), x: Math.round(this.g.macro.cells[i].centroid[0]), z: Math.round(this.g.macro.cells[i].centroid[1]) })),
+    };
+  }
+
+  private installDev(): void {
+    const dev = (window as unknown as { dev?: Record<string, unknown> }).dev;
+    if (!dev) return;
+    this.devDone = true;
+    const G = this.grip!, Z = this.zone!;
+    const here = () => this.g.crime.cellAt(this.g.player.pos.x, this.g.player.pos.z);
+    dev.lawless = {
+      lawless: this,
+      status: () => this.status(),
+      /** Fly to its edge (ring 0), inner ring (1) or heart (2). */
+      go: (ring = 0) => {
+        const i = Z.cells.find((c) => Z.ring[c] === ring && G.held(c)) ?? Z.cells.find((c) => Z.ring[c] === ring) ?? Z.core;
+        const c = this.g.macro.cells[i];
+        (dev as { teleport?: (x: number, z: number) => void }).teleport?.(c.centroid[0], c.centroid[1]);
+        return { cell: i, ring: Z.ring[i], x: Math.round(c.centroid[0]), z: Math.round(c.centroid[1]) };
+      },
+      /** As if the hero stopped a crime in this block (or the one given). */
+      stop: (cell?: number) => {
+        const i = cell ?? here();
+        const r = G.stopped(i);
+        const c = this.g.macro.cells[i];
+        if (r === 'freed') this.freed(i, c?.centroid[0] ?? 0, c?.centroid[1] ?? 0);
+        this.onChange?.();
+        return { cell: i, result: r, grip: +(G.grip[i] ?? 0).toFixed(2) };
+      },
+      /** Free every block but the heart (or with true: all of it). */
+      free: (all = false) => {
+        for (const i of Z.cells) if (G.held(i) && (all || i !== Z.core)) { G.grip[i] = 0; const c = this.g.macro.cells[i]; this.freed(i, c.centroid[0], c.centroid[1]); }
+        this.onChange?.();
+        return this.status();
+      },
+      /** All theirs again. */
+      reset: () => { this.restore(null); this.toldIn = false; this.onChange?.(); return this.status(); },
+    };
+  }
+}
