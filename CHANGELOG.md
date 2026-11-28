@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.328 — 2026-11-28
+
+- **A city block no longer loads and unloads in turn while you stand still.** The streamer keeps the nearest blocks that fit its memory budget, and counted a block it had not loaded yet with a guess. When the last block that fitted was heavier than the guess, it was over the budget once loaded, was unloaded three seconds later, fitted again by the guess and was built again: a hitch of about 0.1 s every few seconds, for as long as you stood there (seen in the lawless district at seed 42, size 0.4). Now an unloaded block is remembered at its real weight, and a block already loaded may pass the budget by a tenth before it goes.
+
 ## 0.327 — 2026-11-28
 
 - **Trees and street furniture behind you are no longer drawn (WebGPU).** Until now every tree within 1.5 km and every lamp, bench and bin within a few hundred metres was drawn each frame, wherever the camera looked: on a street about 60% of their triangles were outside the view. Now the graphics card itself tests each of them against the view and its distance every frame and draws only the ones that can be seen, or whose shadow can fall into the picture. Nothing is refilled any more when you move or turn, so trees also change between the detailed model and the far one at exactly their distance instead of in steps. The picture is the same (compared at several views: a handful of pixels differ). WebGL, and graphics cards without indirect draws, draw them as before; `?propcull=0` does too, to compare.
