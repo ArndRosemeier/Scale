@@ -397,6 +397,28 @@ export class Rescues {
     }
   }
 
+  /** The carried person onto the ground in front of the hero. */
+  private layDown(I: Injured): void {
+    const g = this.g, P = g.player, p = P.pos;
+    const a = I.a, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    a.ragdoll = false;
+    a.x = p.x + fx * 0.9; a.z = p.z + fz * 0.9; a.y = g.world.groundHeight(a.x, a.z);
+    a.state = PState.Down; a.stateT = 0;
+    if (a.actor) { a.actor.move = null; a.actor.state = 'down'; }
+    I.state = 'down';
+  }
+
+  /** The Drop key: put the carried person down here (also in flight or far from the tent). True when someone was carried. */
+  putDown(): boolean {
+    const I = this.carrying, P = this.g.player;
+    if (!I) return false;
+    if (P.flying) { this.g.powerHud.toast('Land first to put them down', 'deny'); return true; }
+    this.carrying = null;
+    P.action = { id: 'pickup', t0: P.animClock, dur: 0.8 };
+    this.layDown(I);
+    return true;
+  }
+
   /** E: start digging, pick someone up, put them down at the tent or here. True when used. */
   use(): boolean {
     const g = this.g, P = g.player, p = P.pos;
@@ -409,13 +431,7 @@ export class Rescues {
         const c = this.freeCot();
         if (c >= 0) { this.toCot(I, c, true); return true; }
       }
-      // Put down here.
-      const a = I.a, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
-      a.ragdoll = false;
-      a.x = p.x + fx * 0.9; a.z = p.z + fz * 0.9; a.y = g.world.groundHeight(a.x, a.z);
-      a.state = PState.Down; a.stateT = 0;
-      if (a.actor) { a.actor.move = null; a.actor.state = 'down'; }
-      I.state = 'down';
+      this.layDown(I);
       return true;
     }
     if (g.crime.deeds.current?.phase === 'carried') return false;

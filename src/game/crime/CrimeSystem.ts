@@ -109,6 +109,12 @@ const HIDEOUT_TOLD = [
 
 const pickLine = (l: readonly string[]): string => l[Math.floor(Math.random() * l.length)];
 
+/** Seconds stolen goods may stay in the hero's pocket before they go back by themselves. */
+const POCKET_LOOT_S = 600;
+const LOOT_ICON: Record<Loot['kind'], string> = { bag: '👜', wallet: '👛', cash: '💰', envelope: '✉️' };
+const lootId = (l: Loot): string => `loot:${l.crime}`;
+const lootName = (l: Loot): string => l.kind === 'bag' ? 'handbag' : l.kind === 'cash' ? 'cash bag' : l.kind === 'envelope' ? 'envelope of money' : 'wallet';
+
 export class CrimeSystem {
   readonly combat: Combat;
   /** Small arms (police, SWAT, armed robbers): rules, effects (crime/Firearms). */
@@ -174,7 +180,7 @@ export class CrimeSystem {
   private denCleared = new Map<number, { until: number; busted: boolean; faction: number }>();
   readonly hud: CrimeHud;
   /** Loot lying about or carried (outlives its crime for a while). */
-  private loots: { loot: Loot; crime: Crime; obj: THREE.Group; glint: THREE.Sprite; endT: number }[] = [];
+  private loots: { loot: Loot; crime: Crime; obj: THREE.Group; glint: THREE.Sprite; endT: number; held: number }[] = [];
   readonly group = new THREE.Group();
   time = 0;
   private frustum = new THREE.Frustum();
@@ -314,6 +320,7 @@ export class CrimeSystem {
       reward: (k, r, reason) => this.reward({ karma: k, rep: r, why: reason, count: 'deeds', atone: 0.8 }),
       markers: (m) => g.map.setMarkers('smalldeeds', m),
       busy: () => this.crimes.some((c) => c.active && c.committed),
+      pocket: g.pocket,
     });
     this.deeds.enabled = this.director.setting !== 'off';
     this.radio = new PoliceRadio({
@@ -1802,7 +1809,7 @@ export class CrimeSystem {
       const glint = makeGlint();
       obj.visible = glint.visible = false;
       this.group.add(obj, glint);
-      this.loots.push({ loot: c.loot, crime: c, obj, glint, endT: 0 });
+      this.loots.push({ loot: c.loot, crime: c, obj, glint, endT: 0, held: 0 });
     }
   }
 
@@ -2011,15 +2018,17 @@ export class CrimeSystem {
     for (let i = this.loots.length - 1; i >= 0; i--) {
       const L = this.loots[i], l = L.loot;
       if (!L.crime.active && !L.endT) L.endT = now;
+      this.pocketLoot(L, dt);
       const far = Math.hypot(l.x - p.x, l.z - p.z) > 220;
       if (l.returned || (L.endT && now - L.endT > 120 && l.carrier !== 'player') || (far && l.carrier !== 'player' && !L.crime.active) || (Number.isNaN(l.x) && !L.crime.active)) {
         this.group.remove(L.obj, L.glint);
         L.glint.material.map?.dispose(); L.glint.material.dispose();
+        g.pocket?.take(lootId(l));
         this.loots.splice(i, 1);
         continue;
       }
       const ground = l.carrier === null && Number.isFinite(l.x);
-      L.obj.visible = ground || l.carrier === 'player';
+      L.obj.visible = ground;
       L.glint.visible = ground;
       if (ground) {
         const y = g.collision.groundAt(l.x, l.z, l.y + 1, 1.5);
@@ -2030,13 +2039,39 @@ export class CrimeSystem {
         L.glint.material.opacity = 0.25 + 0.75 * k * k;
         L.glint.scale.setScalar(0.24 + 0.16 * k);
       } else if (l.carrier === 'player') {
-        const h = P.height, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
-        L.obj.position.set(p.x + fx * 0.28 * h / 1.8 + fz * 0.2, p.y + h * 0.48, p.z + fz * 0.28 * h / 1.8 - fx * 0.2);
-        L.obj.rotation.set(0, P.yaw, 0);
+        // In the pocket (pocketLoot): not drawn; it is where the hero is.
         l.x = p.x; l.z = p.z; l.y = p.y;
       }
-      void dt;
     }
+  }
+
+  /**
+   * Stolen goods the hero took are in the pocket (docs/CITY_PLAN.md §2): put there when picked up,
+   * taken out when given back or dropped. Left there too long they go back by themselves, with
+   * no reward and no penalty.
+   */
+  private pocketLoot(L: { loot: Loot; crime: Crime; held: number }, dt: number): void {
+    const K = this.g.pocket, l = L.loot;
+    if (!K) return;
+    const id = lootId(l), want = l.carrier === 'player' && !l.returned;
+    if (!want) { L.held = 0; if (K.has(id)) K.take(id); return; }
+    L.held += dt;
+    if (L.held > POCKET_LOOT_S) {
+      l.carrier = null; l.returned = true;
+      K.take(id);
+      this.g.powerHud?.toast(`The ${lootName(l)} found its way back without you`, 'info', 5000);
+      return;
+    }
+    if (K.has(id)) return;
+    K.put({
+      id, icon: LOOT_ICON[l.kind], name: `Stolen ${lootName(l)}`,
+      note: () => { const T = this.returnTarget(L); return `Bring it ${T.kind === 'police' ? 'to the police' : T.kind === 'site' ? 'back to where it was taken' : l.kind === 'cash' || l.kind === 'envelope' ? 'back to the shop' : 'back to its owner'}: the green mark on your map and compass`; },
+      drop: () => {
+        const P = this.g.player, p = P.pos;
+        l.carrier = null;
+        l.x = p.x - Math.sin(P.yaw) * 0.6 * P.height / 1.8; l.z = p.z - Math.cos(P.yaw) * 0.6 * P.height / 1.8; l.y = p.y;
+      },
+    });
   }
 
   /** Who takes the loot back: its owner (victim), else the shopkeeper / an officer. */
@@ -2082,9 +2117,7 @@ export class CrimeSystem {
         if (T.kind === 'owner' && d < 2.8) return `Press <b>E</b> to give the ${what} back`;
         if (T.kind === 'police' && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4))) return `Press <b>E</b> to hand the ${what} to the police`;
         if (T.kind === 'site' && d < 4) return `Press <b>E</b> to leave the ${what} ${l.kind === 'cash' || l.kind === 'envelope' ? 'at the shop' : 'here'}`;
-        // On the way: say where it goes (the green mark on the map and compass).
-        const to = T.kind === 'police' ? 'to the police' : l.kind === 'cash' || l.kind === 'envelope' ? 'back to the shop' : 'back to its owner';
-        return `Bring the ${what} ${to} — the green mark on your map and compass`;
+        // On the way: its card in the pocket says where it goes (pocketLoot).
       }
     }
     if (this.justice.hot && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4))) return 'Press <b>E</b> to turn yourself in';

@@ -109,6 +109,7 @@ import { pickLine, ruleAnswer, fill, dirWord, type TalkFacts } from '../src/game
 import { LINES, CHAT, type Topic } from '../src/game/people/lines';
 import { planHoods, LiveIndex, LIVE, policePresence, policeCarWeight, beatPairs, responseFactor, safeStart, rollOffScreen, safetyOf, type Safety } from '../src/game/news/pulse';
 import { headline, gossip, whenWord, localRemark } from '../src/game/news/headlines';
+import { Pocket } from '../src/game/pocket/Pocket';
 import { PEOPLE, onTheirWay, newKnown, applyDeed, remember, opinionOf, savePeople, restorePeople, addSaid } from '../src/game/people/memory';
 import { rescueAllowed, pickHospital, hospitalFit, planFlight, flightAt, wardInside, wardExit, hospitalName, padSpot, WARD, type HospitalCandidate } from '../src/game/defeat/rules';
 
@@ -5267,6 +5268,35 @@ section('floating man', async () => {
   for (let i = 0; i < 600; i++) tetherStep(free, null, FLOATER.string, FLOATER.hover, { x: 0, z: 0 }, 1 / 60);
   check(Math.abs(free.y - FLOATER.hover) < 0.1, 'loose and calm, he settles at his hover height (never lands)');
   check(FLOATER_TOPICS.every((t) => floaterLine(t, () => 0.5).length > 3), 'every topic has lines');
+});
+
+section('pocket: put, look, drop', async () => {
+  const P = new Pocket();
+  const dropped: string[] = [];
+  let where = 'to its owner';
+  P.put({ id: 'loot:1', icon: '👜', name: 'Stolen handbag', note: () => `Bring it ${where}`, drop: () => dropped.push('loot:1') });
+  P.put({ id: 'shard', icon: '💠', name: 'The second shard', note: 'Offer it' });
+  P.put({ id: 'wallet', icon: '👛', name: 'A lost wallet', note: 'Give it back', drop: () => dropped.push('wallet') });
+  check(P.items.length === 3 && P.has('shard') && !P.has('x'), 'three things in the pocket');
+  P.put({ id: 'shard', icon: '💠', name: 'The second shard', note: 'Offer it to someone' });
+  check(P.items.length === 3 && P.noteOf(P.items[1]) === 'Offer it to someone', 'the same id replaces the thing in place');
+  check(P.current === null && !P.dropSelected(), 'nothing looked at: nothing to drop');
+  P.cycle();
+  check(P.current?.id === 'loot:1' && P.noteOf(P.current) === 'Bring it to its owner', 'the Pocket key looks at the first thing');
+  where = 'to the police';
+  check(P.noteOf(P.current!) === 'Bring it to the police', 'a note that is a function stays current');
+  P.cycle();
+  check(P.current?.id === 'shard' && !P.dropSelected() && P.has('shard'), 'a thing without drop stays in the pocket');
+  P.cycle();
+  check(P.current?.id === 'wallet', 'then the next thing');
+  check(P.take('loot:1') && P.current?.id === 'wallet', 'taking an earlier thing keeps the same thing looked at');
+  const v = P.version;
+  check(P.dropSelected() && dropped.join() === 'wallet' && !P.has('wallet') && P.current === null && P.version > v, 'dropping takes it out, calls its drop and closes the card');
+  P.cycle(); P.cycle();
+  check(P.current === null, 'after the last thing the card closes');
+  P.select(0); P.select(0);
+  check(P.current === null, 'picking the same thing again closes its card');
+  check(!P.take('gone'), 'taking what is not there does nothing');
 });
 
 section('magnetic grandma: home, hours, spots', async () => {
