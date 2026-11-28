@@ -25,8 +25,23 @@ export function emitDesign(k: Kit, D: Design, T: Theme): void {
     if (L < 0.05) continue;
     let t = 0;
     const seg = (t0: number, t1: number, y0: number, y1: number) => { if ((t1 - t0) * L > 0.05) slab(k, lerp(w.a, w.b, t0), lerp(w.a, w.b, t1), y0, y1, w.th, T.wall); };
-    for (const [d0, d1] of w.doors) {
+    const open: [number, number, number, number][] = [...w.doors.map((d): [number, number, number, number] => [d[0], d[1], -1, 0]), ...(w.windows ?? [])].sort((p, q) => p[0] - q[0]);
+    for (const [d0, d1, sill, head] of open) {
       seg(t, d0, w.y0, w.y1);
+      if (sill >= 0) {
+        // A window: the wall below and above it, a pane in a thin frame (solid: no way through).
+        seg(d0, d1, w.y0, w.y0 + sill);
+        seg(d0, d1, w.y0 + head, w.y1);
+        const a = lerp(w.a, w.b, d0), b = lerp(w.a, w.b, d1), rot = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const cu = (a[0] + b[0]) / 2, cv = (a[1] + b[1]) / 2, hl = ((d1 - d0) * L) / 2;
+        k.box(cu, cv, hl, 0.02, w.y0 + sill, w.y0 + head, T.glass, { detail: true, clear: true, map: 0, rot });
+        // (The sill stands a little proud of the wall below: level with its top the two would flicker.)
+        k.box(cu, cv, hl, w.th / 2 + 0.03, w.y0 + sill - 0.05, w.y0 + sill + 0.02, T.trim, { detail: true, map: 0, rot });
+        const s = k.box(cu, cv, hl, 0.06, w.y0 + sill, w.y0 + head, mat(CONC), { solid: true, map: 0, rot });
+        s.hidden = true;
+        t = d1;
+        continue;
+      }
       seg(d0, d1, Math.min(w.y1, w.y0 + DOOR_H), w.y1);
       // A light frame round the door, a centimetre into the doorway: level with the wall's jamb,
       // the two faces would fight over every pixel (flicker).

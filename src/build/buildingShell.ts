@@ -29,6 +29,7 @@ export const enum FF {
   // 512, 1024: door bay index (0..3) on the front facade
   Eatery = 2048,   // café / restaurant (or arcade) shop front: warm light while open, no generic sign band
   Glow = 4096,     // stained glass (landmarks): the day shines through it
+  Lit = 8192,      // a lit sign or panel (landmarks): glows by itself, day and night
 }
 
 export function facadeSpecs() {

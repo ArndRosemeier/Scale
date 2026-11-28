@@ -86,7 +86,7 @@ A zone of seven blocks is about 25 stopped crimes.
      kerb burnt out. A freed block gets its cars, windows and clean walls back.
    - **The people** moved to step 3: crews at the fires are the crews that fight, and the
      officers at the checkpoints come with them.
-3. **The fight for it.** First part (v0.325): **crews at the fires.** Members of the ruling
+3. **The fight for it.** First part (v0.326): **crews at the fires.** Members of the ruling
    group stand at six of ten fire drums near the hero (`Lawless.crews`, at most two crews at once,
    posted out of sight; they are hideout guards, `CrimeSystem.postGuards`), two or three at the
    edge, one more per ring. They square up at 16 m and fight. A crew the hero beats counts as a

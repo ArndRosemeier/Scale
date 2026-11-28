@@ -31,14 +31,14 @@ import { MARVEL_STYLES, MS } from './marvelParts';
 
 export type AttractionKind = 'tower' | 'cathedral' | 'wheel' | 'monument' | 'museum' | 'lighthouse' | 'fortress' | 'glasshouse';
 /** A marvel: a rare near-future showpiece building (plan/marvelParts: its families). */
-export type LandmarkKind = 'townhall' | 'stadium' | 'airport' | 'marvel' | AttractionKind;
+export type LandmarkKind = 'townhall' | 'stadium' | 'airport' | 'marvel' | 'mall' | AttractionKind;
 
 export const ATTRACTION_KINDS: AttractionKind[] = ['tower', 'cathedral', 'wheel', 'monument', 'museum', 'lighthouse', 'fortress', 'glasshouse'];
 
 /** What a landmark is, in words (map tooltips). */
 export const LANDMARK_KIND_NAME: Record<LandmarkKind, string> = {
   townhall: 'town hall', stadium: 'stadium', airport: 'airport', tower: 'observation tower', cathedral: 'cathedral', wheel: 'big wheel',
-  monument: 'monument', museum: 'museum', lighthouse: 'lighthouse', fortress: 'fortress', glasshouse: 'botanical garden',
+  monument: 'monument', museum: 'museum', lighthouse: 'lighthouse', fortress: 'fortress', glasshouse: 'botanical garden', mall: 'shopping mall',
   marvel: 'landmark tower',
 };
 
@@ -124,6 +124,8 @@ interface FitOpts {
   accept?: (x: number, z: number) => boolean;
   /** Prefer spots whose front (-v) lies on the cell's outline (a square opening onto the street). */
   front?: boolean;
+  /** Ground samples across the site, each way (default 4; more for a very wide site). */
+  grid?: number;
 }
 
 interface Fit { cell: CellInfo; x: number; z: number; angle: number; base: number; low: number }
@@ -163,11 +165,11 @@ class SiteFitter {
   }
 
   /** Ground under the site: [highest, lowest], or null over water / too uneven. */
-  private ground(x: number, z: number, angle: number, hu: number, hv: number, maxRange: number): [number, number] | null {
+  private ground(x: number, z: number, angle: number, hu: number, hv: number, maxRange: number, n = 4): [number, number] | null {
     const T = this.terrain, c = Math.cos(angle), s = Math.sin(angle);
     let lo = Infinity, hi = -Infinity;
-    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
-      const u = (i / 4 - 0.5) * 2 * hu, v = (j / 4 - 0.5) * 2 * hv;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const u = (i / n - 0.5) * 2 * hu, v = (j / n - 0.5) * 2 * hv;
       const px = x + u * c - v * s, pz = z + u * s + v * c;
       if (T.isWater(px, pz, 4)) return null;
       const h = T.height(px, pz);
@@ -214,7 +216,7 @@ class SiteFitter {
             if (!best || d < best.d - 0.5) best = { angle, d };
           }
           if (!best) continue;
-          const g = this.ground(x, z, best.angle, hu, hv, o.maxRange);
+          const g = this.ground(x, z, best.angle, hu, hv, o.maxRange, o.grid);
           if (!g) continue;
           fits++;
           const score = dt + (o.front ? best.d * 2.5 : 0);
@@ -331,6 +333,20 @@ function attractionDesign(kind: AttractionKind, terrain: Terrain): Designer {
 }
 
 /** How many marvels a city of this radius gets: often none in a town, up to three in a megacity. */
+/** How many shopping malls a city of this size has. */
+export function mallCount(radius: number): number {
+  return radius < 800 ? 0 : radius < 2400 ? 1 : 2;
+}
+
+/** A mall: the block (w × d, h high) behind its car park (fc deep). */
+export function mallDesign(): Designer {
+  return (r, k) => {
+    if (k < 0.6) return null;
+    const w = Math.round(r.range(96, 132) * k), d = Math.round(r.range(58, 74) * k), fc = Math.round(r.range(30, 40) * k);
+    return { style: r.int(0, 2), hu: w / 2 + 9, hv: (d + fc) / 2 + 7, maxRange: 5, p: { w, d, fc, h: r.range(11.5, 14), tint: r.int(0, 3) } };
+  };
+}
+
 export function marvelCount(radius: number, r: Rng): number {
   const p = radius < 1800 ? [0.3, 0, 0] : radius < 4500 ? [0.6, 0.2, 0] : radius < 9000 ? [0.85, 0.45, 0.1] : [1, 0.6, 0.25];
   let n = 0;
@@ -431,6 +447,7 @@ function landmarkName(kind: LandmarkKind, style: number, r: Rng, city: string, a
     case 'museum': return r.pick([`${city} Museum of Art`, 'Museum of Natural History', 'National Gallery', `${root} Museum`, 'Science Museum', 'City Museum']);
     case 'lighthouse': return `${root} Point Lighthouse`;
     case 'fortress': return style === 1 ? r.pick([`${root} Castle ruin`, 'Old Fort', `${root} Citadel ruin`]) : r.pick([`${root} Castle`, `${city} Citadel`, `${root} Fortress`]);
+    case 'mall': return r.pick([`${city} Galleria`, `${root} Mall`, `${root} Centre`, 'Arcadia Mall', `${root} Plaza`, 'The Colonnades']);
     case 'glasshouse': return r.pick(['Botanical Garden', `${root} Palm House`, `${city} Conservatory`, `${root} Glasshouse`]);
     case 'airport': return r.chance(0.6) ? `${city} International Airport` : `${root} Field Airport`;
     case 'marvel': return r.pick([
@@ -460,13 +477,13 @@ export function planLandmarks(plan: MacroPlan, field: CityField, terrain: Terrai
   const dist = (c: CellInfo, x: number, z: number) => Math.hypot(c.centroid[0] - x, c.centroid[1] - z);
   const land = plan.cells.filter((c) => c.district !== 'water');
 
-  const fronted = new Set<LandmarkKind>(['townhall', 'museum', 'cathedral', 'monument']);
+  const fronted = new Set<LandmarkKind>(['townhall', 'museum', 'cathedral', 'monument', 'mall']);
   const add = (kind: LandmarkKind, des: Designer, cells: CellInfo[], target?: FitOpts['target'], accept?: FitOpts['accept'], key: string = kind): Landmark | null => {
     const r = rng.fork(key);
     for (const k of [1, 0.85, 0.7, 0.55]) {
       const d = des(r.fork(k * 100), k);
       if (!d) break;
-      const f = fitter.fit(cells, d.hu, d.hv, { maxRange: d.maxRange, target, accept, front: fronted.has(kind) });
+      const f = fitter.fit(cells, d.hu, d.hv, { maxRange: d.maxRange, target, accept, front: fronted.has(kind), grid: kind === 'mall' ? 20 : undefined });
       if (!f) continue;
       const lm: Landmark = {
         id: out.length, kind, name: landmarkName(kind, d.style, r.fork('name'), city, american), cell: f.cell.id,
@@ -629,6 +646,20 @@ export function planLandmarks(plan: MacroPlan, field: CityField, terrain: Terrai
     lm.road = airportRoad(plan, terrain, lm);
     out.push(lm);
   }
+  // --- Shopping malls (CITY_PLAN arc B): one or two in the commercial districts, by city size.
+  // (After everything else, so that no other landmark moves for them.)
+  {
+    const r = rng.fork('malls');
+    const n = mallCount(pr.radius);
+    const pen: Record<string, number> = { commercial: 0, downtown: 0.5, apartments: 0.6, rowhouses: 1.0, suburban: 1.1, industrial: 1.4 };
+    const ring = pr.radius * 0.45;
+    const cells = land.filter((c) => c.district in pen)
+      .map((c) => ({ c, s: Math.abs(dist(c, c0.x, c0.z) - ring) / ring + pen[c.district] + r.float() * 0.2 })).sort((a, b) => a.s - b.s).map((q) => q.c);
+    for (let i = 0; i < n; i++) {
+      const lm = add('mall', mallDesign(), i === 0 ? cells : cells.filter((c) => out.every((l) => l.kind !== 'mall' || Math.hypot(l.x - c.centroid[0], l.z - c.centroid[1]) > pr.radius * 0.5)), undefined, undefined, `mall${i}`);
+      if (!lm) break;
+    }
+  }
   return out;
 }
 
@@ -675,5 +706,10 @@ export function siteZones(lm: Landmark): { base: ZoneKind; zones: SiteZone[] } {
     case 'wheel': case 'fortress': case 'glasshouse': return { base: 'park', zones: [] };
     case 'airport': return { base: 'paved', zones: [] };
     case 'marvel': return { base: 'plaza', zones: [] };
+    case 'mall': {
+      // The car park either side of the walk up to the door.
+      const fv = lm.hv - 9 - P.d;
+      return { base: 'plaza', zones: [-1, 1].map((s) => ({ kind: 'paved' as ZoneKind, poly: R(s < 0 ? -lm.hu + 2 : 7, -lm.hv + 2, s < 0 ? -7 : lm.hu - 2, fv - 3) })) };
+    }
   }
 }
