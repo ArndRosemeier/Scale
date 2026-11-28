@@ -399,6 +399,8 @@ body.looking #crosshair { display: block; }
 .pk-key { margin-left: 2px; font: 700 10px/12px ui-monospace, Consolas, monospace; color: #9aa8b6; }
 .pk-card { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: min(340px, 86vw); flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 10px; background: rgba(15, 20, 26, 0.9); border: 1px solid #3a4654; color: #cfd6de; font-size: 12px; line-height: 16px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 .pk-card.on { display: flex; }
+body.pocket:not(.touch) #hint { bottom: 190px; }
+body.pocket-card:not(.touch) #hint { bottom: 290px; }
 .pk-card b { color: #e8ecf0; font-size: 13px; }
 .pk-card em { color: #8fa3b5; font-style: normal; }
 .pk-drop { pointer-events: auto; cursor: pointer; align-self: flex-start; margin-top: 2px; padding: 3px 10px; border-radius: 7px; background: #2a3442; color: #e3e8ee; border: 1px solid #435063; font: inherit; }

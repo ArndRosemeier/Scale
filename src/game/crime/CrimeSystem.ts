@@ -2117,9 +2117,7 @@ export class CrimeSystem {
         if (T.kind === 'owner' && d < 2.8) return `Press <b>E</b> to give the ${what} back`;
         if (T.kind === 'police' && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4))) return `Press <b>E</b> to hand the ${what} to the police`;
         if (T.kind === 'site' && d < 4) return `Press <b>E</b> to leave the ${what} ${l.kind === 'cash' || l.kind === 'envelope' ? 'at the shop' : 'here'}`;
-        // On the way: say where it goes (the green mark on the map and compass).
-        const to = T.kind === 'police' ? 'to the police' : l.kind === 'cash' || l.kind === 'envelope' ? 'back to the shop' : 'back to its owner';
-        return `Bring the ${what} ${to} — the green mark on your map and compass`;
+        // On the way: its card in the pocket says where it goes (pocketLoot).
       }
     }
     if (this.justice.hot && (this.police.nearestOfficer(p.x, p.z, 2.6) || this.police.nearestCar(p.x, p.z, 4))) return 'Press <b>E</b> to turn yourself in';

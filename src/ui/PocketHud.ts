@@ -41,6 +41,9 @@ export class PocketHud {
       this.row.innerHTML = P.items.map((it, i) => `<div class="pk-item${i === P.selected ? ' sel' : ''}" data-i="${i}" title="${esc(it.name)}">${it.icon}</div>`).join('')
         + (P.items.length ? `<span class="pk-key">${esc(keyLabel('pocket'))}</span>` : '');
       this.root.classList.toggle('on', P.items.length > 0);
+      // The hint line sits where the row and the card are: it moves up (style.css).
+      document.body.classList.toggle('pocket', P.items.length > 0);
+      document.body.classList.toggle('pocket-card', !!cur);
     }
     this.shown = key;
     this.note = note;
