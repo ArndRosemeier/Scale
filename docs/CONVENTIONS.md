@@ -146,6 +146,18 @@ the hidden one is not drawn, casts no shadows and its new shaders wait behind th
 Hidden is not unloaded: the hidden side keeps streaming and compiling, so nothing pops in on the
 way out. `game.zones.enabled = false` in the console draws everything again (to compare).
 
+Trees and street furniture are culled on the GPU (WebGPU with indirect draws; `src/props/PropDraws.ts`
+on `@futuremagic/instances`): every prop of the loaded cells is given once, a compute pass tests
+each against the view and its distance every frame. `?propcull=0` draws them the old way (batches
+refilled by distance), which is also what WebGL does.
+
+| Need | Use | Not |
+|---|---|---|
+| A new kind of tree or street furniture | A prop of `PropRenderer` (`addCell`, `addExtra`): it is culled with the rest | An own instanced mesh over the whole city, drawn whether in view or not |
+| A per-instance value on GPU-culled furniture (colour, a state) | The three free entries of its matrix (`packInto` in PropDraws, read in `render/webgpu/furniture.ts`) | An instanced attribute: the cull packs the survivors, the attribute would no longer line up |
+| A picture taken with another camera (press photo) while props are GPU-culled | `props.gpu?.update(thatCamera)` before it, `props.gpu?.update(game camera)` after | Rendering it as is: only what the game's camera sees is in the lists |
+| A check on real WebGPU in the cloud | `preview-propdraws.html?gpu=webgpu&offscreen` (headless Chromium with SwiftShader Vulkan; `window.grabFrame()`, `window.report()`) | A screenshot of the canvas: the device is lost on the first present |
+
 ## Shaders
 
 Every GLSL shader has a TSL twin in `src/render/webgpu/` (see `docs/WEBGPU_PORTING.md`). If you

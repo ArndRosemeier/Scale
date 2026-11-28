@@ -83,3 +83,17 @@ export function junkWall(): THREE.BufferGeometry {
   tyreAt(g, -0.3, 0.105, 0.72);
   return finalize(g, 35);
 }
+
+/**
+ * A boarded-up shop window: a sheet of plywood 1 m wide (scaled along X to the bay) and 2.5 m
+ * high with planks nailed across it, standing against a wall that faces +Z. Origin at its foot.
+ */
+export function boards(): THREE.BufferGeometry {
+  const g = new Geo();
+  box(g, -0.5, 0.5, 0, 2.5, 0, 0.03, M, 0.004);
+  box(g, -0.5, 0.5, 0.55, 0.73, 0.03, 0.055, M, 0.004);
+  box(g, -0.5, 0.5, 1.7, 1.88, 0.03, 0.055, M, 0.004);
+  // One plank askew.
+  for (let k = 0; k < 4; k++) { const x0 = -0.5 + k * 0.25; box(g, x0, x0 + 0.25, 1.05 + k * 0.07, 1.21 + k * 0.07, 0.03, 0.05, M, 0.004); }
+  return finalize(g, 30);
+}

@@ -37,6 +37,9 @@ export function createFurnitureNodeMaterial(
   const vONrm = varying(normalGeometry, 'vONrm');
   // A missing iState reads (0, 0, 0, 1) in WebGL: no instance state, lights on, signals by uTime.
   const vState = varying(Fn((_, builder) => {
+    // (GPU-culled draws, props/PropDraws.ts packInto: the state rides in the instance matrix's free
+    // fourth row. 7: lamp dark, 11: signal phase + 1. A plain matrix reads lights on, signals by uTime.)
+    if (!builder.hasGeometryAttribute('iState') && builder.hasGeometryAttribute('iM0')) return vec4(sub(1.0, attribute('iM1', 'vec4').w), attribute('iM2', 'vec4').w.sub(1.0), 0.0, 0.0);
     if (!builder.hasGeometryAttribute('iState')) return vec4(1.0, -1.0, 0.0, 0.0);
     const iState = attribute('iState', 'vec4');
     const hasInst = iState.x.equal(0.0).and(iState.y.equal(0.0)).and(iState.z.equal(0.0)).and(iState.w.equal(1.0)).not();
@@ -44,8 +47,11 @@ export function createFurnitureNodeMaterial(
   })(), 'vState');
   const vPaint = varying(Fn((_, builder) => {
     const aColor = attribute('aColor', 'vec3');
-    if (!builder.hasGeometryAttribute('iColor')) return aColor;
-    const iColor = attribute('iColor', 'vec3');
+    // (GPU-culled draws: the tint, 8 bits a channel, in entry 3 of the instance matrix; 0 none.)
+    const packed = !builder.hasGeometryAttribute('iColor') && builder.hasGeometryAttribute('iM0');
+    if (!builder.hasGeometryAttribute('iColor') && !packed) return aColor;
+    const code = packed ? attribute('iM0', 'vec4').w.add(0.5).toVar() : null;
+    const iColor = code ? vec3(mod(code, 256.0), mod(code.div(256.0), 256.0), code.div(65536.0)).floor().div(255.0).toVar() : attribute('iColor', 'vec3');
     const tint = dot(iColor, iColor).greaterThan(0.0).and(aSub.lessThan(8.5))
       .and(aMat.greaterThan(0.5).and(aMat.lessThan(1.5)).or(aMat.greaterThan(5.5).and(aMat.lessThan(6.5))));
     return select(tint, pow(iColor, vec3(2.2)), aColor);

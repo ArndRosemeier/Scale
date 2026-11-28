@@ -6,6 +6,9 @@
 import * as THREE from 'three';
 import { lightPool } from '../render/lightPool';
 import { makeInstBatch, singleInst, type InstBatch } from '../render/geoInstances';
+import { PropDraws, packInto, type DrawnProp } from './PropDraws';
+import { shownInScene } from '../render/zones';
+import type { DrawKind } from '@futuremagic/instances';
 import { treeModel, shrubModel, createBarkMaterial, sharedLeafMaterial, createFarTreeMaterial, applyVegetationShadow, batchCap, vegetationUniforms, vegetationWarmup, TREE_SPECIES, type TreeSpecies } from './vegetation';
 import { furnitureModel, createFurnitureMaterial, furnitureUniforms, type FurnitureKind } from './furniture';
 import { PropType } from '../plan/cell';
@@ -77,8 +80,41 @@ export class PropRenderer {
   private signals: Prop[] = [];
   private netVersion = -1;
   stats = { props: 0, drawn: 0 };
+  /** Trees and furniture culled on the GPU (WebGPU with indirect draws, see PropDraws); null: the batches below, refilled by distance. */
+  gpu: PropDraws | null = null;
+  private gpuDirty = true;
 
   constructor(private terrain: Terrain, private warmth: number, private physics: Physics, private net: RoadNet, private signalGreen: (node: number, edge: number, offset: number) => boolean) {
+  }
+
+  /**
+   * Draw trees and furniture through GPU culling (before anything is drawn). Only the signals stay
+   * in refilled batches: their phase changes all the time, and they are few.
+   */
+  enableGpu(renderer: unknown, sun: THREE.DirectionalLight): void {
+    this.gpu = new PropDraws(renderer, (key) => this.drawKind(key), (x, z, r, fn) => this.near(x, z, r, fn as (p: Prop) => void), sun, (mesh) => {
+      // (Trees: the swaying, leaf-shaped shadow of their depth material.)
+      if (mesh.castShadow && (mesh.material as THREE.Material).userData?.depthMaterial) applyVegetationShadow(mesh);
+    });
+    this.group.add(this.gpu.group);
+  }
+
+  /** A kind's levels for the GPU draws: the same ranges the refilled batches use. */
+  private drawKind(key: string): DrawKind {
+    const [type, a, v, light] = key.split(':');
+    const part = (geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean) => ({ geometry, material, castShadow, receiveShadow: true }) as unknown as DrawKind['lods'][0]['parts'][0];
+    if (type === 'tree' || type === 'shrub') {
+      const m = type === 'tree' ? treeModel(a as TreeSpecies, Number(v)) : shrubModel(Number(a));
+      let lm = this.leafMats.get(a);
+      if (!lm) { lm = sharedLeafMaterial(type === 'tree' ? (a as TreeSpecies) : undefined); this.leafMats.set(a, lm); }
+      // (Near and mid tier in one: both cast shadows, see applyVegetationShadow in `batch`.)
+      const lods: DrawKind['lods'] = [{ far: NEAR_TREE, parts: [part(m.wood, this.bark, true), part(m.leaves, lm, true)] }];
+      if (type === 'tree') lods.push({ near: NEAR_TREE - 30, far: FAR_TREE, parts: [part(m.far, this.farMat, false)] });
+      return { lods };
+    }
+    const m = furnitureModel(a as FurnitureKind, Number(v));
+    const range = FURN_RANGE * (key.includes('lamp') || key.includes('traffic') ? 1.6 : light ? 0.6 : 1);
+    return { lods: [{ far: range, parts: [part(m.geometry, this.furnMat, a !== 'manhole')] }] };
   }
 
   addCell(cs: CellState, district: District): void {
@@ -275,9 +311,12 @@ export class PropRenderer {
     };
     const g = vegetationWarmup(this.bark, this.farMat, (sp) => leaf(sp, sp), TREE_SPECIES, [0, 1, 2, 3].map((k) => leaf(String(k), undefined)));
     // Street furniture on a real model's geometry with the batches' instance attributes.
+    // (GPU draws: colour and state ride in the matrix, PropDraws.packInto.)
     const fg = furnitureModel('bench', 0).geometry.clone();
-    fg.setAttribute('iColor', new THREE.InstancedBufferAttribute(new Float32Array(3), 3));
-    fg.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
+    if (!this.gpu) {
+      fg.setAttribute('iColor', new THREE.InstancedBufferAttribute(new Float32Array(3), 3));
+      fg.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
+    }
     const im = singleInst(fg, this.furnMat).object;
     im.castShadow = true;
     g.add(im);
@@ -321,12 +360,15 @@ export class PropRenderer {
     } else {
       const m = furnitureModel(a as FurnitureKind, Number(v));
       const geo = m.geometry.clone();
-      const color = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
-      const state = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
-      geo.setAttribute('iColor', color);
-      geo.setAttribute('iState', state);
-      attrs.color = color;
-      attrs.state = state;
+      // (GPU draws: colour and state ride in the matrix, see `put`.)
+      if (!this.gpu) {
+        const color = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+        const state = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
+        geo.setAttribute('iColor', color);
+        geo.setAttribute('iState', state);
+        attrs.color = color;
+        attrs.state = state;
+      }
       mk(geo, this.furnMat, a !== 'manhole');
     }
     b = { meshes, attrs, cap, n: 0 };
@@ -356,8 +398,15 @@ export class PropRenderer {
       this.rebuildAll();
     }
     const cp = cam.position;
+    const gpu = this.gpu;
+    if (gpu && (this.dirty || this.gpuDirty || gpu.wantsSet(this.t))) {
+      this.gpuDirty = false;
+      gpu.set(this.all as DrawnProp[], this.t);
+      this.stats.drawn = gpu.stats.records;
+    }
     // Signal phases change every frame (cheap: only signal batches).
-    if ((this.farDirty && this.t - this.lastFar > 1) || cp.distanceTo(this.lastFarPos) > 60) {
+    if (gpu) this.farDirty = false;
+    else if ((this.farDirty && this.t - this.lastFar > 1) || cp.distanceTo(this.lastFarPos) > 60) {
       this.lastFar = this.t;
       this.farDirty = false;
       this.lastFarPos.copy(cp);
@@ -368,6 +417,8 @@ export class PropRenderer {
       this.lastPos.copy(cp);
       this.refresh(cp);
     } else this.updateSignals();
+    // (Hidden with the street, render/zones.ts: nothing to cull for.)
+    if (gpu && shownInScene(this.group)) gpu.update(cam);
     this.updateLights(cp);
     this.updateFalling(dt);
   }
@@ -381,6 +432,12 @@ export class PropRenderer {
   private refresh(cp: THREE.Vector3): void {
     const groups = new Map<string, Prop[]>();
     const push = (k: string, p: Prop) => { let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(p); };
+    // (GPU draws: only the signals are batched here.)
+    if (this.gpu) {
+      for (const p of this.signals) if (!p.broken && Math.hypot(p.x - cp.x, p.z - cp.z) < FURN_RANGE * 1.6) push(p.kind, p);
+      this.fill(groups, (k) => !k.startsWith('far:'));
+      return;
+    }
     this.near(cp.x, cp.z, FURN_RANGE * 1.6, (p) => {
       if (p.broken) return;
       const d = Math.hypot(p.x - cp.x, p.z - cp.z);
@@ -408,13 +465,7 @@ export class PropRenderer {
     let drawn = 0;
     for (const [k, list] of groups) {
       const b = this.batch(k, batchCap(list.length));
-      list.forEach((p, i) => {
-        this.q.setFromAxisAngle(_up, p.yaw);
-        this.m4.compose(this.v.set(p.x, p.y, p.z), this.q, this.s.setScalar(p.scale));
-        for (const m of b.meshes) m.setMatrixAt(i, this.m4);
-        b.attrs.color?.setXYZ(i, p.color[0], p.color[1], p.color[2]);
-        b.attrs.state?.setXYZW(i, p.dark ? 0 : 1, p.node !== undefined ? this.phase(p) : 0, 0, 0);
-      });
+      list.forEach((p, i) => this.put(b, i, p));
       b.n = list.length;
       for (const m of b.meshes) m.setCount(list.length);
       if (b.attrs.color) b.attrs.color.needsUpdate = true;
@@ -422,7 +473,19 @@ export class PropRenderer {
       (b as Batch & { list?: Prop[] }).list = list;
       drawn += list.length;
     }
-    this.stats.drawn = drawn;
+    if (!this.gpu) this.stats.drawn = drawn;
+  }
+
+  /** Instance i of a batch: the prop's matrix, colour and state. */
+  private put(b: Batch, i: number, p: Prop): void {
+    this.q.setFromAxisAngle(_up, p.yaw);
+    this.m4.compose(this.v.set(p.x, p.y, p.z), this.q, this.s.setScalar(p.scale));
+    const phase = p.node !== undefined ? this.phase(p) : 0;
+    // (GPU draws: no instance attributes, the material reads colour and state from the matrix.)
+    if (this.gpu && !p.tree) packInto(this.m4.elements, 0, p.color, !!p.dark, phase);
+    for (const m of b.meshes) m.setMatrixAt(i, this.m4);
+    b.attrs.color?.setXYZ(i, p.color[0], p.color[1], p.color[2]);
+    b.attrs.state?.setXYZW(i, p.dark ? 0 : 1, phase, 0, 0);
   }
 
   private phase(p: Prop): number {
@@ -435,7 +498,13 @@ export class PropRenderer {
     for (const [k, b] of this.batches) {
       if (!k.startsWith('furn:trafficLight')) continue;
       const list = (b as Batch & { list?: Prop[] }).list;
-      if (!list || !b.attrs.state) continue;
+      if (!list) continue;
+      if (this.gpu) {
+        list.forEach((p, i) => this.put(b, i, p));
+        for (const m of b.meshes) m.setCount(b.n);
+        continue;
+      }
+      if (!b.attrs.state) continue;
       list.forEach((p, i) => b.attrs.state!.setY(i, this.phase(p)));
       b.attrs.state.needsUpdate = true;
     }
@@ -543,15 +612,16 @@ export class PropRenderer {
 
   /** Rewrite one prop's instance in place (matrix, light state). */
   private patch(p: Prop): void {
+    // (GPU draws: its record is written again with all the others.)
+    if (this.gpu && p.node === undefined) { this.gpuDirty = true; return; }
     for (const [k, b] of this.batches) {
       if (k !== p.kind && k !== 'mid:' + p.kind) continue;
       const list = (b as Batch & { list?: Prop[] }).list;
       const i = list ? list.indexOf(p) : -1;
       if (i < 0) continue;
-      this.q.setFromAxisAngle(_up, p.yaw);
-      this.m4.compose(this.v.set(p.x, p.y, p.z), this.q, this.s.setScalar(p.scale));
-      for (const m of b.meshes) { m.setMatrixAt(i, this.m4); m.setCount(b.n); }
-      if (b.attrs.state) { b.attrs.state.setX(i, p.dark ? 0 : 1); b.attrs.state.needsUpdate = true; }
+      this.put(b, i, p);
+      for (const m of b.meshes) m.setCount(b.n);
+      if (b.attrs.state) b.attrs.state.needsUpdate = true;
     }
   }
 

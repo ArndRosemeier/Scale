@@ -29,7 +29,9 @@
     "@actors/core": "file:vendor/actors/actors-core-0.34.4.tgz",
     "@actors/human": "file:vendor/actors/actors-human-0.34.4.tgz",
     "@actors/three": "file:vendor/actors/actors-three-0.34.4.tgz",
-    "@futuremagic/stage": "file:vendor/futuremagic/stage"
+    "@futuremagic/stage": "file:vendor/futuremagic/stage",
+    "@futuremagic/instances": "file:vendor/futuremagic/instances",
+    "@futuremagic/core": "file:vendor/futuremagic/core"
   },
   "devDependencies": {
     "@types/clipper-lib": "^6.4.0",

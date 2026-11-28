@@ -49,6 +49,7 @@ import { bakeCrowdTemplates } from '../sim/CrowdBaker';
 import { Traffic, VState, VehicleObstacles, dentCar, type Vehicle, type VKind } from '../sim/Traffic';
 import { VehicleRenderer } from '../sim/VehicleRenderer';
 import { PropRenderer } from '../props/PropRenderer';
+import { gpuPropsSupported } from '../props/PropDraws';
 import { NearFuture } from '../future/NearFuture';
 import { RagdollSystem, type CarBox } from '../physics/ragdoll/RagdollSystem';
 import { Birds } from '../fauna/Birds';
@@ -328,6 +329,14 @@ export class Game {
   powers!: PowersScreen;
   parked = new Map<number, Vehicle[]>();
   private parkedList: Vehicle[] = [];
+  /** Parked cars that are not there for now (the lawless district's kerbs: game/lawless/Look.ts). */
+  parkedHide: ((v: Vehicle) => boolean) | null = null;
+  /** All parked cars of the loaded cells (as planned, the hidden ones too). */
+  get parkedPlanned(): Iterable<Vehicle[]> { return this.parked.values(); }
+  relistParked(): void {
+    const all = [...this.parked.values()].flat(), hide = this.parkedHide;
+    this.parkedList = hide ? all.filter((v) => !hide(v)) : all;
+  }
   private clock = new THREE.Timer();
   private yaw = 0;
   private pitch = -0.1;
@@ -437,7 +446,7 @@ export class Game {
       hitch.measure('cell:underground', () => this.underground.addCell(c));
       hitch.measure('cell:skyline', () => syncSky());
     };
-    this.streamer.onCellEvicted = (c) => hitch.measure('cell:evict', () => { this.world.removeCell(c); this.destruction.forgetCell(c); this.net.markDirty(); this.parked.delete(c.id); this.parkedList = [...this.parked.values()].flat(); this.props?.removeCell(c); setTimeout(syncSky, 0); });
+    this.streamer.onCellEvicted = (c) => hitch.measure('cell:evict', () => { this.world.removeCell(c); this.destruction.forgetCell(c); this.net.markDirty(); this.parked.delete(c.id); this.relistParked(); this.props?.removeCell(c); setTimeout(syncSky, 0); });
     progress('Teaching people to walk', 0.72);
     const templates = await bakeCrowdTemplates((f) => progress('Teaching people to walk', 0.72 + f * 0.14));
     this.crowd = new CrowdRenderer(templates, this.renderer.scene);
@@ -563,6 +572,8 @@ export class Game {
     this.vehicles = new VehicleRenderer(this.physics);
     this.zones.surface.add(this.vehicles.group);
     this.props = new PropRenderer(this.terrain, this.profile.warmth, this.physics, this.net, (n, e, off) => this.traffic.signalGreen(n, this.net.edges[e], this.traffic.time + off));
+    // Trees and furniture culled on the GPU where the renderer can (`?propcull=0`: the refilled batches).
+    if (gpuPropsSupported(this.renderer.gl) && new URLSearchParams(location.search).get('propcull') !== '0') this.props.enableGpu(this.renderer.gl, this.sky.sun);
     // Trees, street furniture and vehicles block the player (size-aware, see Collision).
     this.collision.obstacleProviders.push(
       (x0, z0, x1, z1, out) => this.props.obstaclesIn(x0, z0, x1, z1, out),
@@ -1437,7 +1448,7 @@ export class Game {
       }
     }
     this.parked.set(c.id, list);
-    this.parkedList = [...this.parked.values()].flat();
+    this.relistParked();
   }
 
   /**

@@ -5689,4 +5689,59 @@ section('zones: what the ground hides', async () => {
   check(Z.surfaceShown && Z.underShown && shownInScene(cell), 'switched off, everything is drawn');
 });
 
+section('prop draws: colour and state in the matrix', async () => {
+  const { packInto, drawKey } = await import('../src/props/PropDraws');
+  const { readFileSync } = await import('node:fs');
+  // What the furniture material reads back (render/webgpu/furniture.ts): entry 3 the tint, 7 lamp dark, 11 phase + 1.
+  const read = (e: number[]) => {
+    const code = e[3] + 0.5;
+    return { color: [Math.floor(code % 256) / 255, Math.floor((code / 256) % 256) / 255, Math.floor(code / 65536) / 255], on: 1 - e[7], phase: e[11] - 1 };
+  };
+  const plain = read(new THREE.Matrix4().makeTranslation(3, 4, 5).elements as unknown as number[]);
+  check(plain.color.every((c) => c === 0) && plain.on === 1 && plain.phase === -1, 'a plain matrix reads: no tint, lamp on, signal by the clock');
+  const e = new THREE.Matrix4().makeRotationY(1).elements as unknown as number[];
+  packInto(e, 0, [0.2, 0.55, 1], true, 2);
+  const r = read(e);
+  check(Math.abs(r.color[0] - 0.2) < 0.003 && Math.abs(r.color[1] - 0.55) < 0.003 && r.color[2] === 1, 'a tint comes back to 8 bits a channel');
+  check(r.on === 0 && r.phase === 2, 'a dark lamp and a green signal come back');
+  check(Number.isInteger(e[3]) && e[3] < 2 ** 24, 'the tint is a whole number a float32 holds exactly');
+  check(e[12] === 0 && e[15] === 1 && Math.abs(e[0] - Math.cos(1)) < 1e-6, 'and the matrix itself is untouched');
+  const p = { kind: 'furn:cafeChair:1', x: 0, y: 0, z: 0, yaw: 0, scale: 1, color: [0, 0, 0] as [number, number, number], broken: false };
+  check(drawKey(p) === 'furn:cafeChair:1' && drawKey({ ...p, light: true }) === 'furn:cafeChair:1:l', 'light terrace furniture is a kind of its own (shorter range)');
+  // PropDraws leans on two things inside the vendored package: the cull copies the first three
+  // matrix columns as they are (their fourth entries carry colour and state), and the lists in
+  // use are found by a method it replaces. A new version that changes either must be looked at.
+  const gpu = readFileSync(new URL('../vendor/futuremagic/instances/src/gpu.ts', import.meta.url), 'utf8');
+  check(/const c0 = input\.element\(b\)\.toVar\(\)/.test(gpu) && gpu.includes('out.element(o).assign(c0)'), 'vendored instances: the cull copies the matrix columns as given');
+  check(gpu.includes('private skipEmpty(') && gpu.includes('this.skipEmpty(') && gpu.includes('private readonly draws: Draw[]'), 'vendored instances: the lists in use are found where PropDraws replaces it');
+});
+
+section('streamer: the last cell in the budget stays put', async () => {
+  const { cellsInBudget } = await import('../src/stream/CityStreamer');
+  // Eight cells, nearest first; the sixth is much heavier than the others. Play the streamer's
+  // rounds with the camera standing still: wanted cells load, unwanted ones unload.
+  const real = [100, 100, 100, 100, 100, 260, 100, 100], budget = 700;
+  const run = (remember: boolean): number => {
+    const loaded = new Set<number>(), known = new Map<number, number>();
+    let changes = 0;
+    for (let round = 0; round < 40; round++) {
+      let sum = 0;
+      for (const i of loaded) sum += real[i];
+      const avg = loaded.size ? sum / loaded.size : 100;
+      const keep = cellsInBudget(real.length, (i) => ({ bytes: loaded.has(i) ? real[i] : (remember ? known.get(i) : undefined) ?? avg, held: remember && loaded.has(i) }), budget);
+      for (let i = 0; i < real.length; i++) {
+        if (i < keep && !loaded.has(i)) { loaded.add(i); if (round > 4) changes++; }
+        else if (i >= keep && loaded.has(i)) { loaded.delete(i); known.set(i, real[i]); if (round > 4) changes++; }
+      }
+    }
+    return changes;
+  };
+  check(run(false) > 10, `without memory the heavy cell loads and unloads for ever (${run(false)} changes)`);
+  check(run(true) === 0, `with it nothing changes once settled (${run(true)} changes)`);
+  // A held cell may pass the budget by a tenth, a new one may not; five always fit.
+  check(cellsInBudget(8, () => ({ bytes: 95, held: true }), 700) === 8, 'held cells: up to 110% of the budget');
+  check(cellsInBudget(8, () => ({ bytes: 95, held: false }), 700) === 7, 'new cells: the budget');
+  check(cellsInBudget(8, () => ({ bytes: 1000, held: false }), 700) === 5, 'five cells always');
+});
+
 await runSections(import.meta.url);
