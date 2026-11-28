@@ -12,6 +12,7 @@
  * Bindings are kept in localStorage per browser; "Reset to defaults" restores the defaults.
  */
 
+import { ABILITY, type AbilityId } from './abilities/defs';
 export type KeyGroup = 'move' | 'powers' | 'act' | 'view';
 export const KEY_GROUPS: { id: KeyGroup; name: string }[] = [
   { id: 'move', name: 'Moving' },
@@ -217,4 +218,21 @@ export function powerKeyText(id: string): string | undefined {
   if (id === 'flight') return keyLabel('fly') || '—';
   if (id === 'size') return `${keyLabel('grow') || '—'} / ${keyLabel('shrink') || '—'}`;
   return undefined;
+}
+
+/**
+ * How a freshly unlocked power is used, for the purchase toast: its own key, or its hotbar slot
+ * (`slot`: index, −1 when the hotbar was full), or that it simply works.
+ */
+export function howToUse(id: string, slot: number, touch: boolean): string {
+  const def = ABILITY[id as AbilityId];
+  if (id === 'superJump') return touch ? 'Hold <b>Jump</b> to charge it, let go to leap.' : `Hold <b>${keyLabel('jump') || 'Jump'}</b> to charge it, let go to leap.`;
+  if (id === 'flight') return touch ? 'Tap <b>Fly</b> to take off and to land.' : `Press <b>${keyLabel('fly') || 'the Flight key'}</b> to take off and to land.`;
+  if (id === 'size') return touch ? 'Use <b>+</b> and <b>−</b> to grow and shrink.' : `<b>${keyLabel('grow') || 'Grow'}</b> grows, <b>${keyLabel('shrink') || 'Shrink'}</b> shrinks.`;
+  if (!def || def.kind === 'passive') return 'It works all the time, nothing to press.';
+  if (slot < 0) return touch ? 'Your hotbar is full: tap <b>Powers</b> to give it a slot.' : `Your hotbar is full: give it a slot with <b>${keyLabel('powers') || 'P'}</b>.`;
+  const key = keyLabel(`slot${slot + 1}`) || String((slot + 1) % 10);
+  const verb = def.trigger === 'hold' ? 'Hold' : 'Press';
+  const tail = def.trigger === 'toggle' ? ' to switch it on and off' : ' to use it';
+  return touch ? `${def.trigger === 'hold' ? 'Hold' : 'Tap'} it on the hotbar${tail}.` : `${verb} <b>${key}</b>${tail}.`;
 }
