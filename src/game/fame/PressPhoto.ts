@@ -67,7 +67,10 @@ export class PressPhoto {
     try {
       gl.setRenderTarget(rt);
       gl.clear();
+      // (GPU-culled trees and furniture are packed for one camera: for this one, then the game's again.)
+      g.props.gpu?.update(cam);
       gl.render(scene, cam);
+      g.props.gpu?.update(g.renderer.camera);
       // Read back asynchronously: the page goes up when the pixels arrive. (A synchronous read
       // waits for the GPU to finish everything queued, shader compiles included: 3.5 s on Arnd's PC.)
       const done = (d: Uint16Array) => { this.compose(d, rep, street); this.t = 0; };
