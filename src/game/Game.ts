@@ -49,6 +49,7 @@ import { bakeCrowdTemplates } from '../sim/CrowdBaker';
 import { Traffic, VState, VehicleObstacles, dentCar, type Vehicle, type VKind } from '../sim/Traffic';
 import { VehicleRenderer } from '../sim/VehicleRenderer';
 import { PropRenderer } from '../props/PropRenderer';
+import { gpuPropsSupported } from '../props/PropDraws';
 import { NearFuture } from '../future/NearFuture';
 import { RagdollSystem, type CarBox } from '../physics/ragdoll/RagdollSystem';
 import { Birds } from '../fauna/Birds';
@@ -563,6 +564,8 @@ export class Game {
     this.vehicles = new VehicleRenderer(this.physics);
     this.zones.surface.add(this.vehicles.group);
     this.props = new PropRenderer(this.terrain, this.profile.warmth, this.physics, this.net, (n, e, off) => this.traffic.signalGreen(n, this.net.edges[e], this.traffic.time + off));
+    // Trees and furniture culled on the GPU where the renderer can (`?propcull=0`: the refilled batches).
+    if (gpuPropsSupported(this.renderer.gl) && new URLSearchParams(location.search).get('propcull') !== '0') this.props.enableGpu(this.renderer.gl, this.sky.sun);
     // Trees, street furniture and vehicles block the player (size-aware, see Collision).
     this.collision.obstacleProviders.push(
       (x0, z0, x1, z1, out) => this.props.obstaclesIn(x0, z0, x1, z1, out),

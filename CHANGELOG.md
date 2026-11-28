@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.323 — 2026-11-28
+
+- **Trees and street furniture behind you are no longer drawn (WebGPU).** Until now every tree within 1.5 km and every lamp, bench and bin within a few hundred metres was drawn each frame, wherever the camera looked: on a street about 60% of their triangles were outside the view. Now the graphics card itself tests each of them against the view and its distance every frame and draws only the ones that can be seen, or whose shadow can fall into the picture. Nothing is refilled any more when you move or turn, so trees also change between the detailed model and the far one at exactly their distance instead of in steps. The picture is the same (compared at several views: a handful of pixels differ). WebGL, and graphics cards without indirect draws, draw them as before; `?propcull=0` does too, to compare.
+- Under the hood: the culling is `@futuremagic/instances` from the shared AssetGenerator packages (`vendor/futuremagic/instances`, with `core`), used by `src/props/PropDraws.ts`. Furniture colours and lamp states ride in the free entries of each prop's matrix, since the culling packs matrices only; the traffic lights, whose phase changes all the time, stay in their own small batches. `preview-propdraws.html?gpu=webgpu` is a test field for it.
+
 ## 0.322 — 2026-11-28
 
 - **Underground, the city above is no longer drawn.** In the sewers, the metro and the slime caves the game used to draw the whole city overhead (buildings, trees, cars, the people on the street, the sky) and render its sun shadows, all hidden behind the ground. Now only what can be seen is drawn: in a sewer about a quarter of the draw calls and a twentieth of the triangles of before. Through an opening (a metro entrance's stairs, an open manhole, a sinkhole) the street shows as before, and it is back in the same frame you climb out: it keeps loading while you are below.
