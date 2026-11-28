@@ -66,9 +66,9 @@ A zone of seven blocks is about 25 stopped crimes.
 
 ## Steps
 
-1. **Rules, rings, start, map** (v0.312, this change). Everything above. No new art.
+1. **Rules, rings, start, map** (v0.314). Everything above. No new art.
 2. **The look.** In two parts.
-   - **2a, the streets** (this change): no cars drive inside (`RoadNet.noCars`), three of four
+   - **2a, the streets** (v0.319): no cars drive inside (`RoadNet.noCars`), three of four
      walks into or out of it are not made (`Pedestrians.thin`). Where a street runs in from the
      border a barricade stands across it, nine metres in: burnt-out cars and walls of pallets,
      sheet iron, drums and sandbags, with a gap to walk through on one pavement and a fire drum

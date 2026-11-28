@@ -1523,6 +1523,14 @@ the door (slot 0 of the name atlas), `Game.addParked` turns the two parked cars 
 they can always be handed in) and for `Police.dispatch` (a patrol car that has to be brought in starts at the
 station of the neighbourhood when the hero is not looking at it). `dev.stations.list()` / `.go(i)`.
 
+**Hospitals** work the same way: `pickHospitalBuilding` takes a chosen cell's biggest flat-roofed block of four floors
+or more (rarer than stations; the two cells nearest the centre always try, a small town settles for a smaller block),
+`CellPlan.hospital`, `service: 'hospital'`. The board is slot 8 of the name atlas, the parked car nearest the door is
+an ambulance, `Stations.hospitals` / `.hospital(x, z, r)` put a red H on the map. `Defeat.findHospital` flies the hero
+to the nearest planned hospital (`HospitalCandidate.hospital`; the old seed-flagged blocks only when none is loaded),
+and `Rescues` lets a carried injured person be handed over at the door (`admit`: the tent's reward).
+`dev.stations.hospitals()`.
+
 ### The pocket (`src/game/pocket`, `src/ui/PocketHud.ts`, docs/CITY_PLAN.md §2)
 The small things the hero has on them: a list (`Pocket`, pure), drawn as a row of icons above the energy bar with a
 card for the thing looked at. Nothing in it is drawn on the hero's body. A system that hands the hero something calls

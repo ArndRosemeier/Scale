@@ -1,7 +1,8 @@
 /**
  * Name boards of cafés and restaurants (plan/eatery.ts): one 1024² canvas of 32 slots of
  * 512 × 64 (2 columns × 16 rows). Slots 0–7 are fixed generic boards per kind ("CAFÉ",
- * "PIZZERIA", …) for eateries farther away; slots 8–31 hold the real names of the nearest ones
+ * "PIZZERIA", …) for eateries farther away (slot 0, no kind: the police board), slot 8 is the
+ * hospital board; slots 9–31 hold the real names of the nearest ones
  * and are reassigned as the player moves (least recently used first). The canvas is uploaded
  * at most once a second, only when a slot was redrawn. Drawn by the sign shader (Signs).
  */
@@ -10,7 +11,9 @@ import { Eatery, EATERY, EATERY_KINDS } from '../plan/eatery';
 import { TERRACE_PALETTE } from '../plan/terrace';
 
 const SLOT_W = 512, SLOT_H = 64, COLS = 2, ROWS = 16;
-const FIRST_NAMED = EATERY_KINDS;
+/** The slot after the generic boards: the hospital's board. */
+const HOSPITAL_SLOT = EATERY_KINDS;
+const FIRST_NAMED = EATERY_KINDS + 1;
 export const NAME_SLOTS = COLS * ROWS - FIRST_NAMED;
 
 /** uv rect (u0, v0, u1, v1) of a slot (flipY: canvas top = v 1). */
@@ -39,6 +42,7 @@ export class NameAtlas {
     this.g.fillStyle = '#000';
     this.g.fillRect(0, 0, 1024, 1024);
     this.drawService();
+    this.drawHospital();
     for (let k = 1; k < EATERY_KINDS; k++) this.draw(k, kindWord(k as Eatery), k as Eatery, k === Eatery.Bar ? 6 : k === Eatery.Pizzeria ? 2 : k === Eatery.IceCream ? 7 : 1);
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
@@ -49,7 +53,22 @@ export class NameAtlas {
   }
 
   /** The board of a public service (plan/services.ts): slot 0, which no eatery kind uses. */
-  service(): [number, number, number, number] { return slotRect(0); }
+  service(kind: 'police' | 'hospital' = 'police'): [number, number, number, number] { return slotRect(kind === 'hospital' ? HOSPITAL_SLOT : 0); }
+
+  /** A hospital's board: white, a red cross, "HOSPITAL". */
+  private drawHospital(): void {
+    const g = this.g, x0 = (HOSPITAL_SLOT % COLS) * SLOT_W, y0 = Math.floor(HOSPITAL_SLOT / COLS) * SLOT_H;
+    g.save();
+    g.beginPath(); g.rect(x0, y0, SLOT_W, SLOT_H); g.clip();
+    g.fillStyle = '#f4f6f8'; g.fillRect(x0, y0, SLOT_W, SLOT_H);
+    g.strokeStyle = '#c8202c'; g.lineWidth = 3; g.strokeRect(x0 + 4, y0 + 4, SLOT_W - 8, SLOT_H - 8);
+    g.fillStyle = '#c8202c';
+    g.fillRect(x0 + 88, y0 + SLOT_H / 2 - 19, 12, 38); g.fillRect(x0 + 75, y0 + SLOT_H / 2 - 6, 38, 12);
+    g.font = '700 40px Arial, Helvetica, sans-serif';
+    g.textBaseline = 'middle'; g.textAlign = 'center';
+    g.fillText('HOSPITAL', x0 + SLOT_W / 2 + 28, y0 + SLOT_H / 2 + 2);
+    g.restore();
+  }
 
   private drawService(): void {
     const g = this.g;

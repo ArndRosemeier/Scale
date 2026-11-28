@@ -34,12 +34,7 @@ export function rescueAllowed(rep: number): boolean {
   return rep >= RESCUE_MIN_REP;
 }
 
-const NAMES = ['Helix Medical Center', 'Asclepion Regeneration Clinic', 'Meridian MedTech Hospital', 'Vitalis Medical Center', 'Aurora Life Hospital', 'Lazarus Institute'];
-
-/** The city's hospital brand (one per city). */
-export function hospitalName(seed: number): string {
-  return NAMES[hash32(seed * 31 + 7) % NAMES.length];
-}
+export { hospitalName } from '../../plan/services';
 
 /** A loaded building as the hospital choice sees it. */
 export interface HospitalCandidate {
@@ -51,6 +46,8 @@ export interface HospitalCandidate {
   use: string;
   roof: string;
   alive: boolean;
+  /** The plan made it a hospital (plan/services.ts). */
+  hospital?: boolean;
 }
 
 /** Could this building be a hospital (a solid, flat-roofed, mid-rise block)? */
@@ -60,9 +57,9 @@ export function hospitalFit(b: HospitalCandidate): boolean {
 }
 
 /**
- * The hospital for a defeat at (x, z): one of the city's hospital buildings (about one fitting
- * block in five, fixed by the seed, so the same ones every time), the nearest that is not right
- * here; failing that any fitting block, failing that any standing building. -1: none loaded.
+ * The hospital for a defeat at (x, z): the nearest of the city's hospitals (plan/services.ts) that
+ * is standing and not right here; with none loaded, one of the fitting blocks the seed flags (about
+ * one in five); failing that any fitting block, failing that any standing building. -1: none loaded.
  */
 export function pickHospital(c: HospitalCandidate[], x: number, z: number, seed: number): number {
   const dist = (b: HospitalCandidate) => Math.hypot(b.x - x, b.z - z);
@@ -79,7 +76,8 @@ export function pickHospital(c: HospitalCandidate[], x: number, z: number, seed:
     return bi;
   };
   const flagged = (b: HospitalCandidate) => hospitalFit(b) && hash32(seed ^ Math.imul(b.id, 0x9e3779b1)) % 5 === 0;
-  let i = best(flagged);
+  let i = best((b) => !!b.hospital && b.alive && b.top - b.base > 6);
+  if (i < 0) i = best(flagged);
   if (i < 0) i = best(hospitalFit);
   if (i < 0) i = best((b) => b.alive && b.top - b.base > 6);
   return i;
