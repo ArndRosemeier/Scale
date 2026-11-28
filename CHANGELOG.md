@@ -2,6 +2,24 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.317 — 2026-11-28
+
+- **Far fewer shaders to prepare (WebGPU).** Loading built the same few shaders hundreds of times: once for every batch of a car model, every tree species and every kind of street furniture. All cars now share one, all trees and shrubs a handful, street furniture one, and every species' leaves use the same leaf shader (it was 23 look-alikes). In a test city the count went from 681 shader builds to 212 and from 162 pipelines to 127, so "Preparing shaders" has much less to do, and a car model or tree species showing up for the first time in play no longer needs a shader of its own.
+
+## 0.316 — 2026-11-28
+
+- **Police stations.** Every city now has police stations: a handful in an ordinary city, one in the middle of even a small town. Each is a solid block in its neighbourhood with a blue **POLICE** board over the door, two patrol cars parked outside and a **P** on the map once you have been near it.
+- **Hand stolen goods in at the station.** At a station's door, **E** hands in whatever stolen goods are in your pocket, even while their owner is still about. When the owner is gone, the pocket card and the green mark point to the nearest station or officer, whichever is closer.
+- **Patrol cars come from somewhere.** A patrol car called to a crime now leaves from the neighbourhood's station when there is one and you are not looking at it, instead of appearing at a random spot nearby.
+- A station inside the lawless district stands empty until you have freed its block.
+- Inside, a station is plain offices for now; a front desk and cells come later (docs/CITY_PLAN.md). Admin: `dev.stations.list()`, `dev.stations.go(0)`.
+
+## 0.315 — 2026-11-28
+
+- **The slimes have real bodies now.** They were plain squashed balls in one flat colour. The Lumen and the colony slimes are jelly: see-through in the middle and thick at the rim, with a wet highlight, a nucleus and bubbles glowing inside, a foot that spreads in lobes, two dark bead eyes that blink, and a pool of their own light on the floor. Their bodies ripple and sway, more when they move. Colony slimes face where they go, turn to look at you when they notice you, and the talking circle looks at each other. The Lumen council, guards and sentries wear a crown of stalks with glowing bulbs.
+- **The Murk look the part.** Hunched lumps of dark tar with real spines that run hot towards their tips, an ember glowing through from inside (brighter in a fight), glaring eyes and a jagged grin. Brutes, jailers and the Maw are their own heavier shape with fewer, thicker spines, two horns and a jaw.
+- All slimes share one small unlit shader (no scene lights, no new point lights), so it stays far below the shader compile budget.
+
 ## 0.314 — 2026-11-28
 
 - **Every city now has a lawless district.** One rough part of town has fallen out of the law's hands: no patrol cars, nobody on the beat, and nobody answers a call from there. Its streets belong to one of the city's gangs, and crime gets thicker toward its heart. The map shows it dark red and hatched, and walking in tells you where you are.

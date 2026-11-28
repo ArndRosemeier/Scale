@@ -38,6 +38,7 @@ export class NameAtlas {
     this.g = cv.getContext('2d')!;
     this.g.fillStyle = '#000';
     this.g.fillRect(0, 0, 1024, 1024);
+    this.drawService();
     for (let k = 1; k < EATERY_KINDS; k++) this.draw(k, kindWord(k as Eatery), k as Eatery, k === Eatery.Bar ? 6 : k === Eatery.Pizzeria ? 2 : k === Eatery.IceCream ? 7 : 1);
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
@@ -45,6 +46,28 @@ export class NameAtlas {
     t.generateMipmaps = true;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     this.texture = t;
+  }
+
+  /** The board of a public service (plan/services.ts): slot 0, which no eatery kind uses. */
+  service(): [number, number, number, number] { return slotRect(0); }
+
+  private drawService(): void {
+    const g = this.g;
+    g.save();
+    g.beginPath(); g.rect(0, 0, SLOT_W, SLOT_H); g.clip();
+    const gr = g.createLinearGradient(0, 0, 0, SLOT_H);
+    gr.addColorStop(0, '#16356e'); gr.addColorStop(1, '#0d2350');
+    g.fillStyle = gr; g.fillRect(0, 0, SLOT_W, SLOT_H);
+    g.strokeStyle = 'rgba(235,240,250,0.9)'; g.lineWidth = 3; g.strokeRect(4, 4, SLOT_W - 8, SLOT_H - 8);
+    g.fillStyle = '#f2f5fb';
+    // A seven-pointed star as the badge.
+    g.beginPath();
+    for (let i = 0; i < 14; i++) { const a = -Math.PI / 2 + i * Math.PI / 7, r = i % 2 ? 8 : 18; g.lineTo(96 + Math.cos(a) * r, SLOT_H / 2 + Math.sin(a) * r); }
+    g.closePath(); g.fill();
+    g.font = '700 40px Arial, Helvetica, sans-serif';
+    g.textBaseline = 'middle'; g.textAlign = 'center';
+    g.fillText('POLICE', SLOT_W / 2 + 24, SLOT_H / 2 + 2);
+    g.restore();
   }
 
   /** Generic board of a kind (far away). */

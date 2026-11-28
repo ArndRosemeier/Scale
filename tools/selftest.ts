@@ -110,6 +110,7 @@ import { LINES, CHAT, type Topic } from '../src/game/people/lines';
 import { planHoods, LiveIndex, LIVE, policePresence, policeCarWeight, beatPairs, responseFactor, safeStart, rollOffScreen, safetyOf, type Safety } from '../src/game/news/pulse';
 import { headline, gossip, whenWord, localRemark } from '../src/game/news/headlines';
 import { Pocket } from '../src/game/pocket/Pocket';
+import { policeCell, centralCells, frontOf } from '../src/plan/services';
 import { PEOPLE, onTheirWay, newKnown, applyDeed, remember, opinionOf, savePeople, restorePeople, addSaid } from '../src/game/people/memory';
 import { rescueAllowed, pickHospital, hospitalFit, planFlight, flightAt, wardInside, wardExit, hospitalName, padSpot, WARD, type HospitalCandidate } from '../src/game/defeat/rules';
 
@@ -5360,6 +5361,32 @@ section('floating man', async () => {
   check(FLOATER_TOPICS.every((t) => floaterLine(t, () => 0.5).length > 3), 'every topic has lines');
 });
 
+section('police stations: which building', async () => { for (const [seed, size] of [[42, 0.35], [3, 0.1]] as const) {
+  const terrain = new Terrain(makeProfile({ seed, size }));
+  const macro = buildMacroPlan(terrain);
+  const central = centralCells(macro);
+  const chosen = macro.cells.filter((c) => policeCell(seed, c, central.has(c.id)));
+  const others = macro.cells.filter((c) => !chosen.includes(c) && c.district !== 'water' && c.district !== 'park').slice(0, 6);
+  let stations = 0, bad = 0, inward = 0;
+  for (const c of chosen) {
+    const p = planCell(macro, c, terrain);
+    if (p.police < 0) { if (p.buildings.some((b) => b.service)) bad++; continue; }
+    stations++;
+    const b = p.buildings[p.police];
+    if (b.service !== 'police' || b.use !== 'civic' || b.shopfront || b.eatery || b.landmark || b.units !== 0 || b.floors < 2 || b.floors > 9) bad++;
+    if (p.buildings.filter((q) => q.service).length !== 1) bad++;
+    if (p.eateries.some((e) => e.b === p.police)) bad++;
+    const f = frontOf(b);
+    if (pointInPoly(b.poly, f.x + f.nx, f.z + f.nz) || !pointInPoly(b.poly, f.x - f.nx, f.z - f.nz)) inward++;
+    if (c === chosen[0]) check(planCell(macro, c, terrain).police === p.police, `seed ${seed} cell ${c.id}: the station is the same building every time`);
+  }
+  for (const c of others) { const p = planCell(macro, c, terrain); if (p.police !== -1 || p.buildings.some((b) => b.service)) bad++; }
+  check(bad === 0, `seed ${seed}: stations are civic blocks without a shop or café, one per chosen cell, none elsewhere (${bad} wrong)`);
+  check(inward === 0, `seed ${seed}: a station's front normal points out to the street (${inward} wrong)`);
+  check(central.size === Math.min(3, macro.cells.filter((c) => c.district !== 'water' && c.district !== 'park').length), `seed ${seed}: three central cells always try`);
+  if (size > 0.3) check(stations >= 3 && stations <= 14, `seed ${seed} size ${size}: a handful of police stations (${stations} in ${chosen.length} chosen cells)`);
+} });
+
 section('pocket: put, look, drop', async () => {
   const P = new Pocket();
   const dropped: string[] = [];
@@ -5415,6 +5442,45 @@ section('magnetic grandma: home, hours, spots', async () => {
   for (let k = 0; k < 14; k++) { const s = freeSpot(fit, r, taken); if (s) taken.push(s); }
   check(taken.length >= 12, `room for a dozen things (${taken.length})`);
   check(!taken.some((a, i) => taken.some((b, j) => i < j && spotsClash(a, b))), 'no two pieces on the same spot');
+});
+
+// Slimes: one look for all of them (underground/slimeLook.ts). The colonies, the sewers' lone ones, the
+// Lumen and the Murk draw through SlimeBatch; nobody builds blob meshes or materials of their own.
+section('slimes: one look', async () => {
+  const THREE = await import('three');
+  const { SlimeBatch, slimeGeometry } = await import('../src/underground/slimeLook');
+  const users = ['src/underground/Slimes.ts', 'src/underground/deep/Factions.ts'];
+  const own = users.filter((f) => /new THREE\.(InstancedMesh|Mesh\w*Material)\(/.test(readFileSync(f, 'utf8')));
+  check(own.length === 0, `slimes: bodies come from SlimeBatch, no own meshes or materials (${own.join(', ') || 'none'})`);
+  const bodies: [string, THREE.BufferGeometry, number][] = [
+    ['soft', slimeGeometry.softBody(false), 1.22], ['elder', slimeGeometry.softBody(true), 1.22],
+    ['murk', slimeGeometry.murkBody(false), 1.0], ['brute', slimeGeometry.murkBody(true), 1.0],
+  ];
+  for (const [name, g, top] of bodies) {
+    const pos = g.getAttribute('position'), nrm = g.getAttribute('normal');
+    let finite = true, low = 0, out = 0, n = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (![x, y, z, nrm.getX(i), nrm.getY(i), nrm.getZ(i)].every(Number.isFinite)) finite = false;
+      low = Math.min(low, y);
+      // The body's own skin (not the stalks and spines) faces away from its middle.
+      if (y > 0.05 && y < top * 0.6) { n++; if (nrm.getX(i) * x + nrm.getZ(i) * z > 0) out++; }
+    }
+    check(finite && low > -1e-6, `slime ${name}: finite, nothing below the floor`);
+    check(out > n * 0.8, `slime ${name}: the skin faces outwards (${out}/${n})`);
+    check(pos.count < 2600, `slime ${name}: a light mesh (${pos.count} vertices)`);
+  }
+  const b = new SlimeBatch('soft', 4), m = new THREE.Matrix4().makeScale(0.3, 0.3, 0.3);
+  b.begin(0);
+  b.put(m, [0.2, 1, 0.8], 0.8, { seed: 1, wobble: 0.4, whole: true });
+  b.put(m, [0.2, 1, 0.8], 0.8, { seed: 1, wobble: 1, whole: false });
+  for (let i = 0; i < 5; i++) b.put(m, [0.2, 1, 0.8], 0.8, { seed: i, wobble: 1, whole: true });
+  b.end();
+  check(b.count === 4 && b.meshes.every((q) => q.count === 4), 'slime batch: never more than it holds, every part in step');
+  const eyes = b.meshes.find((q) => q.geometry.getAttribute('position').count === slimeGeometry.softEyes().getAttribute('position').count)!;
+  const e = new THREE.Matrix4();
+  eyes.getMatrixAt(1, e);
+  check(e.elements[0] === 0 && e.elements[5] === 0, 'slime batch: a drop has no face');
 });
 
 section('zones: what the ground hides', async () => {

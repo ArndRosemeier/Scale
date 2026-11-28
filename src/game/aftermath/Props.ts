@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { createInstancedVehicleGeometry } from '../../props/vehicles';
+import { makeInstBatch, type InstBatch } from '../../render/geoInstances';
 import { triageTent, tentSign, cot, barrier, tape, tapePost, bouquet, candle, chunk, hookBlock, cable } from '../../props/aftermath';
 import { scaffoldBay, scaffoldNet, craneMast, craneTop, siteFence, siteBoard } from '../../props/construction';
 
@@ -19,7 +20,7 @@ const MODELS: Record<PropKind, [() => THREE.BufferGeometry, number]> = {
   scaffold: [scaffoldBay, 3000], net: [scaffoldNet, 1600], mast: [craneMast, 160], craneTop: [craneTop, 8], fence: [siteFence, 400], board: [siteBoard, 24],
 };
 
-interface Batch { mesh: THREE.InstancedMesh; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
+interface Batch { mesh: InstBatch; paint: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; n: number; cap: number }
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -36,15 +37,14 @@ export class AftermathProps {
     for (const k of Object.keys(MODELS) as PropKind[]) {
       const [make, cap] = MODELS[k];
       const geo = createInstancedVehicleGeometry(make(), cap);
-      const mesh = new THREE.InstancedMesh(geo, material, cap);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.count = 0;
-      mesh.frustumCulled = false;
+      // (WebGPU: one shader build for all kinds, like the car batches; render/geoInstances.ts.)
+      const batch = makeInstBatch(geo, material, cap);
+      const mesh = batch.object;
       mesh.castShadow = k !== 'tape' && k !== 'candle' && k !== 'bouquet' && k !== 'net';
       mesh.receiveShadow = true;
       mesh.name = `aftermath:${k}`;
       this.group.add(mesh);
-      this.batches.set(k, { mesh, paint: geo.getAttribute('iPaint') as THREE.InstancedBufferAttribute, state: geo.getAttribute('iState') as THREE.InstancedBufferAttribute, n: 0, cap });
+      this.batches.set(k, { mesh: batch, paint: geo.getAttribute('iPaint') as THREE.InstancedBufferAttribute, state: geo.getAttribute('iState') as THREE.InstancedBufferAttribute, n: 0, cap });
     }
   }
 
@@ -83,9 +83,9 @@ export class AftermathProps {
   count(k: PropKind): number { return this.batches.get(k)!.n; }
 
   private flush(b: Batch): void {
-    b.mesh.count = b.n;
+    b.mesh.setCount(b.n);
     if (!b.n) return;
-    for (const a of [b.mesh.instanceMatrix, b.paint, b.state]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * a.itemSize); a.needsUpdate = true; }
+    for (const a of [b.paint, b.state]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * a.itemSize); a.needsUpdate = true; }
   }
 
   /** Start-up warm-up: one of each far under the player (programs and shadow variants compile behind the loading screen). */

@@ -18,8 +18,8 @@ import { createGroundNodeMaterial, createTerrainNodeMaterial, createWaterNodeMat
 import { clearGlassNodeMaterial, clearGlassElemNodeMaterial, skylineNodeMaterial } from './city';
 
 export { clearGlassNodeMaterial, clearGlassElemNodeMaterial, skylineNodeMaterial };
-import { undergroundTrainNodeMaterial, deepCaveNodeMaterial, deepFallsNodeMaterial, deepMotesNode, deepShardNodeMaterial } from './underground';
-export { undergroundTrainNodeMaterial, deepCaveNodeMaterial, deepFallsNodeMaterial, deepMotesNode, deepShardNodeMaterial };
+import { undergroundTrainNodeMaterial, deepCaveNodeMaterial, deepFallsNodeMaterial, deepMotesNode, deepShardNodeMaterial, slimeNodeMaterial } from './underground';
+export { undergroundTrainNodeMaterial, deepCaveNodeMaterial, deepFallsNodeMaterial, deepMotesNode, deepShardNodeMaterial, slimeNodeMaterial };
 import { createBarkNodeMaterial, createLeafNodeMaterial, createFarTreeNodeMaterial, createClumpNodeMaterial } from './vegetation';
 export { createBarkNodeMaterial, createLeafNodeMaterial, createFarTreeNodeMaterial, createClumpNodeMaterial };
 import { createVehicleNodeMaterial } from './vehicles';
@@ -222,7 +222,7 @@ function shareInstancedShaders(renderer: THREE.WebGPURenderer): void {
 }
 
 /** Node shader builds so far, and pipelines built ahead (compileAsync) or on the spot while drawing. */
-export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0 };
+export const nodeBuilds = { count: 0, syncPipes: 0, asyncPipes: 0, kinds: new Map<string, number>(), pipes: new Map<string, number>() };
 
 function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   // `&buildlog`: every 10 s, what had its node shaders built (material, extra geometry attributes,
@@ -232,10 +232,12 @@ function countNodeBuilds(renderer: THREE.WebGPURenderer): void {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   renderer.debug.onNodeBuilderCreated = (_builder: any, renderObject: any) => {
     nodeBuilds.count++;
-    if (!log) return;
     const m = renderObject?.material as THREE.Material | undefined, o = renderObject?.object as THREE.Mesh | undefined;
     const attrs = Object.keys(o?.geometry?.attributes ?? {}).filter((k) => k !== 'position' && k !== 'normal' && k !== 'uv').join(',');
-    const k = `${m?.name || m?.type}${(o as THREE.InstancedMesh | undefined)?.isInstancedMesh ? ' inst' : ''} [${attrs}]`;
+    const k = `${m?.name || m?.type}${(o as THREE.InstancedMesh | undefined)?.isInstancedMesh ? ' inst' : ''}${(o as THREE.SkinnedMesh | undefined)?.isSkinnedMesh ? ' skinned' : ''} [${attrs}]`;
+    // (Every kind since the start: `nodeBuilds.kinds` in the console shows what repeats.)
+    nodeBuilds.kinds.set(k, (nodeBuilds.kinds.get(k) ?? 0) + 1);
+    if (!log) return;
     log.set(k, (log.get(k) ?? 0) + 1);
   };
   (window as unknown as { nodeBuilds: typeof nodeBuilds }).nodeBuilds = nodeBuilds;
@@ -415,6 +417,12 @@ function watchVertexBuffers(renderer: THREE.WebGPURenderer): void {
     }
     if (promises && promises !== drawSink) nodeBuilds.asyncPipes++; else nodeBuilds.syncPipes++;
     const o = renderObject.object, m = renderObject.material;
+    {
+      // (Every pipeline's kind since the start: `nodeBuilds.pipes` in the console.)
+      const attrs = Object.keys(o.geometry?.attributes ?? {}).filter((k) => k !== 'position' && k !== 'normal' && k !== 'uv').join(',');
+      const k = `${m.name || m.type}${o.isInstancedMesh ? ' inst' : ''}${o.isSkinnedMesh ? ' skinned' : ''} [${attrs}]`;
+      nodeBuilds.pipes.set(k, (nodeBuilds.pipes.get(k) ?? 0) + 1);
+    }
     building = `${o.type} "${o.name}" (parent "${o.parent?.name ?? ''}") ${m.type} "${m.name}"`;
     const state = renderObject.getNodeBuilderState?.();
     buildingCode = { vertex: state?.vertexShader ?? '', fragment: state?.fragmentShader ?? '' };

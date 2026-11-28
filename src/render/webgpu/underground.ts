@@ -2,16 +2,17 @@
 /**
  * The underground's own materials as node materials: the metro carriages (underground/Underground.ts)
  * and the deep realm's cave rock, falls, spores / lift motes and the Heart's crystal
- * (underground/deep/DeepMeshes.ts).
+ * (underground/deep/DeepMeshes.ts), and the slimes' bodies (underground/slimeLook.ts).
  *
  * Kept line by line close to the GLSL so the two can be compared.
  */
 import * as THREE from 'three/webgpu';
 import {
   float, vec3, vec4, mix, abs, fract, floor, sin, cos, mod, pow, dot, length, normalize, smoothstep, sub, add, mul,
-  attribute, varying, uv, diffuseColor, positionGeometry, positionView, normalViewGeometry, modelViewMatrix, instancedBufferAttribute, screenDPR,
+  attribute, varying, uv, diffuseColor, positionGeometry, positionLocal, positionView, normalGeometry, normalView, normalViewGeometry, modelViewMatrix,
+  instancedBufferAttribute, screenDPR, uniform, max, min, clamp, vec2,
 } from 'three/tsl';
-import { shared } from './common';
+import { shared, GN } from './common';
 import { setDiffuse } from './ground';
 
 /**
@@ -110,5 +111,57 @@ export function deepShardNodeMaterial(u: { uI: { value: number }; uT: { value: n
   const deep = vec3(0.18, 0.08, 0.55), mid = vec3(0.25, 0.75, 1.2), hot = vec3(1.6, 1.5, 1.9);
   const c = mix(deep, mid, facet.mul(0.8).add(vein.mul(0.2))).add(hot.mul(fres));
   mat.colorNode = vec4(c.mul(uI), 1.0);
+  return mat;
+}
+
+/**
+ * The slimes' bodies (underground/slimeLook.ts slimeMaterial): ripples and a sway in the vertex
+ * stage, jelly thin where it faces the camera, a lit rim, a wet highlight and a glow from inside.
+ * Per instance `iSlime`: x phase, y how hard it wobbles, z glow from inside.
+ */
+export function slimeNodeMaterial(shade: {
+  surf: [number, number, number, number]; body: [number, number, number]; rim: [number, number, number]; core: [number, number, number]; hot: [number, number, number]; depthWrite: boolean;
+}): THREE.MeshBasicNodeMaterial {
+  const mat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, depthWrite: shade.depthWrite });
+  mat.name = 'slime';
+  // (The matrix is not read by these nodes: the instanced batches share their shaders.)
+  mat.userData.instanceReads = 0;
+  const uTime = GN.uTime;
+  const uSlimeSurf = uniform(new THREE.Vector4(...shade.surf)), uSlimeBody = uniform(new THREE.Vector3(...shade.body));
+  const uSlimeRim = uniform(new THREE.Vector3(...shade.rim)), uSlimeCore = uniform(new THREE.Vector3(...shade.core));
+  const uSlimeHot = uniform(new THREE.Vector3(...shade.hot));
+  const iSlime = attribute('iSlime', 'vec4');
+  const position = positionGeometry, normal = normalGeometry;
+  // Ripples running down the body and a sway of the top; the foot stays put.
+  const sT = uTime.mul(2.2).add(iSlime.x);
+  const sAmp = iSlime.y;
+  const sRip = sin(position.y.mul(4.5).sub(sT)).mul(0.6).add(sin(position.x.mul(3.7).add(position.z.mul(2.9)).add(sT.mul(0.83))).mul(0.4));
+  const base = mat.setupPosition;
+  mat.setupPosition = function (builder) {
+    const rippled = position.add(normal.mul(sRip).mul(0.06).mul(sAmp).mul(smoothstep(0.0, 0.6, position.y)));
+    const sway = vec2(sin(sT.mul(0.6)), cos(sT.mul(0.47))).mul(0.07).mul(sAmp).mul(position.y).mul(position.y);
+    positionLocal.assign(vec3(rippled.x.add(sway.x), rippled.y, rippled.z.add(sway.y)));
+    return base.call(this, builder);
+  };
+  const vSlimeP = varying(vec4(position, sT), 'vSlimeP');
+  // (Glow from inside; how hot the geometry runs here: the spines' tips, the stalks' bulbs.)
+  const vSlimeIn = varying(vec2(iSlime.z, clamp(attribute('color', 'vec3').r.sub(1.0), 0.0, 1.0)), 'vSlimeIn');
+  const dif = mat.setupDiffuseColor;
+  mat.setupDiffuseColor = function (builder) {
+    dif.call(this, builder);
+    const sN = normalize(normalView).toVar(), sV = normalize(positionView.negate()).toVar();
+    const sFace = abs(dot(sN, sV)).toVar();
+    // Thin where it faces the camera, thick and bright at the rim.
+    const sRim = pow(sub(1.0, sFace), uSlimeSurf.x).toVar();
+    // Cloudy inside, drifting.
+    const sCloud = sin(vSlimeP.x.mul(6.0).add(vSlimeP.w.mul(0.35))).mul(sin(vSlimeP.y.mul(7.0).sub(vSlimeP.w.mul(0.25)))).mul(sin(vSlimeP.z.mul(6.0).add(1.3)));
+    // A wet highlight from above the camera.
+    const sSpec0 = pow(max(dot(sN, normalize(vec3(0.3, 0.75, 0.55).add(sV))), 0.0), 48.0).mul(uSlimeSurf.w);
+    const sSpec = sSpec0.mul(add(0.25, mul(0.75, min(1.0, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)).mul(1.6))))).toVar();
+    const rgb = diffuseColor.rgb.mul(uSlimeBody.x.add(uSlimeBody.y.mul(sRim)).add(uSlimeBody.z.mul(sCloud)))
+      .add(uSlimeRim.mul(sRim)).add(uSlimeCore.mul(vSlimeIn.x.mul(sFace).mul(sFace).mul(sFace).mul(sub(1.0, mul(0.7, smoothstep(0.15, 0.9, vSlimeP.y)))))).add(uSlimeHot.mul(vSlimeIn.y)).add(vec3(sSpec));
+    // (Parts that glow by themselves, the stalks' bulbs and the spines' tips, are solid.)
+    diffuseColor.assign(vec4(rgb, diffuseColor.a.mul(clamp(mix(uSlimeSurf.y, uSlimeSurf.z, sRim).add(sSpec).add(vSlimeIn.y), 0.0, 1.0))));
+  };
   return mat;
 }

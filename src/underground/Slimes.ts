@@ -12,14 +12,16 @@
  *  - Hurt (a punch, a power, a blast near them) they splatter into smaller blobs that flow away;
  *    the colony then stays hidden for a long time.
  *
- * One colony is active at a time (the nearest within reach); all blobs share two instanced
- * meshes (a translucent shell and a brighter core) with one unlit material, warmed at start.
+ * One colony is active at a time (the nearest within reach); all of them are drawn through one
+ * SlimeBatch (slimeLook.ts: the jelly body, its insides, eyes and the light on the floor).
  */
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import type { Colony } from './rooms';
 import { fw, type Frame } from './roomArt';
 import type { ColonyLayout } from './RoomMeshes';
+import { SlimeBatch } from './slimeLook';
+import { lerpAngle } from '../core/math';
 
 const MAX = 96;
 /** Notice distances (m): in the chamber, from the crawl. */
@@ -36,6 +38,8 @@ interface Slime {
   u: number; v: number; r: number; col: number; role: Role; mode: Mode;
   tu: number; tv: number; wait: number; ph: number; t: number;
   glow: number; carry: boolean; crev: number; stretch: number; seat: number; dead: boolean; hop: number;
+  /** Which way it faces (chamber frame). */
+  yaw: number;
 }
 
 interface Drop { u: number; v: number; vu: number; vv: number; r: number; col: number; life: number; crev: number }
@@ -55,10 +59,9 @@ export interface SlimeSound {
 
 export class Slimes {
   readonly group = new THREE.Group();
-  private shell: THREE.InstancedMesh;
-  private core: THREE.InstancedMesh;
+  private batch = new SlimeBatch('soft', MAX);
   private states = new Map<number, ColonyState>();
-  /** Blobs queued for the next frame (blob()): x, y, z, r, sx, sy, yaw, r, g, b, glow. */
+  /** Blobs queued for the next frame (blob()): x, y, z, r, sx, sy, yaw, r, g, b, glow, whole. */
   private queued: number[] = [];
   private scouts = new Map<string, Scout>();
   private time = 0;
@@ -75,20 +78,7 @@ export class Slimes {
   onHurt: ((colony: number) => void) | null = null;
 
   constructor() {
-    const g = blobGeometry();
-    // One unlit material for shells and cores (two instances of it, one program).
-    const shellMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false });
-    const coreMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.core = new THREE.InstancedMesh(g, coreMat, MAX);
-    this.shell = new THREE.InstancedMesh(g, shellMat, MAX);
-    for (const m of [this.core, this.shell]) {
-      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
-      m.count = 0;
-      m.frustumCulled = false;
-      this.group.add(m);
-    }
-    this.core.renderOrder = 4;
-    this.shell.renderOrder = 5;
+    this.group.add(...this.batch.meshes);
   }
 
   /** A colony's chamber was built (or dropped): its slimes exist while it is near. */
@@ -97,9 +87,12 @@ export class Slimes {
     if (!this.states.has(c.id)) this.states.set(c.id, this.spawn(c, L));
   }
 
-  /** Draw one more blob in the next update (sitting at x, y, z; radius, squash, heading, colour, glow). */
-  blob(x: number, y: number, z: number, r: number, sx: number, sy: number, yaw: number, col: readonly [number, number, number], glow: number): void {
-    this.queued.push(x, y, z, r, sx, sy, yaw, col[0], col[1], col[2], glow);
+  /**
+   * Draw one more blob in the next update (sitting at x, y, z; radius, squash, heading atan2(dx, dz), colour, glow);
+   * `whole` false for a drop or something carried (no face, no light on the floor).
+   */
+  blob(x: number, y: number, z: number, r: number, sx: number, sy: number, yaw: number, col: readonly [number, number, number], glow: number, whole = true): void {
+    this.queued.push(x, y, z, r, sx, sy, yaw, col[0], col[1], col[2], glow, whole ? 1 : 0);
   }
 
   /** A trace room's lone one (key: room id); null removes it. */
@@ -121,7 +114,8 @@ export class Slimes {
     for (let i = 0; i < n; i++) {
       const role = roles[i] ?? rng.pick(['tend', 'carry', 'gather'] as Role[]);
       const big = rng.chance(0.25);
-      const s: Slime = { u: 0, v: 0, r: big ? rng.range(0.3, 0.42) : rng.range(0.16, 0.28), col: rng.int(0, 2), role, mode: 'calm', tu: 0, tv: 0, wait: rng.range(0, 3), ph: rng.range(0, 6), t: 0, glow: 0.8, carry: false, crev: rng.int(0, L.crevices.length - 1), stretch: 0, seat: i, dead: false, hop: 0 };
+      const s: Slime = { u: 0, v: 0, r: big ? rng.range(0.3, 0.42) : rng.range(0.16, 0.28), col: rng.int(0, 2), role, mode: 'calm', tu: 0, tv: 0, wait: rng.range(0, 3), ph: rng.range(0, 6), t: 0, glow: 0.8, carry: false, crev: rng.int(0, L.crevices.length - 1), stretch: 0, seat: i, dead: false, hop: 0, yaw: 0 };
+      s.yaw = s.ph;
       if (role === 'sit') { const a = (i / 4) * Math.PI * 2; s.u = L.circle.u + Math.cos(a) * 0.65; s.v = L.circle.v + Math.sin(a) * 0.65; }
       else { const g = L.gardens[i % L.gardens.length]; s.u = g.u + rng.range(-0.8, 0.8); s.v = g.v + rng.range(-0.8, 0.8); }
       s.tu = s.u; s.tv = s.v;
@@ -191,27 +185,23 @@ export class Slimes {
     const moved = this.lastP.x > 1e8 ? 0 : Math.hypot(p.x - this.lastP.x, p.z - this.lastP.z) / Math.max(1e-3, dt);
     this.lastP.copy(p);
     this.speed += (Math.min(moved, 20) - this.speed) * Math.min(1, dt * 4);
-    let k = 0;
+    this.batch.begin(this.time);
     // The colony in reach (others keep their state, frozen).
     let active: ColonyState | null = null, ad = 70;
     for (const st of this.states.values()) {
       const [cx, cz] = fw(st.L.frame, 0, 0), d = Math.hypot(cx - p.x, cz - p.z);
       if (d < ad && Math.abs(p.y - st.L.y) < 25) { ad = d; active = st; }
     }
-    if (active) k = this.updateColony(active, dt, p, under, k);
-    k = this.updateScouts(dt, p, k);
+    if (active) this.updateColony(active, dt, p, under);
+    this.updateScouts(dt, p);
     // Blobs drawn for others (a lone one wandering the sewers: SewerLife).
     const Q = this.queued;
-    for (let i = 0; i + 11 <= Q.length && k < MAX - 1; i += 11) {
-      _m.compose(_p.set(Q[i], Q[i + 1], Q[i + 2]), _q.setFromAxisAngle(_up, Q[i + 6]), _s.set(Q[i + 3] * Q[i + 4], Q[i + 3] * Q[i + 5], Q[i + 3] * Q[i + 4]));
-      k = this.putM(k, [Q[i + 7], Q[i + 8], Q[i + 9]], Q[i + 10]);
+    for (let i = 0; i + 12 <= Q.length; i += 12) {
+      _m.compose(_p.set(Q[i], Q[i + 1], Q[i + 2]), _q.setFromAxisAngle(_up, Q[i + 6] - HALF_PI), _s.set(Q[i + 3] * Q[i + 4], Q[i + 3] * Q[i + 5], Q[i + 3] * Q[i + 4]));
+      this.batch.put(_m, [Q[i + 7], Q[i + 8], Q[i + 9]], Q[i + 10], { seed: i, wobble: 0.6, whole: Q[i + 11] > 0 });
     }
     Q.length = 0;
-    this.core.count = this.shell.count = k;
-    if (k) {
-      this.core.instanceMatrix.needsUpdate = this.shell.instanceMatrix.needsUpdate = true;
-      this.core.instanceColor!.needsUpdate = this.shell.instanceColor!.needsUpdate = true;
-    }
+    this.batch.end();
     // Their murmur while they sit and talk (only near, only calm).
     if (this.sound && active && !active.alarm && ad < 30) {
       if (!this.burble) this.burble = this.sound.loop('slime_burble');
@@ -220,7 +210,7 @@ export class Slimes {
     } else this.burble?.set(p.x, p.y, p.z, 0);
   }
 
-  private updateColony(st: ColonyState, dt: number, p: THREE.Vector3, under: boolean, k: number): number {
+  private updateColony(st: ColonyState, dt: number, p: THREE.Vector3, under: boolean): void {
     const L = st.L, f = L.frame;
     // Player in the chamber frame.
     const dx = p.x - f.ox, dz = p.z - f.oz;
@@ -345,15 +335,22 @@ export class Slimes {
     st.drops = st.drops.filter((d) => d.life < 30);
     // Draw.
     const pal = L.palette;
+    const B = this.batch;
     for (const s of st.slimes) {
-      if (s.dead || s.mode === 'hidden' || k >= MAX - 4) continue;
+      if (s.dead || s.mode === 'hidden' || B.count >= MAX - 4) continue;
       const moving = s.mode === 'flee' || s.mode === 'back' || s.mode === 'brave' || (s.mode === 'calm' && s.wait <= 0);
       const w = moving ? Math.sin(s.t * (s.mode === 'flee' ? 13 : 7) + s.ph) : Math.sin(s.t * 1.6 + s.ph) * 0.4;
       let sy = 1 + w * 0.13 + s.stretch * 0.7, sx = 1 - w * 0.07 - s.stretch * 0.22;
       let off = 0;
       if (s.mode === 'squeeze') { const q = 1 - s.wait / 0.6; sx *= 1 - q * 0.7; sy *= 1 - q * 0.6; off = q * 0.35; }
       const q = L.crevices[s.crev];
-      const yaw = Math.atan2(s.tv - s.v, s.tu - s.u);
+      // Facing where it goes; one that has noticed the visitor looks at them, the circle at each other.
+      const going = Math.hypot(s.tu - s.u, s.tv - s.v) > 0.06;
+      const want = s.mode === 'freeze' || s.mode === 'peek' || (s.mode === 'brave' && !going) ? Math.atan2(pv - s.v, pu - s.u)
+        : going ? Math.atan2(s.tv - s.v, s.tu - s.u)
+        : s.role === 'sit' && s.mode === 'calm' ? Math.atan2(L.circle.v - s.v, L.circle.u - s.u) : s.yaw;
+      s.yaw = lerpAngle(s.yaw, want, Math.min(1, dt * 6));
+      const yaw = s.yaw;
       let pulse = 1;
       if (s.role === 'sit' && s.mode === 'calm' && s.wait <= 0) {
         // Sitting together, pulsing in turn: the one "speaking" glows up.
@@ -361,15 +358,14 @@ export class Slimes {
         pulse = 0.75 + 0.25 * Math.sin(this.time * 2.4) + (s.seat % 4 === speaker ? 0.35 * Math.max(0, Math.sin(((this.time % 1.7) / 1.7) * Math.PI)) : 0);
         sy *= 1 + (pulse - 1) * 0.15;
       }
-      k = this.put(k, f, s.u - q.fu * off, s.v - q.fv * off, L.y, s.r, sx, sy, yaw, pal[s.col], s.glow * pulse);
-      if (s.carry) k = this.put(k, f, s.u, s.v, L.y + s.r * 1.25 * sy, 0.035, 1, 1, 0, pal[(s.col + 1) % 3], 1.2);
+      this.put(f, s.u - q.fu * off, s.v - q.fv * off, L.y, s.r, sx, sy, yaw, pal[s.col], s.glow * pulse, s.ph, moving ? 1 : 0.4, true);
+      if (s.carry) this.put(f, s.u, s.v, L.y + s.r * 1.3 * sy, 0.035, 1, 1, 0, pal[(s.col + 1) % 3], 1.2, 0, 0, false);
     }
-    for (const d of st.drops) if (d.life < 30 && k < MAX - 2) {
+    for (const d of st.drops) if (d.life < 30 && B.count < MAX - 2) {
       const w = Math.sin(d.life * 15) * 0.2;
-      k = this.put(k, f, d.u, d.v, L.y, d.r, 1 + w * 0.5, 0.6 - w * 0.3, Math.atan2(d.vv, d.vu), pal[d.col], 0.5);
+      this.put(f, d.u, d.v, L.y, d.r, 1 + w * 0.5, 0.6 - w * 0.3, Math.atan2(d.vv, d.vu), pal[d.col], 0.5, d.r * 40, 1, false);
     }
-    if (st.gift && !st.gift.taken && k < MAX - 1) k = this.put(k, f, st.gift.u, st.gift.v, L.y, 0.045, 1, 0.8, 0, [1, 0.95, 0.75], 1.3 + 0.2 * Math.sin(this.time * 3));
-    return k;
+    if (st.gift && !st.gift.taken) this.put(f, st.gift.u, st.gift.v, L.y, 0.045, 1, 0.8, 0, [1, 0.95, 0.75], 1.3 + 0.2 * Math.sin(this.time * 3), 0, 0, false);
   }
 
   /** Calm work: tend a garden, carry from the pile to the spiral or the row, gather, or sit. */
@@ -431,7 +427,7 @@ export class Slimes {
     return d - st < 0.04;
   }
 
-  private updateScouts(dt: number, p: THREE.Vector3, k: number): number {
+  private updateScouts(dt: number, p: THREE.Vector3): void {
     for (const sc of this.scouts.values()) {
       if (!sc.show) continue;
       const d = Math.hypot(sc.x - p.x, sc.z - p.z), dy = Math.abs(sc.y - p.y);
@@ -442,7 +438,7 @@ export class Slimes {
         if (d > 80 && sc.t > 240) { sc.mode = 'sit'; sc.t = 0; }
         continue;
       }
-      if (k >= MAX - 1) continue;
+      if (this.batch.count >= MAX - 1) continue;
       let x = sc.x, z = sc.z, sx = 1, sy = 1, glow = 0.6;
       if (sc.mode === 'flee') {
         // Away into the crack in a second, squeezing through.
@@ -454,30 +450,16 @@ export class Slimes {
         glow = 0.3;
         if (q >= 1) { sc.mode = 'gone'; sc.t = 0; continue; }
       } else { const w = Math.sin(sc.t * 1.5 + sc.ph) * 0.4; sy = 1 + w * 0.1; sx = 1 - w * 0.05; }
-      _m.compose(_p.set(x, sc.y, z), _q.setFromAxisAngle(_up, Math.atan2(sc.hx - sc.x, sc.hz - sc.z)), _s.set(sc.r * sx, sc.r * sy, sc.r * sx));
-      k = this.putM(k, sc.col, glow);
+      _m.compose(_p.set(x, sc.y, z), _q.setFromAxisAngle(_up, Math.atan2(sc.hx - sc.x, sc.hz - sc.z) + (sc.mode === 'flee' ? -HALF_PI : HALF_PI)), _s.set(sc.r * sx, sc.r * sy, sc.r * sx));
+      this.batch.put(_m, sc.col, glow, { seed: sc.ph, wobble: sc.mode === 'flee' ? 1 : 0.4, whole: true });
     }
-    return k;
   }
 
-  private put(k: number, f: Frame, u: number, v: number, y: number, r: number, sx: number, sy: number, yaw: number, col: [number, number, number], glow: number): number {
+  private put(f: Frame, u: number, v: number, y: number, r: number, sx: number, sy: number, yaw: number, col: [number, number, number], glow: number, seed: number, wobble: number, whole: boolean): void {
     const [x, z] = fw(f, u, v);
     const a = Math.atan2(f.nz, f.nx) + yaw;
     _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_up, -a), _s.set(r * sx, r * sy, r * sx));
-    return this.putM(k, col, glow);
-  }
-
-  private putM(k: number, col: [number, number, number], glow: number): number {
-    this.shell.setMatrixAt(k, _m);
-    _c.setRGB(col[0] * glow, col[1] * glow, col[2] * glow);
-    this.shell.setColorAt(k, _c);
-    // The core: smaller and brighter, low in the blob.
-    _m2.makeScale(0.6, 0.55, 0.6).setPosition(0, 0.12, 0);
-    _m3.multiplyMatrices(_m, _m2);
-    this.core.setMatrixAt(k, _m3);
-    _c.setRGB(Math.min(1, col[0] * glow * 1.1 + 0.08), Math.min(1, col[1] * glow * 1.1 + 0.08), Math.min(1, col[2] * glow * 1.1 + 0.08));
-    this.core.setColorAt(k, _c);
-    return k + 1;
+    this.batch.put(_m, col, glow, { seed, wobble, whole });
   }
 
   /** For tests/inspection: what the active colonies are doing. */
@@ -492,25 +474,7 @@ export class Slimes {
   }
 }
 
-const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4();
+/** The body faces +x: a heading atan2(dx, dz) is this much further round. */
+const HALF_PI = Math.PI / 2;
+const _m = new THREE.Matrix4();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
-const _c = new THREE.Color();
-
-/** A soft blob sitting on the ground (radius 1, height ~1.3): brighter on top, darker at the rim. */
-export function blobGeometry(): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, 16, 10);
-  const pos = g.getAttribute('position') as THREE.BufferAttribute;
-  const col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    // Flattened underneath, a slightly drooping belly.
-    const yy = y < 0 ? y * 0.25 : y * 0.95;
-    const bulge = 1 + (y < 0.2 ? 0.08 * (1 - Math.abs(y)) : 0);
-    pos.setXYZ(i, x * bulge, yy + 0.25, z * bulge);
-    const c = 0.45 + 0.55 * Math.max(0, y * 0.6 + 0.5 - Math.hypot(x, z) * 0.15);
-    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}

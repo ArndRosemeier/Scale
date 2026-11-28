@@ -15,7 +15,7 @@ import { hitch } from '../debug/HitchLog';
 import type { WorkerPool } from './WorkerPool';
 import type { FromWorker } from './protocol';
 import { FOREST_DETAIL, FOREST_KINDS, FOREST_STRIDE } from '../build/forest';
-import { treeModel, shrubModel, createBarkMaterial, createLeafMaterial, createFarTreeMaterial, applyVegetationShadow, batchCap, vegetationWarmup, type TreeModel, type TreeSpecies } from '../props/vegetation';
+import { treeModel, shrubModel, createBarkMaterial, sharedLeafMaterial, createFarTreeMaterial, applyVegetationShadow, batchCap, vegetationWarmup, type TreeModel, type TreeSpecies } from '../props/vegetation';
 import { TERRAIN_ROOT } from '../world/boundary';
 import type { Obstacle } from '../world/Collision';
 import { hash32, hashToFloat } from '../core/rng';
@@ -259,7 +259,7 @@ export class Countryside {
     else {
       const lk = K.species === 'shrub' ? 'shrub' : K.species;
       let lm = this.leafMats.get(lk);
-      if (!lm) { lm = createLeafMaterial(K.species === 'shrub' ? undefined : (K.species as TreeSpecies)); this.leafMats.set(lk, lm); }
+      if (!lm) { lm = sharedLeafMaterial(K.species === 'shrub' ? undefined : (K.species as TreeSpecies)); this.leafMats.set(lk, lm); }
       mk(m.wood, this.bark, tier === 's');
       mk(m.leaves, lm, tier === 's');
     }
@@ -375,7 +375,7 @@ export class Countryside {
   warmupObject(): THREE.Object3D {
     const leaf = (sp: TreeSpecies | 'shrub'): THREE.Material => {
       let lm = this.leafMats.get(sp);
-      if (!lm) { lm = createLeafMaterial(sp === 'shrub' ? undefined : sp); this.leafMats.set(sp, lm); }
+      if (!lm) { lm = sharedLeafMaterial(sp === 'shrub' ? undefined : sp); this.leafMats.set(sp, lm); }
       return lm;
     };
     const species = [...new Set(FOREST_KINDS.map((K) => K.species).filter((s) => s !== 'shrub'))] as TreeSpecies[];

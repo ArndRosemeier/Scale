@@ -48,6 +48,8 @@ interface Sign {
   res: number;
   /** A café's / restaurant's name board (drawn from the name atlas). */
   eat?: { key: number; name: string; kind: Eatery; palette: number };
+  /** A fixed board from the name atlas (a police station's): drawn with the name boards. */
+  board?: boolean;
 }
 
 interface Kiosk { cell: number; x: number; y: number; z: number; yaw: number; art: number; seed: number; broken: boolean }
@@ -202,6 +204,7 @@ export class Signs {
     const r1 = hashToFloat(h), r2 = hashToFloat(hash32(h + 1)), r3 = hashToFloat(hash32(h + 2));
     const wantFascia = d.shopfront && !d.eatery && !isArcade(d) && r1 < dens * 0.85;
     if (d.eatery) this.placeName(ref, h, out);
+    if (d.service) { this.placeService(ref, h, out); return; }
     const wantBlade = d.shopfront && d.floors >= 3 && r2 < dens * 0.3;
     const wantScreen = (district === 'downtown' || district === 'commercial') && d.floors >= 5 && r3 < dens * 0.25;
     if (!wantFascia && !wantBlade && !wantScreen) return;
@@ -277,6 +280,30 @@ export class Signs {
         }
       }
     }
+  }
+
+  /** A public service's board over its door (a police station's "POLICE"), on the ground-floor wall behind it. */
+  private placeService(ref: BuildingRef, h: number, out: Sign[]): void {
+    const d = ref.desc;
+    const L = this.ctx.destruction.layoutOnce(ref);
+    const g0 = L.panels.filter((p) => p.edge === d.front && p.floor === 0);
+    if (!g0.length) return;
+    const e0 = g0[0];
+    const ex = e0.bx - e0.ax, ez = e0.bz - e0.az, el = Math.hypot(ex, ez) || 1;
+    const ux = ex / el, uz = ez / el, nx = e0.nx, nz = e0.nz;
+    const ox = e0.ax - ux * e0.u0, oz = e0.az - uz * e0.u0;
+    let s0 = Infinity, s1 = -Infinity;
+    for (const p of g0) { s0 = Math.min(s0, p.u0); s1 = Math.max(s1, p.u0 + p.bayW); }
+    const hh = 0.7, w = Math.min(hh * 8, (s1 - s0) * 0.92);
+    if (w < 1.6) return;
+    const door = (L.door.x - ox) * ux + (L.door.z - oz) * uz;
+    const sc = Math.max(s0 + w / 2 + 0.05, Math.min(s1 - w / 2 - 0.05, door));
+    const x = ox + ux * sc + nx * 0.08, z = oz + uz * sc + nz * 0.08, y = e0.y1 - 0.18 - w / 16;
+    const elems = g0.filter((p) => p.u0 < sc + w / 2 && p.u0 + p.bayW > sc - w / 2).map((p) => p.e);
+    if (!elems.length) return;
+    _m.makeBasis(_p.set(nz, 0, -nx), _Y, _s.set(nx, 0, nz));
+    _m.scale(_s.set(w, w / 8, 1)).setPosition(x, y, z);
+    out.push({ cell: ref.cell.id, ref, elems, m: _m.clone(), x, y, z, rect: this.nameAtlas.service(), mode: SMode.Static, seed: hashToFloat(hash32(h + 41)), state: 1, res: 0, board: true });
   }
 
   /**
@@ -397,7 +424,7 @@ export class Signs {
     let n = 0;
     for (const { signs } of this.byCell.values()) for (const s of signs) {
       if (n >= max) return n;
-      if (s.state !== 1 || s.eat || Math.hypot(s.x - x, s.z - z) > r) continue;
+      if (s.state !== 1 || s.eat || s.board || Math.hypot(s.x - x, s.z - z) > r) continue;
       s.state = 0.5;
       this.glitched.push({ s, until: this.t + dur });
       this.dirty = true;
@@ -472,7 +499,7 @@ export class Signs {
       for (const s of list) {
         if (s.state === 0 || n >= CAP) continue;
         if (Math.abs(s.x - cp.x) > DRAW_R || Math.abs(s.z - cp.z) > DRAW_R) continue;
-        if (s.eat) { if (Math.abs(s.x - cp.x) < NAME_R && Math.abs(s.z - cp.z) < NAME_R) names.push({ s, d: Math.hypot(s.x - cp.x, s.z - cp.z) }); continue; }
+        if (s.eat || s.board) { if (Math.abs(s.x - cp.x) < NAME_R && Math.abs(s.z - cp.z) < NAME_R) names.push({ s, d: Math.hypot(s.x - cp.x, s.z - cp.z) }); continue; }
         this.mesh.setMatrixAt(n, s.m);
         this.aRect.setXYZW(n, s.rect[0], s.rect[1], s.rect[2], s.rect[3]);
         this.aSign.setXYZW(n, s.mode, s.seed, s.state, s.res);
@@ -498,8 +525,8 @@ export class Signs {
     let nn = 0;
     for (const { s, d } of names) {
       if (nn >= NAME_CAP) break;
-      const e = s.eat!;
-      const rect = (nn < NAME_SLOTS && d < 170 ? this.nameAtlas.named(e.key, e.name, e.kind, e.palette) : null) ?? s.rect;
+      const e = s.eat;
+      const rect = (e && nn < NAME_SLOTS && d < 170 ? this.nameAtlas.named(e.key, e.name, e.kind, e.palette) : null) ?? s.rect;
       this.names.setMatrixAt(nn, s.m);
       this.nRect.setXYZW(nn, rect[0], rect[1], rect[2], rect[3]);
       this.nSign.setXYZW(nn, s.mode, s.seed, s.state, s.res);
