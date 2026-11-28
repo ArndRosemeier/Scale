@@ -179,7 +179,7 @@ export class Defeat {
   // ------------------------------------------------------------------ the hospital
 
   private findHospital(x: number, z: number): Hospital {
-    const g = this.g, R = 900;
+    const g = this.g, R = 2000;
     const refs = g.world.buildingsIn(x - R, z - R, x + R, z + R);
     const seen = new Set<BuildingRef>();
     const list: BuildingRef[] = [], cand: HospitalCandidate[] = [];
@@ -188,7 +188,7 @@ export class Defeat {
       seen.add(b);
       const bb = b.bounds;
       list.push(b);
-      cand.push({ id: b.cell.id * 4096 + b.index, x: (bb[0] + bb[2]) / 2, z: (bb[1] + bb[3]) / 2, base: b.base, top: b.top, area: Math.abs(polyArea(b.poly)), use: b.desc.use, roof: b.desc.roof, alive: b.alive, hospital: b.desc.service === 'hospital' });
+      cand.push({ id: b.cell.id * 4096 + b.index, x: (bb[0] + bb[2]) / 2, z: (bb[1] + bb[3]) / 2, base: b.base, top: b.top, area: Math.abs(polyArea(b.poly)), use: b.desc.use, roof: b.desc.roof, alive: b.alive, hospital: b.desc.service === 'hospital', shop: !!b.desc.shopfront || !!b.desc.eatery || b.desc.use === 'retail' });
     }
     const i = pickHospital(cand, x, z, g.settings.seed);
     if (i < 0) {

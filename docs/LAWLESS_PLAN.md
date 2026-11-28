@@ -91,7 +91,7 @@ A zone of seven blocks is about 25 stopped crimes.
    posted out of sight; they are hideout guards, `CrimeSystem.postGuards`), two or three at the
    edge, one more per ring. They square up at 16 m and fight. A crew the hero beats counts as a
    crime stopped in that block, and its drum stays empty for ten game hours.
-   Second part (v0.332): **lookouts, lieutenants, the boss.** A lone lookout stands in the walking
+   Second part (v0.333): **lookouts, lieutenants, the boss.** A lone lookout stands in the walking
    gap of the barricade nearest the hero (`dressing` `gates`); when it sees the hero the crews are
    warned for 150 s (one more crew at once, one more member each). An inner block is not freed
    while its lieutenant stands: its grip stops at 0.05 until the lieutenant's crew, posted at a fire
