@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.331 — 2026-11-28
+
+- **Real palm trees** indoors, in the malls, the airport and the botanical garden's palm house. Each has a slim, ringed trunk that bends a little and a crown of arching, drooping fronds with narrow leaflets. Before, it was a pole with a few flat green boards on top.
+- A smaller crowd in the malls, so the frame rate holds up: not every counter is staffed, and there are a few fewer shoppers (about 60 people at the busiest time instead of 90). The information desk is always staffed first.
+
 ## 0.330 — 2026-11-28
 
 - **Life in the mall.** Malls now have a second floor: another ring of shops upstairs, reached by a pair of escalators from the concourse onto a bridge across it. Galleries with glass rails run round the open middle, so you can look down on the fountain and the palms.

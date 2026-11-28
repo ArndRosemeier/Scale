@@ -13,6 +13,46 @@ const leaves = () => mat(GREEN_ROOF, [0.55, 0.85, 0.5]);
 const bark = () => mat(PLASTER, [0.45, 0.35, 0.25]);
 
 /**
+ * A feather palm H tall: a slim trunk bending a little as it rises, ringed, a tuft at its head and
+ * nine to twelve fronds arching out and drooping, each a stem with narrow leaflets either side
+ * (thin blades, swept forward, longest at the middle of the frond).
+ */
+function palm(k: Kit, y: number, H: number, r: Rng): void {
+  const lean = r.range(0, Math.PI * 2), bend = r.range(0.15, 0.6), lu = Math.cos(lean), lv = Math.sin(lean);
+  const at = (t: number): [number, number, number] => [lu * bend * t * t, lv * bend * t * t, y + H * t];
+  const trunk = mat(PLASTER, [0.55, 0.45, 0.33]), ring = mat(PLASTER, [0.4, 0.31, 0.22]);
+  const N = 6;
+  for (let i = 0; i < N; i++) {
+    const [u0, v0, y0] = at(i / N), [u1, v1, y1] = at((i + 1) / N);
+    k.strut(u0, v0, y0, u1, v1, y1, 0.2 - (0.07 * i) / N, trunk, { ...D, solid: i < 2, seg: 8 });
+  }
+  // Rings of old leaf bases up the trunk.
+  for (let t = 0.12; t < 0.95; t += 0.11) { const [u0, v0, y0] = at(t); k.cyl(u0, v0, 0.2 - 0.07 * t + 0.02, 0.2 - 0.07 * t + 0.02, y0, y0 + 0.05, ring, { ...D, seg: 8 }); }
+  const [cu, cv, cy] = at(1);
+  const green = r.pick<[number, number, number]>([[0.42, 0.72, 0.32], [0.38, 0.66, 0.3], [0.48, 0.76, 0.36]]);
+  const leaf = mat(GREEN_ROOF, green), stem = mat(GREEN_ROOF, [green[0] * 0.8, green[1] * 0.75, green[2] * 0.6]);
+  k.dome(cu, cv, 0.3, 0.3, cy - 0.35, cy + 0.2, stem, D);
+  const n = r.int(9, 12), L = Math.min(3.0, H * 0.55), S = 13;
+  for (let f = 0; f < n; f++) {
+    const a = (f / n) * Math.PI * 2 + r.range(-0.15, 0.15), ca = Math.cos(a), sa = Math.sin(a);
+    // (The young fronds stand up, the old ones hang.)
+    const e0 = f % 3 === 0 ? r.range(0.8, 1.1) : r.range(0.25, 0.6), fl = L * r.range(0.85, 1.1);
+    let x = 0, yy = cy, th = e0;
+    for (let i = 1; i <= S; i++) {
+      const t = i / S, step = fl / S, x1 = x + Math.cos(th) * step, y1 = yy + Math.sin(th) * step;
+      k.strut(cu + ca * x, cv + sa * x, yy, cu + ca * x1, cv + sa * x1, y1, 0.03 * (1 - t * 0.6), stem, { ...D, seg: 4 });
+      // Leaflets either side of this stretch.
+      const ll = 0.18 + 0.75 * Math.sin(Math.PI * Math.min(0.97, t * 0.9 + 0.08)), drop = ll * 0.4;
+      for (const sd of [-1, 1]) {
+        const ya = a + sd * (Math.PI / 2 - 0.5);
+        k.prism(cu + ca * x1, cv + sa * x1, [0, y1 - 0.03, ll * 0.5, y1 - drop * 0.45 - 0.03, ll, y1 - drop, ll * 0.5, y1 - drop * 0.45 + 0.01, 0, y1], 0.05, leaf, { ...D, rot: ya });
+      }
+      x = x1; yy = y1; th -= (e0 + 0.7) / S;
+    }
+  }
+}
+
+/**
  * `h`: the piece's height where it varies (plants). Glass stands half a centimetre above what it
  * rests on: a see-through bottom level with the top beneath fights it for every pixel (flicker).
  */
@@ -104,19 +144,7 @@ export function buildProp(k: Kit, name: PropName, u: number, v: number, y: numbe
         k.box(0, 0, 0.6, 0.25, y, y + 1.9, T.trim, DS);
         for (const t of [0.5, 1.0, 1.5]) k.box(0, -0.26, 0.55, 0.01, y + t, y + t + 0.04, T.glow, D);
         break;
-      case 'palm': { // A slender trunk, fronds drooping round its head.
-        const H = h || 5, lean = r.range(-0.4, 0.4), tu = lean, tv = r.range(-0.3, 0.3);
-        k.strut(0, 0, y, tu, tv, y + H, 0.18, bark(), { ...D, solid: true });
-        const n = r.int(7, 9), L = Math.min(2.6, H * 0.45);
-        for (let i = 0; i < n; i++) {
-          // Each frond arches out and droops: two thin blades.
-          const a = (i / n) * Math.PI * 2 + r.range(-0.2, 0.2), c = Math.cos(a), sn = Math.sin(a);
-          k.beam(tu, tv, y + H, tu + c * L * 0.5, tv + sn * L * 0.5, y + H + 0.15, 0.2, leaves(), D);
-          k.beam(tu + c * L * 0.5, tv + sn * L * 0.5, y + H + 0.15, tu + c * L, tv + sn * L, y + H - L * 0.5, 0.16, leaves(), D);
-        }
-        k.dome(tu, tv, 0.35, 0.35, y + H - 0.3, y + H + 0.25, leaves(), D);
-        break;
-      }
+      case 'palm': palm(k, y, h || 5, r); break;
       case 'tree': { // A broadleaf: a trunk and a round crown.
         const H = h || 4, cr = Math.min(1.4, H * 0.3);
         k.cyl(0, 0, 0.16, 0.12, y, y + H - cr, bark(), { ...DS, seg: 8 });

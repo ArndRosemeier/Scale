@@ -59,7 +59,7 @@ export const HALL_HOURS = {
   cathedral: { open: [7, 21], priest: [7, 20], services: [[9, 10], [18, 19]] as [number, number][], pews: 0.45, visitors: 14, praying: 4 },
   // A shopping mall: staff a little before and after the doors, shoppers through the day (busiest
   // at lunch and after work), a guard at the information desk at night.
-  mall: { open: [9, 20], staff: [8.5, 20.5], visitors: 36, share: 0.16, asking: 0.3 },
+  mall: { open: [9, 20], staff: [8.5, 20.5], visitors: 28, clerks: 18, share: 0.16, asking: 0.3 },
   townhall: { open: [8, 18], mayor: [9, 17], sessions: [[10, 12], [14, 16]] as [number, number][], weddings: [[11, 12], [13, 14], [15, 16]] as [number, number][], visitors: 9, waiting: 0.35, asking: 0.6, council: 0.75, guests: 0.65 },
 };
 
@@ -239,7 +239,8 @@ export class LandmarkCrowds {
     if (this.d.standing && this.d.standing(h.index) < 0.85) return w;
     if (h.mall) {
       const M = HALL_HOURS.mall;
-      if (hourIn(hr, M.staff)) w.set('clerk', count('clerk'));
+      // (Not every counter is staffed: people are what costs most to draw, so the mall keeps to a few dozen.)
+      if (hourIn(hr, M.staff)) w.set('clerk', Math.min(M.clerks, count('clerk')));
       if (hourIn(hr, M.open)) {
         const busy = hr < 11 ? 0.45 : hr < 12 ? 0.7 : hr < 14 ? 1 : hr < 17 ? 0.75 : hr < 19 ? 1 : 0.5;
         w.set('visitor', Math.round(Math.min(M.visitors, count('visitor') * M.share) * busy));
@@ -365,6 +366,8 @@ export class LandmarkCrowds {
     // The priest at a service: behind the altar (the first priest spot); the porter: the desk.
     if (role === 'priest' && HALL_HOURS.cathedral.services.some((s) => hourIn(this.hour, s)) && free.includes(S.findIndex((s) => s.who === 'priest'))) return S.findIndex((s) => s.who === 'priest');
     if (role === 'porter') return free.includes(h.desk) ? h.desk : -1;
+    // The mall's information desk is staffed first.
+    if (role === 'clerk' && h.mall && free.includes(h.desk)) return h.desk;
     // Visitors mostly stand and look (a pew now and then).
     if (role === 'visitor' && h.church) {
       const look = free.filter((i) => S[i].who === 'visitor');
@@ -373,7 +376,7 @@ export class LandmarkCrowds {
     // Shoppers sit down now and then (a café, a bench): a few seats among hundreds of things to look at.
     if (role === 'visitor' && h.mall) {
       const seats = free.filter((i) => S[i].sit), look = free.filter((i) => !S[i].sit);
-      const pick = seats.length && (!look.length || hashToFloat(hash32(key + 5)) < 0.3) ? seats : look;
+      const pick = seats.length && (!look.length || hashToFloat(hash32(key + 5)) < 0.4) ? seats : look;
       return pick[hash32(key) % pick.length];
     }
     return free[hash32(key) % free.length];

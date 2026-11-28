@@ -3981,7 +3981,8 @@ section('people in the landmarks', async () => {
     const walking = ours().filter((a) => a.state === PState.Walk).length, seated = ours().filter((a) => a.state === PState.Sit).length;
     // (In the mall some are upstairs: up the escalators to the galleries' shops.)
     const upstairs = ours().filter((a) => a.y > lm.base + 3).length, up = lm.kind !== 'mall' || upstairs >= 5;
-    check(count >= 15 && staff && wall === 0 && lost === 0 && seated > 3 && up, `landmark people: the ${lm.kind} at ${Math.floor(hour)}:30 (${count} people: ${Object.entries(r).map(([k, v]) => `${v} ${k}`).join(', ')}; ${seated} seated, ${walking} walking${lm.kind === 'mall' ? `, ${upstairs} upstairs` : ''}; ${wall} of ${n} samples in a wall, ${lost} off the floor)`);
+    // (The mall's crowd is smaller and keeps moving between shops: fewer sitting at any moment.)
+    check(count >= 15 && staff && wall === 0 && lost === 0 && seated >= (lm.kind === 'mall' ? 2 : 4) && up, `landmark people: the ${lm.kind} at ${Math.floor(hour)}:30 (${count} people: ${Object.entries(r).map(([k, v]) => `${v} ${k}`).join(', ')}; ${seated} seated, ${walking} walking${lm.kind === 'mall' ? `, ${upstairs} upstairs` : ''}; ${wall} of ${n} samples in a wall, ${lost} off the floor)`);
     // A blast nearby: everyone runs out (and away down the street: here they just vanish at the steps).
     for (const a of ours()) a.fear = 1.2;
     // (The mall is big, with shops upstairs: the far ones are a hundred metres from the door.)
