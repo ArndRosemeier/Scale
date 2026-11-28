@@ -314,6 +314,16 @@ const SECTIONS: [string, Btn[]][] = [
     { label: 'Plan a boss job (cased first)', run: (_g, d) => call(d, 'gm.plan', 'syndicate') },
     { label: 'Signs', run: (_g, d) => call(d, 'gm.signs') },
   ]],
+  ['Lawless district', [
+    { label: 'Status', run: (_g, d) => call(d, 'lawless.status') },
+    { label: 'Go to its edge', run: (_g, d) => call(d, 'lawless.go', 0) },
+    { label: 'Go deep in', run: (_g, d) => call(d, 'lawless.go', 1) },
+    { label: 'Go to its heart', run: (_g, d) => call(d, 'lawless.go', 2) },
+    { label: 'Stop a crime in this block', run: (_g, d) => call(d, 'lawless.stop') },
+    { label: 'Free all but the heart', run: (_g, d) => call(d, 'lawless.free') },
+    { label: 'Free all of it', run: (_g, d) => call(d, 'lawless.free', true) },
+    { label: 'All theirs again', run: (_g, d) => call(d, 'lawless.reset') },
+  ]],
   ['Supervillains', [
     { label: 'Status', run: (_g, d) => call(d, 'villains.status') },
     { label: 'Rise one (as the city has it)', run: (_g, d) => call(d, 'villains.rise') },

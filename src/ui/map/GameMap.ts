@@ -117,6 +117,8 @@ export class GameMap {
 
   /** Neighbourhoods (game/news): named on the full map with the crime layer, coloured by their live crime index. */
   hoods: { x: number; z: number; name: string; index: number }[] = [];
+  /** The lawless district's label (game/lawless), drawn with the neighbourhood names; null: none (any more). */
+  lawlessLabel: { x: number; z: number; name: string } | null = null;
   /** The hover line for a point of the city (its neighbourhood, crime level, police), with the crime layer. */
   hoodInfo: ((x: number, z: number) => string | null) | null = null;
 
@@ -731,6 +733,20 @@ export class GameMap {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const placed: number[] = [];
+    // The lawless district first (the names give way to it): white on dark red.
+    if (this.lawlessLabel) {
+      const L = this.lawlessLabel, x = ox + L.x * s, y = oy + L.z * s;
+      const name = L.name.toUpperCase(), w = g.measureText(name).width + 14;
+      if (!(x < -60 || y < -20 || x > W + 60 || y > H + 20)) {
+        placed.push(x - w / 2, y - 10, x + w / 2, y + 10);
+        g.fillStyle = 'rgba(120,16,20,0.92)';
+        g.beginPath();
+        g.roundRect(x - w / 2, y - 10, w, 20, 4);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.fillText(name, x, y + 0.5);
+      }
+    }
     for (const h of this.hoods) {
       const x = ox + h.x * s, y = oy + h.z * s;
       if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue;

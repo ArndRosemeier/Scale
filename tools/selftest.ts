@@ -4477,6 +4477,96 @@ section('city pulse', async () => {
   console.log(`news: ${H1.list.length} neighbourhoods, ${off} off-screen crimes in 600 ticks (${stopped} stopped), start block index ${base[start].toFixed(2)}, in ${(performance.now() - t0).toFixed(0)} ms`);
 });
 
+// The lawless district (src/game/lawless/zone.ts, docs/LAWLESS_PLAN.md): one rough part of every
+// city the police have given up, the hero's start beside it, rings toward its heart, the grip the
+// hero's work loosens block by block, and the ruling group's hold in the turf map.
+section('lawless district', async () => {
+  const { crimeIndex } = await import('../src/game/crime/CrimeIndex');
+  const { planFactions, HOLD } = await import('../src/game/factions/Factions');
+  const { CITY_GROUPS } = await import('../src/game/factions/archetypes');
+  const { pickZone, startBeside, Grip, LAWLESS, rulerOf, ruleZone, seededHold } = await import('../src/game/lawless/zone');
+  const { headline, gossip, localRemark, storyKind } = await import('../src/game/news/headlines');
+  let cities = 0;
+  for (const [seed, size] of [[42, 0.4], [3, 0.5], [1, 0.1], [10, 0.2], [7, 0.7]] as const) {
+    const macro = buildMacroPlan(new Terrain(makeProfile({ seed, size })));
+    const base = crimeIndex(macro, seed), H = planHoods(macro, seed);
+    const Z = pickZone(macro, H, base, seed), Z2 = pickZone(macro, planHoods(macro, seed), base, seed);
+    const tag = `lawless (seed ${seed}, size ${size})`;
+    check(!!Z && !!Z2 && Z.cells.join() === Z2.cells.join() && Z.ring.join() === Z2.ring.join() && Z.core === Z2.core, `${tag}: the same district every time`);
+    if (!Z) continue;
+    cities++;
+    const land = macro.cells.filter((c) => c.district !== 'water').length;
+    const inZ = new Set(Z.cells);
+    check(Z.cells.length >= LAWLESS.minCells && Z.cells.length <= LAWLESS.size[1] && Z.cells.length <= Math.max(LAWLESS.minCells, land / 4), `${tag}: ${Z.name}, ${Z.cells.length} of ${land} blocks`);
+    check(Z.cells.every((i) => macro.cells[i].district !== 'water' && macro.cells[i].district !== 'park'), `${tag}: built-up land only`);
+    // One piece: every block reached from the core over shared streets.
+    const seen = new Set([Z.core]);
+    for (let q = [Z.core]; q.length;) { const i = q.pop()!; for (const n of H.near[i]) if (inZ.has(n) && !seen.has(n)) { seen.add(n); q.push(n); } }
+    check(seen.size === Z.cells.length, `${tag}: the district is one piece`);
+    const rings = [0, 1, 2].map((r) => Z.cells.filter((i) => Z.ring[i] === r).length);
+    check(rings[2] === 1 && Z.ring[Z.core] === 2 && rings[0] >= 1 && rings[0] + rings[1] + 1 === Z.cells.length && macro.cells.every((_, i) => inZ.has(i) === (Z.ring[i] >= 0)), `${tag}: an edge, an inner ring and one heart (${rings.join('/')})`);
+    const mean = (l: number[]) => l.reduce((s2, i) => s2 + base[i], 0) / Math.max(1, l.length);
+    const all = macro.cells.map((_, i) => i).filter((i) => base[i] > 0);
+    check(mean(Z.cells) > mean(all) + 0.05, `${tag}: it is one of the roughest parts of town (index ${mean(Z.cells).toFixed(2)} vs ${mean(all).toFixed(2)})`);
+    check(Z.border.length > 0 && Z.border.every((i) => !inZ.has(i) && H.near[i].some((n) => inZ.has(n))), `${tag}: free blocks border it`);
+    const F = planFactions(macro, seed, base, CITY_GROUPS);
+    const start = startBeside(macro, Z, base, (i) => F.holder[i] >= 0);
+    check(start >= 0 && !inZ.has(start) && H.near[start].some((n) => inZ.has(n)) && macro.cells[start].district !== 'water', `${tag}: a new hero starts in a free block that shares a street with it (${start >= 0 ? macro.cells[start].district : 'none'})`);
+    // The ruling group holds it all; freed blocks are lost for good.
+    const ruler = rulerOf(F, Z), seeded = seededHold(F, ruler);
+    const G = new Grip(Z);
+    ruleZone(F, Z, ruler, seeded, (i) => G.held(i), true);
+    check(ruler >= 0 && Z.cells.every((i) => F.holder[i] >= 0 && F.influence[ruler][i] >= HOLD + 0.25 && F.base[ruler][i] === F.influence[ruler][i]), `${tag}: a group rules every block of it (${F.factions[ruler]?.name})`);
+    check(Z.cells.every((i) => G.held(i) && G.floor(i) === LAWLESS.floor[Z.ring[i]]) && G.floor(start) === 0 && !G.held(start) && !G.held(-1), `${tag}: lawless blocks keep a high crime index, harder toward the heart`);
+    // Taking it back: the edge first, the heart last.
+    const edge = Z.cells.filter((i) => Z.ring[i] === 0), inner = Z.cells.filter((i) => Z.ring[i] === 1);
+    check(G.stopped(Z.core) === 'closed' && (inner.length === 0 || G.stopped(inner[0]) === 'closed') && G.grip[Z.core] === 1, `${tag}: the heart and the inner blocks do not give while the edge is theirs`);
+    check(G.stopped(start) === 'none', `${tag}: a crime stopped outside changes nothing`);
+    let stops = 0;
+    const free = (i: number) => { for (let k = 0; k < 20 && G.held(i); k++) { G.stopped(i); stops++; } };
+    const first = edge[0];
+    check(G.stopped(first) === 'loosened' && G.grip[first] < 1, `${tag}: stopping a crime loosens an edge block`);
+    stops++;
+    const before = G.grip[first];
+    G.escaped(first); G.drift(3);
+    check(G.grip[first] > before && G.grip[first] <= 1, `${tag}: crimes that come off and time tighten it again`);
+    free(first);
+    check(!G.held(first) && G.floor(first) === 0 && G.freed === 1, `${tag}: an edge block falls after a few stopped crimes`);
+    G.drift(500); G.escaped(first);
+    check(!G.held(first), `${tag}: a freed block stays free`);
+    for (const i of edge) free(i);
+    check(inner.every((i) => G.open(i)) && !G.open(Z.core) === (inner.length > 0), `${tag}: with the edge free the inner blocks open`);
+    for (const i of inner) free(i);
+    check(G.left === 1 && G.open(Z.core), `${tag}: the heart opens last`);
+    const saved = JSON.parse(JSON.stringify(G.save()));
+    const G2 = new Grip(Z); G2.restore(saved);
+    check(G2.grip.every((v, i) => Math.abs(v - G.grip[i]) < 0.002), `${tag}: the grip survives a save`);
+    G2.restore({ grip: [[-3, 0], 'junk', [start, 0], [Z.core, 'x'], null] });
+    check(Z.cells.every((i) => G2.grip[i] === 1) && G2.grip[start] === 0, `${tag}: a damaged save loads as all theirs`);
+    free(Z.core);
+    check(G.done && G.left === 0 && stops >= Z.cells.length * 3 && stops <= Z.cells.length * 6, `${tag}: free for good after ${stops} stopped crimes`);
+    ruleZone(F, Z, ruler, seeded, (i) => G.held(i), false);
+    check(Z.cells.every((i) => F.influence[ruler][i] <= 0.101 && F.base[ruler][i] <= 0.101 && F.holder[i] !== ruler), `${tag}: the ruling group has lost every freed block for good`);
+  }
+  check(cities >= 4, `lawless: cities of every size have a district (${cities} of 5)`);
+  // A city too small to spare one.
+  const tiny = buildMacroPlan(new Terrain(makeProfile({ seed: 5, size: 0.05 })));
+  const tz = pickZone(tiny, planHoods(tiny, 5), crimeIndex(tiny, 5), 5);
+  check(tz === null || tz.cells.length <= Math.max(3, tiny.cells.filter((c) => c.district !== 'water').length / 4), 'lawless: a tiny city keeps most of its streets');
+  let bad = 0;
+  for (const end of ['hero', 'none'] as const) {
+    const it = { what: 'freed' as const, hood: 'Ashville', end, t: 30 };
+    for (const txt of [headline(it), gossip(it, 33, 0.3), gossip(it, 60, 0.9)]) if (/[{}]|undefined/.test(txt) || !txt.includes('Ashville')) bad++;
+    if (storyKind(it) !== 'hero') bad++;
+  }
+  check(bad === 0 && localRemark('safe', 0.3, true) !== localRemark('safe', 0.3), 'lawless: the news and the people there have words for it');
+  // The rules that keep the police out are asked in one place each.
+  const read = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8');
+  check(/presenceAt\(x: number, z: number\): number \{ return this\.lawless\.heldAt\(x, z\) \? 0 :/.test(read('news/CityNews.ts')), 'lawless: no police presence in a lawless block (CityNews.presenceAt)');
+  check(/noGo: \(x, z\) => g\.city\.lawless\.heldAt/.test(read('crime/CrimeSystem.ts')) && (read('crime/Police.ts').match(/noGo\?\.\(/g) ?? []).length >= 4, 'lawless: the police drop calls from there and let a wanted hero go (Police noGo)');
+  check(/if \(!H\.lawless\?\.\(e\.x, e\.z\)\) this\.heat \+= heat/.test(read('crime/Justice.ts')), 'lawless: no heat for what happens there (Justice)');
+});
+
 // Screen overlays (health tags, target brackets, speech bubbles): one projection for all of them,
 // right in front of and behind the camera with either depth convention (src/render/screen.ts).
 section('screen overlays', async () => {

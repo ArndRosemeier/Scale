@@ -206,6 +206,8 @@ export class CrimeSystem {
     this.index = g.city.live.live;
     g.map.world.crimeIndex = this.index;
     this.factions = planFactions(g.macro, seed, g.city.base, CITY_GROUPS, g.relations);
+    // The lawless district's ruling group holds its blocks (game/lawless).
+    g.city.lawless.bindTurf(this.factions);
     this.hideouts = planHideouts(this.factions);
     this.bosses = planBosses(this.factions, seed);
     this.notoriety = this.factions.factions.map(() => 0);
@@ -239,6 +241,7 @@ export class CrimeSystem {
     const self = this;
     this.police = new Police({
       get time() { return self.time; },
+      noGo: (x, z) => g.city.lawless.heldAt(x, z),
       player: this.view,
       traffic: g.traffic,
       combat: this.combat,
@@ -273,6 +276,7 @@ export class CrimeSystem {
       player: this.view,
       witnesses: (x, z, r, except) => this.witnesses(x, z, r, except),
       officersNear: (x, z, r) => this.officersNear(x, z, r),
+      lawless: (x, z) => g.city.lawless.heldAt(x, z),
       karma: (n, reason) => g.progress.addKarma(n, reason),
       rep: (d, reason) => this.rep.add(d, reason),
       repValue: () => this.rep.value,
@@ -395,6 +399,8 @@ export class CrimeSystem {
       combat: this.combat,
       hurtPlayer: (d, k, fx, fz, fy) => this.hurtPlayer(d, k, fx, fz, fy),
       callPolice: (c, delay) => {
+        // Nobody calls from the lawless district, and nobody would come.
+        if (g.city.lawless.heldAt(c.x, c.z)) return;
         this.police.call(c, delay * responseFactor(g.city.presenceAt(c.x, c.z)));
         const f = this.factionOf(c);
         this.radio?.call(c, KINDS[c.kind].stopped, f ? `${f.emblem} ${f.name}` : null, f?.id ?? -1);

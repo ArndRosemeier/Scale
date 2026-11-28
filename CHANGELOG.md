@@ -2,6 +2,14 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.314 — 2026-11-28
+
+- **Every city now has a lawless district.** One rough part of town has fallen out of the law's hands: no patrol cars, nobody on the beat, and nobody answers a call from there. Its streets belong to one of the city's gangs, and crime gets thicker toward its heart. The map shows it dark red and hatched, and walking in tells you where you are.
+- **You can take it back, block by block.** Every crime you stop inside loosens the crews' hold on that block; after a few it is free for good, the police return and the city hears about it. The edge blocks give first, then the ones behind them, and the heart only when everything around it is free. The tracker (J) follows how much is left. Blocks you leave half done tighten again.
+- **New heroes start right beside it**, on a calm street across the road from its edge, so there is something to do from the first minute. Games in progress keep their place and get the district too.
+- **The police do not follow you in.** A wanted hero can lie low there until the heat dies down, and what you do inside brings no police, though people who see it still judge you.
+- This is the first step. The look of the place (barricades, wrecks, boarded shops), crews that go for you on sight, and a boss in the heart come next (`docs/LAWLESS_PLAN.md`).
+
 ## 0.313 — 2026-11-28
 
 - **A pocket.** Small things you pick up no longer ride in your arms. Stolen goods taken off criminals (a handbag, a wallet, a cash bag, an envelope of money), a wallet someone lost and the second shard now go into your pocket: a short row of icons above the energy bar, empty most of the time. Click or tap an icon, or press **I**, to see what a thing is and where it goes; **I** again steps to the next thing.

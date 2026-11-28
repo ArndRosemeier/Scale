@@ -115,7 +115,8 @@ import { Tracker } from '../ui/Tracker';
 import { CrimeSystem } from './crime/CrimeSystem';
 import { CityNews } from './news/CityNews';
 import { crimeIndex } from './crime/CrimeIndex';
-import { safeStart } from './news/pulse';
+import { safeStart, planHoods } from './news/pulse';
+import { pickZone, startBeside } from './lawless/zone';
 import { planFactions } from './factions/Factions';
 import { CITY_GROUPS } from './factions/archetypes';
 import { StreetLife } from './street/StreetLife';
@@ -423,18 +424,23 @@ export class Game {
       this.destruction.landmarks = new LandmarkWrecks(this.streamer.wrecks, this.destruction, this.debris, this.dust, this.terrain, landmarks, tex.facade);
       this.renderer.scene.add(this.destruction.landmarks.group);
     }
-    // Start in the calmest neighbourhood near the centre (game/news: a very low crime index), or at
-    // a loaded save's spot, at street level.
+    // Start on a calm street right beside the lawless district (game/lawless: something to do from
+    // the first minute; a city without one: the calmest neighbourhood near the centre), or at a
+    // loaded save's spot, at street level.
     if (!this.startAt && !this.pendingSave) {
       const idx = crimeIndex(macro, this.settings.seed);
       const F = planFactions(macro, this.settings.seed, idx, CITY_GROUPS);
-      const cell = safeStart(macro, idx, (i) => F.holder[i] >= 0);
+      const zone = pickZone(macro, planHoods(macro, this.settings.seed), idx, this.settings.seed);
+      const beside = zone ? startBeside(macro, zone, idx, (i) => F.holder[i] >= 0) : -1;
+      const cell = beside >= 0 ? beside : safeStart(macro, idx, (i) => F.holder[i] >= 0);
+      // Toward the district (its edge is across the road), else toward the city centre.
+      const to = beside >= 0 && zone ? { x: zone.x, z: zone.z } : macro.centres[0];
       if (cell >= 0) {
         const mc = macro.cells[cell];
         // A corner of the block (on the arterial), a little in toward its middle.
         let bx = mc.poly[0], bz = mc.poly[1], bd = Infinity;
         for (let k = 0; k < mc.poly.length; k += 2) {
-          const d = Math.hypot(mc.poly[k] - macro.centres[0].x, mc.poly[k + 1] - macro.centres[0].z);
+          const d = Math.hypot(mc.poly[k] - to.x, mc.poly[k + 1] - to.z);
           if (d < bd) { bd = d; bx = mc.poly[k]; bz = mc.poly[k + 1]; }
         }
         const dx = mc.centroid[0] - bx, dz = mc.centroid[1] - bz, dl = Math.hypot(dx, dz) || 1;

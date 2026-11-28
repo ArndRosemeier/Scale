@@ -136,6 +136,8 @@ export class MapWorld {
   cellsKnown = 0;
   /** Street-crime index per cell (0..1, game/crime/CrimeIndex), set by the crime layer. */
   crimeIndex: Float32Array | null = null;
+  /** The lawless district (game/lawless): per macro cell 0, or its ring + 1 while the crews hold it. Drawn with the crime layer. */
+  lawless: Uint8Array | null = null;
   /** Villain group turf, set by the crime layer. */
   turf: MapTurf | null = null;
   /** Landmark footprints (map category, outline, bounds), drawn at every zoom. */
@@ -707,6 +709,30 @@ function drawTile(g: CanvasRenderingContext2D, w: MapWorld, layers: MapLayers, x
     g.lineWidth = px(wp);
     g.stroke();
     g.lineCap = 'round';
+  }
+
+  // The lawless district: its blocks dark red and hatched, darker toward its heart (over the
+  // streets and buildings: it has to read at every zoom).
+  if (layers.crime && w.lawless) {
+    const L = w.lawless;
+    for (const r of [1, 2, 3]) {
+      const p = new Path2D();
+      let any = false;
+      for (const i of cellVis) if (L[i] === r) { addPoly(p, macro.cells[i].poly, true); any = true; }
+      if (!any) continue;
+      g.fillStyle = `rgba(120,14,18,${0.2 + 0.08 * r})`;
+      g.fill(p);
+      // Hatching on world diagonals (x - z = n × step), so it runs on from tile to tile.
+      g.save();
+      g.clip(p);
+      const step = Math.max(14, px(7));
+      g.strokeStyle = `rgba(70,6,10,${0.22 + 0.07 * r})`;
+      g.lineWidth = step * 0.16;
+      g.beginPath();
+      for (let n = Math.floor((bx0 - bz1) / step); n * step <= bx1 - bz0; n++) { g.moveTo(n * step + bz0, bz0); g.lineTo(n * step + bz1, bz1); }
+      g.stroke();
+      g.restore();
+    }
   }
 
   // Turf borders: dashed lines in the group's colour along the arterials where its turf ends
