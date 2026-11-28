@@ -79,6 +79,31 @@ export interface LandmarkWreckData {
   glassMat: THREE.Material | null;
 }
 
+/** A loaded cell stays until the budget is passed by this much. */
+const BUDGET_SLACK = 1.1;
+
+/**
+ * How many of the wanted cells (nearest first) fit the memory budget. At least five always do.
+ *
+ * A cell not yet loaded is counted with a guess (what it weighed last time, else the average).
+ * When the last cell that fits turned out heavier than the guess, it was over the budget once
+ * loaded, was unloaded three seconds later, fitted again by the guess, was loaded again: one
+ * build and one unload every few seconds with the hero standing still. So an unloaded cell is
+ * remembered at its real weight, and a cell already held (loaded or on its way) may pass the
+ * budget by BUDGET_SLACK before it goes, which also covers what a loaded cell gains later
+ * (rubble, slabs) and a drifting average.
+ */
+export function cellsInBudget(n: number, cell: (i: number) => { bytes: number; held: boolean }, budget: number): number {
+  let acc = 0, keep = 0;
+  for (let i = 0; i < n; i++) {
+    const c = cell(i);
+    acc += c.bytes;
+    if (acc > (c.held ? budget * BUDGET_SLACK : budget) && keep > 4) break;
+    keep++;
+  }
+  return keep;
+}
+
 export class CityStreamer {
   readonly root = new THREE.Group();
   readonly cells = new Map<number, CellState>();
@@ -98,6 +123,8 @@ export class CityStreamer {
    * load radius: the nearest cells win, the skyline covers the rest.
    */
   memoryBudget = 700e6;
+  /** What a cell weighed when it was last unloaded (see `cellsInBudget`). */
+  private knownBytes = new Map<number, number>();
   /** Facade LOD switch distance multiplier (graphics settings). */
   lodScale = 1;
   /** Uploads the cell meshes that are hidden at first (their CPU copies go once on the GPU). */
@@ -258,13 +285,10 @@ export class CityStreamer {
     let ready = 0, readyBytes = 0;
     for (const cs of this.cells.values()) if (cs.status === 'ready') { ready++; readyBytes += cs.bytes; }
     const avg = ready >= 4 ? readyBytes / ready : Math.max(30e6, ready ? readyBytes / ready : 0);
-    let acc = 0, keep = 0;
-    for (const w of wanted) {
-      const cs = this.cells.get(w.id);
-      acc += cs && cs.status === 'ready' ? cs.bytes : avg;
-      if (acc > this.memoryBudget && keep > 4) break;
-      keep++;
-    }
+    const keep = cellsInBudget(wanted.length, (i) => {
+      const cs = this.cells.get(wanted[i].id);
+      return { bytes: cs && cs.status === 'ready' ? cs.bytes : this.knownBytes.get(wanted[i].id) ?? avg, held: !!cs };
+    }, this.memoryBudget);
     wanted = wanted.slice(0, keep);
     for (const w of wanted) {
       let cs = this.cells.get(w.id);
@@ -367,6 +391,7 @@ export class CityStreamer {
       if (damaged) this.savedElems.set(cs.id, cs.elemData);
     }
     this.onCellEvicted?.(cs);
+    this.knownBytes.set(cs.id, cs.bytes);
     this.bytesLoaded -= cs.bytes;
     this.root.remove(cs.group);
     cs.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
