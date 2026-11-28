@@ -40,7 +40,7 @@ export function mall(k: Kit, lm: Landmark, r: Rng): void {
   // A band of cladding over the glass front, the portal round the door, the glass roof's ridge.
   k.box(0, fv - 0.15, hw, 0.15, top - 2.2, top + 0.8, clad, { detail: true, solid: false });
   const pw = DOOR_W / 2 + 2.2;
-  for (const s of [-1, 1]) k.box(s * pw, fv - 2.2, 0.5, 2.2, B, B + DOOR_H + 2.6, clad, { foot: true });
+  for (const s of [-1, 1]) k.box(s * pw, fv - 2.2, 0.5, 2.2, B, B + DOOR_H + 0.6, clad, { foot: true });
   k.box(0, fv - 2.2, pw + 0.5, 2.2, B + DOOR_H + 0.6, B + DOOR_H + 2.6, clad, { top: roof });
   // The mall's colour: a lit sign on the canopy, a stripe along the band.
   const sign = mat(PANEL, SIGNS[lm.seed % SIGNS.length], LIT);
@@ -49,10 +49,11 @@ export function mall(k: Kit, lm: Landmark, r: Rng): void {
   const hu = HALL * (hw - T);
   // (Its kerb: the roof under the gable is open to the glass ceiling below.)
   for (const s of [-1, 1]) k.box(s * (hu + 0.3), vb, 0.3, hd - 1.5, top, top + 0.5, mat(METAL, [0.7, 0.72, 0.75]), { solid: false, map: 0 });
-  for (const s of [-1, 1]) k.box(0, vb + s * (hd - 1.75), hu, 0.25, top, top + 0.5, mat(METAL, [0.7, 0.72, 0.75]), { solid: false, map: 0 });
+  // (The roof between the gable's ends and the outer walls is closed: the glass ceiling runs the whole length.)
+  for (const s of [-1, 1]) k.box(0, vb + s * (hd - 1), hu, 1, top, top + 0.5, mat(METAL, [0.7, 0.72, 0.75]), { solid: false, map: 0 });
   k.gable(0, vb, hd - 2, hu, top + 0.5, top + 0.5 + hu * 0.3, mat(GLASS, [0.92, 0.97, 1], WIN | CURTAIN, 1.6, 1.6, 1.6), mat(GLASS, [0.92, 0.97, 1], WIN | CURTAIN, 1.6, 1.6, 1.6), { rot: Math.PI / 2 });
   // The podium under the portal, the steps down to the car park.
-  k.box(0, fv - 2.3, pw + 0.5, 2.3, k.F, B, mat(GRANITE, [0.85, 0.85, 0.85]), { map: 2 });
+  k.box(0, fv - 2.3, pw + 0.8, 2.3, k.F, B, mat(GRANITE, [0.85, 0.85, 0.85]), { map: 2 });
   const stepsFoot = entranceSteps(k, fv - 4.6, 4.2, B, mat(GRANITE, [0.85, 0.85, 0.85]));
   inside(k, lm, vb, hw, hd, top, fv - 4.6, stepsFoot);
 }
@@ -65,7 +66,8 @@ function inside(k: Kit, lm: Landmark, vb: number, hw: number, hd: number, top: n
   const ceil = mat(PLASTER, [1.02, 1, 0.97]), roof = mat(GRAVEL, WHITE, ROOF);
   // The roof: daylight panes over the concourse, plaster over the wings (solid above the shops).
   // The concourse's ceiling is glass: the sky shows through it and the gable (a hidden solid keeps the weather and fliers out).
-  k.box(0, ivm, hu, hv, top - 0.1, top, Th.glass, { detail: true, clear: true, map: 0 });
+  // (A little into the slabs either side: its edges level with their faces would flicker.)
+  k.box(0, ivm, hu + 0.05, hv, top - 0.1, top - 0.02, Th.glass, { detail: true, clear: true, map: 0 });
   k.box(0, ivm, hu, hv, top - 0.6, top, mat(PLASTER), { map: 0 }).hidden = true;
   for (const s of [-1, 1]) {
     k.box(s * (hu + iu) / 2, ivm, (iu - hu) / 2, hv, top - 0.6, top, ceil, { top: roof, map: 0 });

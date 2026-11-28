@@ -35,7 +35,8 @@ export function emitDesign(k: Kit, D: Design, T: Theme): void {
         const a = lerp(w.a, w.b, d0), b = lerp(w.a, w.b, d1), rot = Math.atan2(b[1] - a[1], b[0] - a[0]);
         const cu = (a[0] + b[0]) / 2, cv = (a[1] + b[1]) / 2, hl = ((d1 - d0) * L) / 2;
         k.box(cu, cv, hl, 0.02, w.y0 + sill, w.y0 + head, T.glass, { detail: true, clear: true, map: 0, rot });
-        k.box(cu, cv, hl, w.th / 2 + 0.03, w.y0 + sill - 0.06, w.y0 + sill, T.trim, { detail: true, map: 0, rot });
+        // (The sill stands a little proud of the wall below: level with its top the two would flicker.)
+        k.box(cu, cv, hl, w.th / 2 + 0.03, w.y0 + sill - 0.05, w.y0 + sill + 0.02, T.trim, { detail: true, map: 0, rot });
         const s = k.box(cu, cv, hl, 0.06, w.y0 + sill, w.y0 + head, mat(CONC), { solid: true, map: 0, rot });
         s.hidden = true;
         t = d1;
