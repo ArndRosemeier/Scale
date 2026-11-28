@@ -3,7 +3,7 @@
  * (fill/starship lists it, fill/place finds the spots); the prop catalogue (design/props) builds
  * each piece in these materials.
  */
-import { mat, METAL, PANEL, CONC, GLASS, GLOW, PLASTER, GRANITE, GRAVEL, type PartMat, type RGB } from '../../plan/landmarkParts';
+import { mat, METAL, PANEL, CONC, GLASS, GLOW, LIT, PLASTER, GRANITE, GRAVEL, type PartMat, type RGB } from '../../plan/landmarkParts';
 
 export type PropName = 'pod' | 'locker' | 'console' | 'holo' | 'table' | 'stool' | 'bench' | 'planter' | 'screen' | 'crate' | 'counter' | 'rack'
   | 'case' | 'statue' | 'bigStatue' | 'seat' | 'painting' | 'reception'
@@ -48,6 +48,21 @@ export function museumTheme(stone: PartMat, modern: boolean): Theme {
     // (Door frames: the facade's stone.)
     glow: stone,
     furniture: mat(PLASTER, modern ? [0.22, 0.22, 0.24] : [0.36, 0.22, 0.13]),
+  };
+}
+
+/** A shopping mall's: polished pale stone, white walls, brushed metal, lit door frames. */
+export function mallTheme(): Theme {
+  return {
+    name: 'mall',
+    floor: mat(GRANITE, [1.08, 1.06, 1.02]),
+    walk: mat(GRANITE, [1.08, 1.06, 1.02]),
+    wall: mat(PLASTER, [1.05, 1.05, 1.05]),
+    trim: mat(METAL, [0.75, 0.76, 0.78]),
+    glass: mat(GLASS, [0.85, 0.95, 1.0]),
+    // (Door frames and screens: warm light.)
+    glow: mat(PANEL, [1, 0.92, 0.7], LIT),
+    furniture: mat(PLASTER, [0.3, 0.3, 0.33]),
   };
 }
 

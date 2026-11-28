@@ -2,10 +2,16 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.325 — 2026-11-28
+## 0.326 — 2026-11-28
 
 - **Trees and street furniture behind you are no longer drawn (WebGPU).** Until now every tree within 1.5 km and every lamp, bench and bin within a few hundred metres was drawn each frame, wherever the camera looked: on a street about 60% of their triangles were outside the view. Now the graphics card itself tests each of them against the view and its distance every frame and draws only the ones that can be seen, or whose shadow can fall into the picture. Nothing is refilled any more when you move or turn, so trees also change between the detailed model and the far one at exactly their distance instead of in steps. The picture is the same (compared at several views: a handful of pixels differ). WebGL, and graphics cards without indirect draws, draw them as before; `?propcull=0` does too, to compare.
 - Under the hood: the culling is `@futuremagic/instances` from the shared AssetGenerator packages (`vendor/futuremagic/instances`, with `core`), used by `src/props/PropDraws.ts`. Furniture colours and lamp states ride in the free entries of each prop's matrix, since the culling packs matrices only; the traffic lights, whose phase changes all the time, stay in their own small batches. `preview-propdraws.html?gpu=webgpu` is a test field for it.
+
+## 0.325 — 2026-11-28
+
+- **Shopping malls.** Every city of some size now has one, big cities two, in the commercial districts: a long glazed block behind its own car park, with a lit sign over the entrance and a glass roof along its middle. You can walk in. A tall concourse runs from the door to the back, with palms, benches, an information desk and a fountain where the cross arcade meets it; smaller arcades lead off it. Along all of them are about thirty shop units behind shop windows, each under its own lit sign: fashion, jewellery, electronics, books and gifts, general stores, a café or two.
+- One level for now. An upper gallery, escalators and crowds by the hour are still to come (docs/CITY_PLAN.md).
+
 ## 0.324 — 2026-11-28
 
 - **Fewer GPU pipelines (WebGPU): 181 down to 164 at the start on the PC, about 30 fewer after using the powers.** Glows, beams and sparks (see-through, two-sided, additive) were drawn in two passes, back faces and then front faces, each with a pipeline of its own. For additive light the order cannot change the picture, so they are drawn in one pass now: one pipeline instead of two or three each, and half their draw calls.

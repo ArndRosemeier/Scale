@@ -20,6 +20,7 @@ import type { Landmark } from './landmarks';
 import { marvel } from './marvelParts';
 import { cathedral } from './cathedralParts';
 import { museum } from './museumParts';
+import { mall } from './mallParts';
 import { glasshouse } from './glasshouseParts';
 import { terminal } from './terminalParts';
 import { tower, lighthouse, fortress } from './lookoutParts';
@@ -173,8 +174,8 @@ export interface PartObstacle {
   floorAt?: (x: number, z: number, top: number) => number;
 }
 
-// Facade flags (build/buildingShell FF): windows, curtain wall, arched, roof, front, stained glass.
-export const WIN = 1, CURTAIN = 4, ARCH = 8, ROOF = 128, GLOW = 4096;
+// Facade flags (build/buildingShell FF): windows, curtain wall, arched, roof, front, stained glass, lit sign.
+export const WIN = 1, CURTAIN = 4, ARCH = 8, ROOF = 128, GLOW = 4096, LIT = 8192;
 // Wall layers (plan/building WallMat) and roof layers (16 + RoofMat).
 export const BRICK = 0, BRICK_BROWN = 1, LIME = 4, SAND = 5, PLASTER = 6, STUCCO = 7, CONC = 8, PANEL = 9, GLASS = 10, METAL = 11, GRANITE = 13, BRICK_WHITE = 15;
 export const TAR = 16, CLAY = 17, SLATE = 18, ZINC = 19, ASPHALT = 20, METAL_ROOF = 21, GRAVEL = 22, GREEN_ROOF = 23;
@@ -1544,6 +1545,7 @@ export function landmarkParts(lm: Landmark, terrain: Terrain): LmPart[] {
     case 'glasshouse': glasshouse(k, lm, r); break;
     case 'airport': airport(k, lm, r); if (lm.road) road(k, lm.road); break;
     case 'marvel': marvel(k, lm, r); break;
+    case 'mall': mall(k, lm, r); break;
   }
   parts = k.parts;
   cache.set(lm, parts);
