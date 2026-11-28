@@ -11,7 +11,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, float, int, vec2, vec3, mix, normalize, min, max, abs, fract, floor, smoothstep, sub, add, mul, dot, step, pow, clamp, select,
-  sqrt, If, struct, attribute, varying, uniform, positionGeometry, normalView, determinant, mat3,
+  sqrt, sin, If, struct, attribute, varying, uniform, positionGeometry, normalView, determinant, mat3,
 } from 'three/tsl';
 import { shared } from './common';
 import { setDiffuse } from './ground';
