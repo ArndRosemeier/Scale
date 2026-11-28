@@ -42,6 +42,8 @@ export interface PoliceHost {
   traffic: Traffic;
   combat: Combat;
   spawnOfficer(seed: number, x: number, z: number, heading: number): PedAgent | null;
+  /** A police station near (x, z): a patrol car answering a call there leaves from it. */
+  station?(x: number, z: number): { x: number; z: number } | null;
   route(ax: number, az: number, bx: number, bz: number): Float32Array | null;
   visible(x: number, y: number, z: number): boolean;
   sound(id: string, x: number, y: number, z: number, gain: number, pitch?: number): void;
@@ -254,6 +256,14 @@ export class Police {
       if (v.kind !== 'police' || v.state !== VState.Drive || v.task || this.units.some((u) => u.car === v)) continue;
       const d = Math.hypot(v.x - t.x, v.z - t.z);
       if (d < bd) { bd = d; car = v; }
+    }
+    // From the police station of the neighbourhood, when there is one out of the hero's view.
+    if (!car && kind === 'police') {
+      const st = H.station?.(t.x, t.z);
+      if (st && Math.hypot(st.x - t.x, st.z - t.z) > 60 && !(H.visible(st.x, 1, st.z) && Math.hypot(st.x - H.player.x, st.z - H.player.z) < 200)) {
+        car = H.traffic.spawnVehicle(kind, st.x, st.z, 80, t);
+        if (car) this.stats.spawnedCars++;
+      }
     }
     if (!car) {
       for (let k = 0; k < 10 && !car; k++) {

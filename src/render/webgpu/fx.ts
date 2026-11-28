@@ -57,6 +57,28 @@ export function geometryInstancing(mat: THREE.NodeMaterial): void {
   };
 }
 
+/** The instance matrix from the geometry's iM0..iM3 attributes (render/geoInstances.ts). */
+export const geoInstanceMatrix = () => mat4(attribute('iM0', 'vec4'), attribute('iM1', 'vec4'), attribute('iM2', 'vec4'), attribute('iM3', 'vec4'));
+
+/**
+ * `geometryInstancing` for meshes that cast shadows (render/geoInstances.ts `GeoBatch`): the
+ * transform sits in `positionNode`, which the shadow pass takes over from the material (it does
+ * not run a material's own setupPosition). No iColor. Without iM0..iM3 the material is unchanged.
+ */
+export function geometryInstancingCast(mat: THREE.NodeMaterial): void {
+  mat.positionNode = Fn((_, builder) => (builder.hasGeometryAttribute('iM0') ? geoInstanceMatrix().mul(vec4(positionLocal, 1.0)).xyz : positionLocal))();
+  geometryInstancingNormals(mat);
+}
+
+/** The normals' share of geometry instancing, for materials whose `positionNode` applies the matrix itself. */
+export function geometryInstancingNormals(mat: THREE.NodeMaterial): void {
+  const pos = mat.setupPosition;
+  mat.setupPosition = function (builder) {
+    if (builder.hasGeometryAttribute('iM0') && builder.hasGeometryAttribute('normal')) normalLocal.assign(transformNormal(normalLocal, geoInstanceMatrix()));
+    return pos.call(this, builder);
+  };
+}
+
 /** Column i of a mat4 node (GLSL `m[i]`). */
 export const col = (m, i: number) => m.mul(vec4(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0, i === 3 ? 1 : 0));
 

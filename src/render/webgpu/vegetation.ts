@@ -21,7 +21,7 @@ import {
   positionViewDirection, normalView, normalViewGeometry, diffuseColor, varying, dFdx, dFdy,
 } from 'three/tsl';
 import { shared } from './common';
-import { geometryInstancing } from './fx';
+import { geometryInstancing, geometryInstancingNormals } from './fx';
 
 /** The shared `{ value }` uniforms of props/vegetation (`vegetationUniforms`). */
 export interface VegUniforms { uTime: { value: number }; uWind: { value: number }; uSeason: { value: number } }
@@ -41,6 +41,8 @@ const _ibufs = new WeakMap<THREE.InstancedBufferAttribute, THREE.InstancedInterl
  * Call inside a Fn (it registers the per-frame sync).
  */
 function instanceCols(builder): Cols | null {
+  // (A GeoBatch, render/geoInstances.ts: the matrix is in the geometry, one build for every batch.)
+  if (builder.hasGeometryAttribute('iM0')) return { c0: attribute('iM0', 'vec4'), c1: attribute('iM1', 'vec4'), c2: attribute('iM2', 'vec4'), c3: attribute('iM3', 'vec4') };
   const object = builder.object;
   if (!object || object.isInstancedMesh !== true || !object.instanceMatrix || object.instanceMatrix.isInstancedBufferAttribute !== true) return null;
   const im = object.instanceMatrix as THREE.InstancedBufferAttribute;
@@ -173,6 +175,7 @@ const tangentFrameNormal = Fn(([eyePos, N, st, mapN]) => {
 export function createBarkNodeMaterial(map: THREE.Texture, normalMap: THREE.Texture, strips: number, U: VegUniforms): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
   mat.positionNode = windPosition(U, 0.0, null);
+  geometryInstancingNormals(mat);
   const vMapUv = uv();
   const vOcc = attribute('aOcc', 'float');
   const S = float(strips);
@@ -215,6 +218,7 @@ export function createLeafNodeMaterial(atlas: THREE.Texture, autumn: THREE.Vecto
   const vTint = attribute('aLeafTint', 'float');
   const vOcc = attribute('aOcc', 'float');
   mat.positionNode = windPosition(U, 1.0, () => vTint);
+  geometryInstancingNormals(mat);
   const uSeason = shared(U.uSeason);
   const uAutumn = uniformArray(autumn, 'vec4').setName('uAutumn');
   const vMapUv = uv();
@@ -275,6 +279,7 @@ const vnoise3 = Fn(([x]) => {
 export function createFarTreeNodeMaterial(U: VegUniforms): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   mat.positionNode = windPosition(U, 0.0, null);
+  geometryInstancingNormals(mat);
   const uSeason = shared(U.uSeason);
   const vAutumn = attribute('aAutumn', 'vec3');
   const vKind = uv();

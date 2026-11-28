@@ -157,6 +157,15 @@ meshes per terrain tile, were most of the ~400 builds right after loading on the
   (the clumps cast none). Each such mesh needs its own copy of the base geometry's buffers:
   disposing a geometry frees every GPU buffer it references, shared ones included (the PC lost
   all rendering a minute in when the first tile unloaded).
+- Permanent batches that are refilled every frame (cars, trees, shrubs, street furniture, aftermath
+  props): `makeInstBatch` (`render/geoInstances.ts`) gives an InstancedMesh on WebGL and a
+  `GeoBatch` on WebGPU. Their materials carry the transform in `positionNode` so they cast shadows
+  (`geometryInstancingCast`, or the vegetation's own `instanceCols`), plus `geometryInstancingNormals`.
+  Measured headless (size 0.35): 681 node builds during loading before, 212 after; `nodeBuilds.kinds`
+  and `nodeBuilds.pipes` in the console list builds and pipelines per material kind. New batches of
+  this sort should use `makeInstBatch`, not `new THREE.InstancedMesh`.
+- Look-alike materials: one material, not one per user. All tree species share `sharedLeafMaterial`
+  (two variants by translucency) where each species used to make its own identical shader.
 - Never replace a texture every lit shader reads at runtime: a new shadow map (auto quality
   changing its size) rebuilt every shader, ~10 s frozen. On WebGPU the size stays as first set.
 - A fixed set of instanced batches made on first use (a car model's batch): create them all at

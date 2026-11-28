@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, vec3, fract, floor, mix, sub, mul, buffer, storage, instanceIndex, mat4, instancedBufferAttribute,
-  instancedDynamicBufferAttribute, OnBeforeFrameUpdate, int,
+  instancedDynamicBufferAttribute, OnBeforeFrameUpdate, int, attribute,
 } from 'three/tsl';
 
 /** vhHash / fh */
@@ -56,6 +56,8 @@ function interleavedOf(m: THREE.InstancedBufferAttribute): THREE.InstancedInterl
  * meshes with many attributes within WebGPU's 16 (see shareInstancedShaders in ./index).
  */
 export function instanceTranslationOf(builder): unknown | null {
+  // (A GeoBatch, render/geoInstances.ts: the matrix is in the geometry.)
+  if (builder.hasGeometryAttribute('iM0')) return attribute('iM3', 'vec4').xyz;
   const o = builder.object;
   if (!o || o.isInstancedMesh !== true || !o.instanceMatrix || o.instanceMatrix.isInstancedBufferAttribute !== true) return null;
   const m = o.instanceMatrix;
@@ -69,6 +71,7 @@ export function instanceTranslationOf(builder): unknown | null {
 }
 
 export function instanceMatrixOf(builder): unknown | null {
+  if (builder.hasGeometryAttribute('iM0')) return mat4(attribute('iM0', 'vec4'), attribute('iM1', 'vec4'), attribute('iM2', 'vec4'), attribute('iM3', 'vec4'));
   const o = builder.object;
   if (!o || o.isInstancedMesh !== true || !o.instanceMatrix || o.instanceMatrix.isInstancedBufferAttribute !== true) return null;
   const m = o.instanceMatrix;
