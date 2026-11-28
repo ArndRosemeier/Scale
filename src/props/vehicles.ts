@@ -390,7 +390,16 @@ interface BodyDef {
   gh: GHDef | null;
 }
 
-interface EndCtx { z0: number; dir: number; inner: number; X: (y: number) => number; ext: (y: number) => number }
+interface EndCtx {
+  z0: number; dir: number; inner: number; X: (y: number) => number;
+  /** How far the end reaches out at height y: straight between the body ring's heights, as the body mesh is. */
+  ext: (y: number) => number;
+  /** Heights of the body ring's side points (rocker edge … shoulder edge, top edge): where the end surface creases. */
+  ys: number[];
+  /** The designed (smooth) extent curve the body samples. */
+  smooth: (y: number) => number;
+  topRound: number; botRound: number;
+}
 
 interface BodyCtx {
   B: BodyDef;
@@ -552,7 +561,16 @@ function buildBody(g: Geo, B: BodyDef): BodyCtx {
   // end rounding
   const endCtx = (ring: V3[], z0: number, dir: number, E: EndDef): EndCtx => {
     const Wmax = Math.max(...ring.map((p) => p[0]));
-    return { z0, dir, inner: Wmax - E.rc, X: (y: number) => sideAt(ring, y), ext: mono(E.ext) };
+    // The body only samples the extent at its ring's heights: detail patches must follow those facets, not the smooth curve.
+    const smooth = mono(E.ext);
+    const ys = ring.slice(2, 13).map((p) => p[1]);
+    const es = ys.map(smooth);
+    const ext = (y: number) => {
+      if (y <= ys[0]) return es[0];
+      for (let k = 0; k < ys.length - 1; k++) if (y <= ys[k + 1]) return lerp(es[k], es[k + 1], (y - ys[k]) / Math.max(1e-6, ys[k + 1] - ys[k]));
+      return es[es.length - 1];
+    };
+    return { z0, dir, inner: Wmax - E.rc, X: (y: number) => sideAt(ring, y), ext, ys, smooth, topRound: E.topRound, botRound: E.botRound };
   };
   const fr = endCtx(st[0].ring, st[0].z, -1, B.front);
   const rr = endCtx(st[st.length - 1].ring, st[st.length - 1].z, 1, B.rear);
@@ -563,7 +581,7 @@ function buildBody(g: Geo, B: BodyDef): BodyCtx {
       let y = p[1];
       if (idx >= 11) y -= E.topRound * (1 - c);
       if (idx <= 2) y += E.botRound * (1 - c);
-      return [inn + d * c, y, C.z0 + C.dir * C.ext(p[1]) * s] as V3;
+      return [inn + d * c, y, C.z0 + C.dir * C.smooth(p[1]) * s] as V3;
     });
   };
   const ths = [90, 72, 54, 36, 18].map((d) => (d * PI) / 180);
@@ -677,12 +695,19 @@ function buildBody(g: Geo, B: BodyDef): BodyCtx {
 // ---------------------------------------------------------------- end-surface detail patches
 
 function endSurf(E: EndCtx, u: number, y: number): { p: V3; o: V3 } {
+  const ys = E.ys, n = ys.length;
+  y = Math.min(y, ys[n - 1]); // above the top edge there is no end surface
   const X = E.X(y), inner = Math.max(0.02, E.inner), a = Math.max(0.002, X - inner), b = E.ext(y);
-  let x: number, f: number, o: V3;
-  if (u <= 1) { x = u * inner; f = b; o = [0, 0, 1]; }
-  else if (u <= 2) { const ph = (u - 1) * (PI / 2); x = inner + a * Math.sin(ph); f = b * Math.cos(ph); o = norm([Math.sin(ph) / a, 0, Math.cos(ph) / b]); }
-  else { x = X; f = -(u - 2); o = [1, 0, 0]; }
-  return { p: [x, y, E.z0 + E.dir * f], o: [o[0], 0, o[2] * E.dir] };
+  let x: number, f: number, o: V3, c: number;
+  if (u <= 1) { x = u * inner; f = b; o = [0, 0, 1]; c = 0; }
+  else if (u <= 2) { const ph = (u - 1) * (PI / 2); c = Math.sin(ph); x = inner + a * c; f = b * Math.cos(ph); o = norm([c / a, 0, Math.cos(ph) / b]); }
+  else { x = X; f = -(u - 2); o = [1, 0, 0]; c = 1; }
+  // The body rounds its top and bottom edges towards the end (see roundRing): the ring's points from the
+  // shoulder edge up sink, those at the rocker edge rise, and the bands next to them stretch along.
+  const top = clamp((y - ys[n - 3]) / Math.max(1e-6, ys[n - 2] - ys[n - 3]), 0, 1);
+  const bot = clamp((ys[1] - y) / Math.max(1e-6, ys[1] - ys[0]), 0, 1);
+  const yy = y - E.topRound * (1 - c) * top + E.botRound * (1 - c) * bot;
+  return { p: [x, yy, E.z0 + E.dir * f], o: [o[0], 0, o[2] * E.dir] };
 }
 
 function endNormal(E: EndCtx, u: number, y: number): V3 {
@@ -711,6 +736,22 @@ function endPatch(g: Geo, E: EndCtx, P: Patch) {
   } else {
     for (let i = 0; i <= nx; i++) us.push(i / nx);
     for (let i = 0; i <= ny; i++) vs.push(i / ny);
+  }
+  // Follow the body's own facets: a patch edge that spans one of the body's creases (the corner arc's
+  // steps, the ring's heights) cuts under it and the paint shows through in jagged bites.
+  {
+    const span = P.u1 - P.u0, lo = fr > 0 && !P.centered ? fr : 0, hi = 1 - fr;
+    for (let k = 0; k <= 5; k++) {
+      const uu = (1 + k / 5 - P.u0) / span;
+      if (uu > lo + 0.01 && uu < hi - 0.01 && us.every((q) => Math.abs(q - uu) * Math.abs(span) > 0.03)) us.push(uu);
+    }
+    us.sort((p, q) => p - q);
+    const yb = (P.yb0 + P.yb1) / 2, yt = (P.yt0 + P.yt1) / 2, h = yt - yb;
+    for (const y of E.ys) {
+      const vv = (y - yb) / h;
+      if (vv > fr * 2 + 0.01 && vv < 1 - fr * 2 - 0.01 && vs.every((q) => Math.abs(q - vv) * Math.abs(h) > 0.006)) vs.push(vv);
+    }
+    vs.sort((p, q) => p - q);
   }
   const at = (uu: number, vv: number, l: number): { p: V3; n: V3 } => {
     const u = lerp(P.u0, P.u1, uu);

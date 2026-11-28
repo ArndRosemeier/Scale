@@ -932,6 +932,59 @@ function placeCemetery(cem: Shape, plan: CellPlan, r: Rng, push: (t: PropType, x
   }
 }
 
+/** Half the length of a kerbside parked car, and the gap it keeps to a side street's rounded corner. */
+const PARK_HALF_L = 2.6, PARK_MOUTH_GAP = 0.5;
+
+/**
+ * True when a spot on street `si` stays out of every other street: `pad` clear of its carriageway
+ * and of the rounded kerb corners where the two meet (a side street's mouth, a junction).
+ */
+function clearOfOtherStreets(streets: StreetSeg[], si: number, x: number, z: number, pad: number): boolean {
+  for (let ti = 0; ti < streets.length; ti++) {
+    if (ti === si) continue;
+    const t = streets[ti];
+    const lim = t.width / 2 + (t.cls === RoadClass.Path ? 0 : CURB_R) + pad;
+    for (let k = 0; k + 3 < t.pts.length; k += 2) {
+      if (distSqPointSeg(x, z, t.pts[k], t.pts[k + 1], t.pts[k + 2], t.pts[k + 3]) < lim * lim) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Kerbside parked cars (not those in parking lots) whose body reaches into another street's
+ * carriageway: a car across a side street's mouth or in a junction. For the self-test.
+ */
+export function parkedCarsInStreetMouths(plan: CellPlan): { cars: number; bad: [number, number][] } {
+  const P = plan.props;
+  const bad: [number, number][] = [];
+  let cars = 0;
+  for (let i = 0; i < P.length; i += 6) {
+    if (P[i] !== PropType.ParkedCar) continue;
+    const x = P[i + 1], z = P[i + 2];
+    // The car's own street: the one whose kerb lane it stands in (lots lie off every street).
+    let own = -1, best = Infinity;
+    plan.streets.forEach((s, si) => {
+      if (s.cls === RoadClass.Path) return;
+      for (let k = 0; k + 3 < s.pts.length; k += 2) {
+        const d = Math.sqrt(distSqPointSeg(x, z, s.pts[k], s.pts[k + 1], s.pts[k + 2], s.pts[k + 3]));
+        const off = Math.abs(d - (s.width / 2 - 1.25));
+        if (d < s.width / 2 && off < best) { best = off; own = si; }
+      }
+    });
+    if (own < 0 || best > 0.3) continue;
+    cars++;
+    for (let ti = 0; ti < plan.streets.length; ti++) {
+      if (ti === own) continue;
+      const t = plan.streets[ti];
+      let hit = false;
+      for (let k = 0; k + 3 < t.pts.length && !hit; k += 2) hit = distSqPointSeg(x, z, t.pts[k], t.pts[k + 1], t.pts[k + 2], t.pts[k + 3]) < (t.width / 2 + 2.3) ** 2;
+      if (hit) { bad.push([x, z]); break; }
+    }
+  }
+  return { cars, bad };
+}
+
 function placeProps(plan: CellPlan, cell: CellInfo, macro: MacroPlan, g: Grammar, r: Rng, terrain: Terrain): void {
   const P = plan.props;
   const push = (t: PropType, x: number, z: number, yaw: number, scale = 1, variant = 0) => P.push(t, x, z, yaw, scale, variant);
@@ -958,6 +1011,8 @@ function placeProps(plan: CellPlan, cell: CellInfo, macro: MacroPlan, g: Grammar
     const sr = r.fork('st', si);
     const treesHere = sr.chance(g.trees) && s.sidewalk >= 2.8;
     const parking = s.cls === RoadClass.Street && plan.district !== 'downtown' ? 0.55 : s.cls === RoadClass.Avenue ? 0.3 : 0;
+    // (ground.ts paints the zebra 3 m deep around width × 0.75 + 1.2 from each end.)
+    const zebraClear = s.width * 0.75 + 1.2 + 1.5 + PARK_HALF_L + 0.6;
     for (const side of [-1, 1]) {
       let nextLamp = sr.range(4, lampStep), nextTree = sr.range(2, treeStep), nextCar = sr.range(3, 8), nextMisc = sr.range(15, 40);
       let acc = 0;
@@ -967,6 +1022,7 @@ function placeProps(plan: CellPlan, cell: CellInfo, macro: MacroPlan, g: Grammar
         acc += segL;
         // Keep clear of the ends (junctions).
         if (acc < 14 || acc > L - 14) continue;
+        const zebra = acc < zebraClear || acc > L - zebraClear; // no parking on the crosswalk at either end
         const dx = (x1 - x0) / segL, dz = (z1 - z0) / segL;
         const nx = -dz * side, nz = dx * side;
         const yaw = Math.atan2(dx, dz);
@@ -981,12 +1037,16 @@ function placeProps(plan: CellPlan, cell: CellInfo, macro: MacroPlan, g: Grammar
           const x = x1 + nx * (curb + 1.4), z = z1 + nz * (curb + 1.4);
           if (inCell(x, z) && !terrain.isWater(x, z) && free(x, z, 2.5)) push(PropType.Tree, x, z, sr.range(0, 6.28), sr.range(0.75, 1.15), sr.int(0, 5));
         }
-        if (parking && acc >= nextCar) {
+        if (parking && !zebra && acc >= nextCar) {
           nextCar += sr.range(5.6, 7.5);
           if (sr.chance(parking)) {
             const lane = s.cls === RoadClass.Avenue ? curb - 1.3 : curb - 1.2;
             const x = x1 + nx * lane, z = z1 + nz * lane;
-            if (inCell(x, z) && free(x, z, 2.2)) push(PropType.ParkedCar, x, z, side > 0 ? yaw : yaw + Math.PI, 1, sr.int(0, 1 << 20));
+            if (inCell(x, z) && free(x, z, 2.2)) {
+              const variant = sr.int(0, 1 << 20);
+              // Never across the mouth of a side street or in a junction.
+              if (clearOfOtherStreets(plan.streets, si, x, z, PARK_HALF_L + PARK_MOUTH_GAP)) push(PropType.ParkedCar, x, z, side > 0 ? yaw : yaw + Math.PI, 1, variant);
+            }
           }
         }
         if (acc >= nextMisc) {

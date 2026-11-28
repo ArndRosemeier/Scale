@@ -278,3 +278,6 @@ frame();
   },
   rowZ, showroom: showroom.map((s) => ({ kind: s.kind, x: s.pos.x, z: s.pos.z, L: s.model.length })),
 };
+
+// For scripted shots: camera, orbit controls and the showroom line-up.
+(window as unknown as { pv: unknown }).pv = { camera, controls, showroom };

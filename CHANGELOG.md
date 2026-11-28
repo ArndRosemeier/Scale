@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.310 — 2026-11-28
+
+- **Parked cars no longer block a street's end.** Kerbside parking now keeps clear of every place where another street joins: the mouth of a side street, junctions, and the crosswalk at a street's end. About one parked car in ten used to stand across such a spot (existing cities lose those cars; the rest stay where they were, give or take).
+- **Torn tail lights fixed.** The tall corner lamps of estates, SUVs and most hatchbacks had jagged bites with paint showing through at the upper outer edge. Lamps, grilles and plates now follow the body's own facets, on both renderers.
+
 ## 0.309 — 2026-11-06
 
 - **Flying is full speed by default too.** Like running on foot, flight now boosts without any key held; hold **Shift** to cruise slower. Autorun/autoflight (R) keeps the pace you had: full speed, or the slower one if Shift was held. In the Keys tab Shift is now "Walk / cruise". Touch stick unchanged (pushed all the way boosts).
