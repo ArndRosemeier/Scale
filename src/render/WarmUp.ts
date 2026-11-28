@@ -75,6 +75,8 @@ export interface WarmReport {
   gateWaiting: string[];
   /** WebGPU only: node shader builds after compile, after the views, at the end. */
   nodeBuilds?: number[];
+  /** WebGPU only: shadow-pass shaders built by drawing the stand-in people's shadows (castWarmShadows). */
+  shadowBuilds?: number;
 }
 
 export const LEGACY_WARMUP = new URLSearchParams(location.search).get('warm') === '0';
@@ -188,11 +190,72 @@ async function current(host: WarmHost, progress: (f: number) => void, opts: Warm
     progress(0.8 + 0.2 * Math.min(1, calm / 20));
   }
   rep.calmMs = performance.now() - tw;
+  // 8. WebGPU: the stand-in people cast a shadow for a few frames (after the gate's compiles: it
+  // moves new meshes between layers until then).
+  if (R.webgpu) {
+    const before = builds?.count ?? 0;
+    await castWarmShadows(host, scene);
+    if (builds) rep.shadowBuilds = builds.count - before;
+  }
   rep.totalMs = performance.now() - t0;
   rep.programs = (gl.info.programs ?? []).length;
   rep.gateWaiting = host.gate.waiting().slice(0, 20);
   if (builds) rep.nodeBuilds!.push(builds.count);
   return rep;
+}
+
+/** A layer only the sun's shadow camera sees during castWarmShadows. */
+const WARM_LAYER = 7;
+/** Frames the stand-ins cast for (async pipelines finish over a few). */
+const WARM_SHADOW_FRAMES = 8;
+
+/**
+ * WebGPU: the shadow pass draws each caster with a shader of its own, which compileAsync does not
+ * build; it is built when the caster first casts a shadow. The hidden stand-in people
+ * (humanoid/client/warmRigs: every outfit kind at every detail level) are never drawn, so the
+ * first passer-by of each kind built its shadow shader in play. Here they cast a shadow for a few
+ * frames behind the loading screen: shown on a layer only the sun's shadow camera sees, so nothing
+ * of them is in the picture. Casters alike share a shader (shareShadowNodes), so the people met
+ * later find theirs built. After AssetGenerator's Stage.warmShadows; WebGL's way is
+ * ShaderGate.primeShadows.
+ */
+export async function castWarmShadows(host: Pick<WarmHost, 'renderer' | 'nextFrame'>, scene: THREE.Scene): Promise<void> {
+  if (!host.renderer.gl.shadowMap.enabled) return;
+  let sun: THREE.DirectionalLight | null = null;
+  const rigs: THREE.Object3D[] = [];
+  scene.traverse((o) => {
+    if ((o as THREE.DirectionalLight).isDirectionalLight && o.castShadow) sun = o as THREE.DirectionalLight;
+    if (o.name === 'warm-rig') rigs.push(o);
+  });
+  const light = sun as THREE.DirectionalLight | null;
+  if (!light || !rigs.length) return;
+  const camLayers = light.shadow.camera.layers.mask, auto = light.shadow.autoUpdate;
+  const undo: (() => void)[] = [];
+  for (const rig of rigs) {
+    const shown = rig.visible;
+    rig.visible = true;
+    undo.push(() => { rig.visible = shown; });
+    rig.traverse((c) => {
+      const mask = c.layers.mask, culled = c.frustumCulled;
+      c.layers.set(WARM_LAYER);
+      c.frustumCulled = false;
+      undo.push(() => { c.layers.mask = mask; c.frustumCulled = culled; });
+    });
+  }
+  // (With a layer of its own besides 0 the shadow camera keeps its mask; three gives it the view's otherwise.)
+  light.shadow.camera.layers.enable(0);
+  light.shadow.camera.layers.enable(WARM_LAYER);
+  try {
+    for (let k = 0; k < WARM_SHADOW_FRAMES; k++) {
+      light.shadow.needsUpdate = true;
+      await host.nextFrame();
+    }
+  } finally {
+    for (const u of undo) u();
+    light.shadow.camera.layers.mask = camLayers;
+    light.shadow.autoUpdate = auto;
+    light.shadow.needsUpdate = true; // without the stand-ins again
+  }
 }
 
 /**
