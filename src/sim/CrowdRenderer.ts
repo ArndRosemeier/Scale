@@ -292,6 +292,13 @@ export class CrowdRenderer {
     return e;
   }
 
+  /**
+   * People not to draw at all this frame: the ones the ground hides (render/zones; the street's
+   * while the camera is in the tunnels). Without it the people on the street above a sewer got
+   * full rigs: they are the nearest by distance.
+   */
+  skip: ((a: { x: number; y: number; z: number }) => boolean) | null = null;
+
   update(dt: number, time: number, agents: PedAgent[], cam: THREE.PerspectiveCamera): void {
     this.rigTime += dt;
     if (this.rigTime - this.groundCacheT > GROUND_CACHE_T) { this.groundCache.clear(); this.groundCacheT = this.rigTime; }
@@ -308,6 +315,7 @@ export class CrowdRenderer {
       // Frozen people are drawn as (ice-tinted, motionless) crowd instances, not rigs.
       const forced = d < FORCE_RANGE && this.forceRig !== null && this.forceRig(a);
       if ((statusOf(a)?.frozen ?? 0) > 0) continue;
+      if (!forced && this.skip?.(a)) continue;
       if (!forced && a.actor && !a.actor.crowd && d < ACTOR_RIG_RANGE && d >= RIG_RANGE) { actors.push(this.entry(a, d)); continue; }
       if (d < RIG_RANGE || forced) near.push(this.entry(a, forced ? d - 1000 : a.actor && !a.actor.crowd ? d - 500 : d));
     }
@@ -410,7 +418,7 @@ export class CrowdRenderer {
     // Crowd instances.
     for (const a of agents) {
       const d = Math.hypot(a.x - cx, a.y - cy, a.z - cz);
-      if (d > CROWD_RANGE) continue;
+      if (d > CROWD_RANGE || this.skip?.(a)) continue;
       const rr = this.rigs.get(a.id);
       if (rigSet.has(a.id) && rr && rr.ready === 2 && rr.rig.char && rr.rig.char.object.visible) continue;
       this.sphere.center.set(a.x, a.y + 0.9, a.z);
@@ -450,7 +458,7 @@ export class CrowdRenderer {
     for (const list of this.figureLists) for (const f of list) {
       if (!f.on) continue;
       const d = Math.hypot(f.x - cx, f.y - cy, f.z - cz);
-      if (d > FIGURE_RANGE) continue;
+      if (d > FIGURE_RANGE || this.skip?.(f)) continue;
       this.sphere.center.set(f.x, f.y + 0.9, f.z);
       this.sphere.radius = 1.2;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;

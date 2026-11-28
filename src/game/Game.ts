@@ -57,6 +57,7 @@ import { Terraces } from '../sim/Terraces';
 import { Interiors } from '../interior/Interiors';
 import { interiorWarmup } from '../interior/InteriorBuilder';
 import { Underground } from '../underground/Underground';
+import { Zones, willLiveIn, type ZoneView } from '../render/zones';
 import { Skyline } from '../stream/Skyline';
 import { Countryside } from '../stream/Countryside';
 import { RuralStreamer } from '../stream/Rural';
@@ -210,6 +211,8 @@ export class Game {
   halls!: LandmarkCrowds;
   interiors!: Interiors;
   underground!: Underground;
+  /** What the ground hides is not drawn (render/zones): the city from the sewers, the tunnels from the street. */
+  zones!: Zones;
   gate!: ShaderGate;
   skyline!: Skyline;
   countryside!: Countryside;
@@ -328,6 +331,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, readonly settings: CitySettings, readonly mode: GameMode = 'normal') {
     this.renderer = new Renderer(canvas);
+    this.zones = new Zones(this.renderer.scene);
     this.graphics = new Graphics(this.renderer.gl, this.renderer.webgpu);
     // A start without shadows compiles the shaders without them (the cheapest for weak GPUs).
     this.renderer.gl.shadowMap.enabled = this.graphics.startShadows;
@@ -356,11 +360,13 @@ export class Game {
     this.macro = macro;
     progress('Building streets', 0.6);
     this.sky = new SkySystem(this.renderer.gl, this.renderer.scene, this.renderer.reversed);
+    // (The sky and the stars are only seen from above the ground or through an opening: render/zones.)
+    this.zones.surface.add(this.sky.sky, this.sky.stars);
     // The only point / spot lights, shared by every system (a fixed, small count keeps shaders small).
     lightPool.attach(this.renderer.scene);
     this.streamer = new CityStreamer(macro, this.pool, tex);
-    this.renderer.scene.add(this.streamer.root);
-    this.streamer.prepare = (o) => this.renderer.compileAsync(o);
+    this.zones.surface.add(this.streamer.root);
+    this.streamer.prepare = (o) => { willLiveIn(o, this.zones.surface); return this.renderer.compileAsync(o); };
     this.streamer.primer.enabled = !this.renderer.webgpu;
     this.attachGraphics();
     this.world = new WorldIndex(this.terrain, (id) => macro.cells[id].poly);
@@ -380,7 +386,7 @@ export class Game {
     this.dust = new Dust();
     this.renderer.scene.add(this.debris.group, this.dust.mesh);
     this.destruction = new Destruction(this.streamer, this.world, this.terrain, this.debris, this.dust, tex);
-    this.renderer.scene.add(this.destruction.group);
+    this.zones.surface.add(this.destruction.group);
     this.collision = new Collision(this.world, this.destruction, this.streamer);
     this.collision.obstacleProviders.push(landmarks.provider);
     this.underground = new Underground(macro, this.terrain, tex, (x, z) => this.terrain.height(x, z) + this.world.surfaceOffset(x, z));
@@ -393,15 +399,16 @@ export class Game {
     setSight(makeSight(this.world, () => this.camRig?.underground ?? false, (x, feet, z) => this.underground.feetUnder(x, feet, z)));
     this.stimuli.on((s) => this.underground.onStimulus(s.kind, s.x, s.y, s.z, s.radius));
     this.renderer.scene.add(this.underground.group);
+    this.zones.under = this.underground.group;
     this.net = new RoadNet(macro);
     this.skyline = new Skyline(macro, this.pool, tex.facade);
-    this.renderer.scene.add(this.skyline.group);
+    this.zones.surface.add(this.skyline.group);
     this.countryside = new Countryside(this.pool, terrainExtent(macro.boundary));
-    this.renderer.scene.add(this.countryside.group);
+    this.zones.surface.add(this.countryside.group);
     this.rural = new RuralStreamer(this.pool, terrainExtent(macro.boundary), tex);
-    this.rural.prepare = (o) => this.renderer.compileAsync(o);
+    this.rural.prepare = (o) => { willLiveIn(o, this.zones.surface); return this.renderer.compileAsync(o); };
     this.world.rural = this.rural;
-    this.renderer.scene.add(this.rural.group);
+    this.zones.surface.add(this.rural.group);
     const syncSky = () => this.skyline.setLoaded([...this.streamer.cells.values()].filter((c) => c.status === 'ready').map((c) => c.id));
     this.streamer.onCellReady = (c) => {
       hitch.measure('cell:world', () => this.world.addCell(c));
@@ -422,7 +429,7 @@ export class Game {
     // The marvels break piece by piece (their meshes came diced).
     if (this.streamer.wrecks.length) {
       this.destruction.landmarks = new LandmarkWrecks(this.streamer.wrecks, this.destruction, this.debris, this.dust, this.terrain, landmarks, tex.facade);
-      this.renderer.scene.add(this.destruction.landmarks.group);
+      this.zones.surface.add(this.destruction.landmarks.group);
     }
     // Start on a calm street right beside the lawless district (game/lawless: something to do from
     // the first minute; a city without one: the calmest neighbourhood near the centre), or at a
@@ -524,11 +531,11 @@ export class Game {
       // in there and swung through the wall into the rooms.)
       return !!b && y < b.top && y > b.low;
     };
-    this.renderer.scene.add(this.interiors.group);
+    this.zones.surface.add(this.interiors.group);
     this.traffic = new Traffic(this.net, this.peds, this.stimuli, this.terrain, this.profile.rightHand, this.settings.seed);
     this.traffic.surface = (x, z, hx, hz) => Math.max(this.terrain.height(x, z), this.world.bridgeDeck(x, z, hx, hz));
     this.vehicles = new VehicleRenderer(this.physics);
-    this.renderer.scene.add(this.vehicles.group);
+    this.zones.surface.add(this.vehicles.group);
     this.props = new PropRenderer(this.terrain, this.profile.warmth, this.physics, this.net, (n, e, off) => this.traffic.signalGreen(n, this.net.edges[e], this.traffic.time + off));
     // Trees, street furniture and vehicles block the player (size-aware, see Collision).
     this.collision.obstacleProviders.push(
@@ -541,7 +548,7 @@ export class Game {
     );
     this.underground.body = this.player;
     this.underground.seatTaken = (x, y, z) => this.peds.neighbours(x, z, 0.4, []).some((a) => Math.abs(a.y - y) < 1 && (a.state === PState.Sit || a.actor?.move === 'sit'));
-    this.renderer.scene.add(this.props.group);
+    this.zones.surface.add(this.props.group);
     this.props.onBreak = (p) => this.audio.play(p.tree ? 'tree_crack_fall' : 'metal_bend', p.x, p.y + 1, p.z, 0.8, 1, 8, cam.position);
     for (const c of this.streamer.cells.values()) if (c.status === 'ready') { this.addParked(c); this.props.addCell(c, macro.cells[c.id].district); this.underground.addCell(c); }
     for (const e of this.underground.entrances.values()) this.props.addExtra(e.cell, 'metroEntrance', e.x, e.z, Math.atan2(e.dx, e.dz));
@@ -572,10 +579,10 @@ export class Game {
     this.future = new NearFuture({ seed: this.settings.seed, macro, terrain: this.terrain, world: this.world, streamer: this.streamer, peds: this.peds, traffic: this.traffic, net: this.net, physics: this.physics, debris: this.debris, dust: this.dust, destruction: this.destruction, sound: (id, x, y, z, g, p, r) => this.audio.play(id, x, y, z, g, p, r, cam.position) }, this.stimuli);
     this.future.loop = (id, r) => this.audio.loop(id, r);
     this.collision.obstacleProviders.push(this.future.service.provider);
-    this.renderer.scene.add(this.future.group);
+    this.zones.surface.add(this.future.group);
     // Birds: pigeons and sparrows on the ground, flocks, gulls and crows (src/fauna).
     this.birds = new Birds({ terrain: this.terrain, world: this.world, peds: this.peds, traffic: this.traffic, drones: this.future.drones, dust: this.dust, debris: this.debris, sound: (id, x, y, z, g, p, r) => this.audio.play(id, x, y, z, g, p, r, cam.position) }, this.stimuli);
-    this.renderer.scene.add(this.birds.mesh);
+    this.zones.surface.add(this.birds.mesh);
     this.terraces = new Terraces({ seed: this.settings.seed, macro, terrain: this.terrain, world: this.world, streamer: this.streamer, peds: this.peds, pop: this.population, props: this.props, destruction: this.destruction, loop: (id, r) => this.audio.loop(id, r) });
     this.halls = new LandmarkCrowds({
       macro, terrain: this.terrain, world: this.world, peds: this.peds, pop: this.population,
@@ -932,6 +939,7 @@ export class Game {
       this.stationLife?.update(dt, this.player.pos.x, this.player.pos.y, this.player.pos.z);
       this.rideFx(dt);
       this.updateHoles();
+      this.updateZones(dt);
       this.pocketKeys();
       this.manholeKey();
     });
@@ -1453,6 +1461,28 @@ export class Game {
     const under = c.y < this.terrain.height(c.x, c.z) - 0.5 || this.underground.inHole(c.x, c.z) || (!this.freeCam && this.underground.floorAt(p.x, p.y + 0.5, p.z) !== null);
     terrainHoles.uUnder.value = under ? 1 : 0;
   }
+
+  private zoneCam = new THREE.Vector3(1e9, 0, 0);
+  private zoneView: ZoneView = {
+    x: 0, y: 0, z: 0, camBelow: false, bodyBelow: false, holes: this.holeList,
+    ground: (x, z) => this.underground.groundAt(x, z),
+    inside: (x, y, z) => this.underground.contains(x, y, z, 0),
+  };
+
+  /** Which side of the ground is drawn (render/zones); after updateHoles (the street's openings). */
+  private updateZones(dt: number): void {
+    const c = this.renderer.camera.position, p = this.player.pos, v = this.zoneView, U = this.underground;
+    v.x = c.x; v.y = c.y; v.z = c.z;
+    v.camBelow = U.isUnder(c.x, c.y, c.z);
+    v.bodyBelow = !this.freeCam && U.feetUnder(p.x, p.y, p.z);
+    // (A cut: the manhole climb's, a teleport, a ride's end. Nothing is held over from the other side.)
+    const cut = this.manhole.active || c.distanceToSquared(this.zoneCam) > 900;
+    this.zoneCam.copy(c);
+    this.zones.update(dt, v, cut);
+    // People on the hidden side of the street are not posed or drawn.
+    this.crowd.skip = this.zones.surfaceShown ? null : this.streetSide;
+  }
+  private streetSide = (a: { x: number; y: number; z: number }): boolean => a.y > this.underground.groundAt(a.x, a.z) - 1.2;
 
   /** Inside a building (an active interior) or a landmark's rooms (the town hall)? */
   /**

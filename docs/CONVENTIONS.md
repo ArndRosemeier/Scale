@@ -129,6 +129,23 @@ Rules for tests:
 - A section that reads files itself (`readFileSync`, `readdirSync`, …) always runs in `test:quick`, so keep these guards cheap.
 - The slowest sections start first, by the times of the last full run (`.cache/selftest-times.json`; the baseline is `tools/selftest-times.json`, rewritten with `npm test -- --save-times`).
 
+## What is drawn
+
+The ground hides one side from the other: from the sewers, the metro and the caves nothing of the
+city shows, and from the street nothing of the tunnels, except through an opening (a metro
+entrance, an open manhole, a sinkhole). `src/render/zones.ts` switches the two sides (`game.zones`):
+the hidden one is not drawn, casts no shadows and its new shaders wait behind those of the shown one.
+
+| Need | Use | Not |
+|---|---|---|
+| A group of things that only exist above the ground (buildings, cars, trees, signs, the sky) | `game.zones.surface.add(group)` | `renderer.scene.add(group)`: it is then drawn from the tunnels too, behind the ground |
+| Things that exist on both sides (people, effects, debris, a threat that digs) | `renderer.scene.add` as before; per item, skip what `game.zones` hides if it costs much (the crowd: `CrowdRenderer.skip`) | Putting them in the surface zone: they vanish underground |
+| A new opening between the street and the tunnels | Put it in the holes list (`Underground.holes`, or `holes()` like the sinkholes): the terrain is cut there and the zones look through it | An opening the zones do not know: the other side is missing behind it |
+| An object compiled before it joins the scene (`renderer.compileAsync` on something detached) | `willLiveIn(o, parent)` first, so it queues with its zone | — |
+
+Hidden is not unloaded: the hidden side keeps streaming and compiling, so nothing pops in on the
+way out. `game.zones.enabled = false` in the console draws everything again (to compare).
+
 ## Shaders
 
 Every GLSL shader has a TSL twin in `src/render/webgpu/` (see `docs/WEBGPU_PORTING.md`). If you
