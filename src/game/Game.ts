@@ -95,6 +95,7 @@ import { PocketHud } from '../ui/PocketHud';
 import { PowersScreen } from '../ui/PowersScreen';
 import { TouchControls } from '../ui/TouchControls';
 import { isTouch } from '../ui/touch';
+import { howToUse } from './keybinds';
 import { Targeting, type Target } from './Targeting';
 import { spared, type FoeWorld } from './friendFoe';
 import { defaultRelations, bindHero } from './factions/relations';
@@ -1214,8 +1215,9 @@ export class Game {
       toast(`<b>+${amount} karma</b> — ${reason}`, 'karma');
       this.audio.chime('karma');
     });
+    this.powerHud.openPowers = () => this.powers.toggle(true);
     this.powers.onBuy = (id, r) => {
-      toast(r === 1 ? `<b>${ABILITY[id].name}</b> unlocked!${ABILITY[id].kind === 'active' ? ` It's on your hotbar.` : ''}` : `<b>${ABILITY[id].name}</b> is now rank ${r}`, 'core');
+      toast(r === 1 ? `<b>${ABILITY[id].name}</b> unlocked! ${howToUse(id, this.progress.slots.indexOf(id), isTouch())}` : `<b>${ABILITY[id].name}</b> is now rank ${r}`, 'core', r === 1 ? 8000 : undefined);
       this.audio.chime('buy');
     };
     this.powers.onSense = (id) => {
