@@ -2,6 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.318 — 2026-11-28
+
+- **Hospitals.** The city's hospital now has real homes: a few big blocks across the city, each with a white **HOSPITAL** board and red cross over the door, an ambulance parked outside and a red **H** on the map once you have been near it.
+- **The drones take you to a real hospital.** When you go down, the rescue drones fly you to the nearest of these, and you walk out of its door afterwards.
+- **Carry the injured to the hospital.** After a disaster you can carry someone injured to a hospital's door and press **E** to hand them over, for the same reward as the triage tent. While you carry someone, the nearest hospital is marked on the map and compass.
+- Inside, a hospital is plain offices for now; an emergency entrance and a ward come later (docs/CITY_PLAN.md). Admin: `dev.stations.hospitals()`.
+
 ## 0.317 — 2026-11-28
 
 - **Far fewer shaders to prepare (WebGPU).** Loading built the same few shaders hundreds of times: once for every batch of a car model, every tree species and every kind of street furniture. All cars now share one, all trees and shrubs a handful, street furniture one, and every species' leaves use the same leaf shader (it was 23 look-alikes). In a test city the count went from 681 shader builds to 212 and from 162 pipelines to 127, so "Preparing shaders" has much less to do, and a car model or tree species showing up for the first time in play no longer needs a shader of its own.

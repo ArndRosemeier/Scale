@@ -32,6 +32,10 @@ import { AFTERMATH } from './rules';
 import { parked } from './park';
 import { pointInPoly, distPointPolyEdge } from '../../core/geom2';
 import { voice } from '../../ui/voices';
+import { STATIONS } from '../services/Stations';
+
+/** How far a hospital counts as a place to carry the injured to (m). */
+const HOSPITAL_R = 700;
 
 export const RESCUE = {
   /** Trapped / injured people drawn at once (near the player), entries kept, medics, ambulances. */
@@ -431,6 +435,7 @@ export class Rescues {
         const c = this.freeCot();
         if (c >= 0) { this.toCot(I, c, true); return true; }
       }
+      if (this.atHospital()) { this.admit(I); return true; }
       this.layDown(I);
       return true;
     }
@@ -456,10 +461,32 @@ export class Rescues {
     return false;
   }
 
+  /** The hospital whose door the hero stands at, or null. */
+  private atHospital(): boolean {
+    const p = this.g.player.pos;
+    return !!this.g.stations?.hospital(p.x, p.z, STATIONS.reach);
+  }
+
+  /** Carried to a hospital's door: the staff take them in (they are looked after, like at the tent). */
+  private admit(I: Injured): void {
+    const g = this.g;
+    this.unCot(I);
+    I.state = 'gone';
+    I.a.alive = false;
+    const i = this.injured.indexOf(I);
+    if (i >= 0) this.injured.splice(i, 1);
+    this.A.ledger.treat(true);
+    this.stats.carried++;
+    g.crime.reward({ karma: RESCUE.karma.triage, why: 'brought someone injured to the hospital', rep: RESCUE.rep.triage, news: 'rescue', count: 'deeds' });
+    g.powerHud.toast('The hospital staff take them inside', 'info', 3500);
+  }
+
   hint(): string | null {
     const g = this.g, P = g.player, p = P.pos;
     if (this.carrying) {
       const T = this.triage;
+      if (this.atHospital() && !(T && Math.hypot(T.x - p.x, T.z - p.z) < RESCUE.cotReach)) return 'Press <b>E</b> to hand them over to the hospital';
+      if (!T && g.stations?.hospital(p.x, p.z, HOSPITAL_R)) return 'Carry them to the hospital — the red H on your map and compass';
       if (T && Math.hypot(T.x - p.x, T.z - p.z) < RESCUE.cotReach) return this.freeCot() >= 0 ? 'Press <b>E</b> to lay them on a cot' : 'The cots are full — press <b>E</b> to put them down here';
       return T ? 'Carry them to the triage tent — the green mark on your map and compass (<b>E</b> puts them down)' : 'Press <b>E</b> to put them down';
     }
@@ -701,6 +728,9 @@ export class Rescues {
     for (const I of this.injured) if (I.state === 'down') list.push({ x: I.a.x, z: I.a.z, color: '#ff7a59', kind: 'dot', title: 'Injured — carry them to the triage tent (E)' });
     const T = this.triage;
     if (T) list.push({ x: T.x, z: T.z, color: '#30d158', kind: 'core', title: 'Triage tent — bring the injured here', always: !!this.carrying });
+    // Carrying someone: the nearest hospital is a goal too.
+    const H = this.carrying ? this.g.stations?.hospital(p.x, p.z, HOSPITAL_R) : null;
+    if (H) list.push({ x: H.x, z: H.z, color: '#ff5a5f', kind: 'core', title: 'Hospital — bring the injured to the door', always: true });
     const key = list.map((m) => `${Math.round(m.x / 3)},${Math.round(m.z / 3)},${m.always ? 1 : 0}`).join(';');
     if (key !== this.markKey) { this.markKey = key; this.g.map.setMarkers('rescue', list); }
   }

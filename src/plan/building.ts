@@ -63,8 +63,8 @@ export interface BuildingDesc {
   landmark: boolean;
   /** Place to eat or drink on the ground floor (plan/eatery.ts Eatery; 0 / absent: none). */
   eatery?: number;
-  /** A public service has its home here (plan/services.ts): the neighbourhood's police station. */
-  service?: 'police';
+  /** A public service has its home here (plan/services.ts): the neighbourhood's police station, a hospital. */
+  service?: 'police' | 'hospital';
 }
 
 /** Wall material ids — must match render material atlas layers. */

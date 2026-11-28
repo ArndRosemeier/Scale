@@ -294,7 +294,7 @@ export class Signs {
     const ox = e0.ax - ux * e0.u0, oz = e0.az - uz * e0.u0;
     let s0 = Infinity, s1 = -Infinity;
     for (const p of g0) { s0 = Math.min(s0, p.u0); s1 = Math.max(s1, p.u0 + p.bayW); }
-    const hh = 0.7, w = Math.min(hh * 8, (s1 - s0) * 0.92);
+    const hh = d.service === 'hospital' ? 0.9 : 0.7, w = Math.min(hh * 8, (s1 - s0) * 0.92);
     if (w < 1.6) return;
     const door = (L.door.x - ox) * ux + (L.door.z - oz) * uz;
     const sc = Math.max(s0 + w / 2 + 0.05, Math.min(s1 - w / 2 - 0.05, door));
@@ -303,7 +303,7 @@ export class Signs {
     if (!elems.length) return;
     _m.makeBasis(_p.set(nz, 0, -nx), _Y, _s.set(nx, 0, nz));
     _m.scale(_s.set(w, w / 8, 1)).setPosition(x, y, z);
-    out.push({ cell: ref.cell.id, ref, elems, m: _m.clone(), x, y, z, rect: this.nameAtlas.service(), mode: SMode.Static, seed: hashToFloat(hash32(h + 41)), state: 1, res: 0, board: true });
+    out.push({ cell: ref.cell.id, ref, elems, m: _m.clone(), x, y, z, rect: this.nameAtlas.service(d.service), mode: SMode.Static, seed: hashToFloat(hash32(h + 41)), state: 1, res: 0, board: true });
   }
 
   /**
