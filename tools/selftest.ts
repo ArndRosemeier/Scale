@@ -3987,7 +3987,7 @@ section('people in the landmarks', async () => {
     // (The mall is big, with shops upstairs: the far ones are a hundred metres from the door.)
     const scareS = lm.kind === 'mall' ? 75 : 40;
     run(lm, day + hour + 0.03, scareS);
-    check(ours().filter((a) => a.inside).length === 0, `landmark people: a scare empties the ${lm.kind} (${ours().length} still inside after ${scareS} s${ours().length ? ': ' + ours().slice(0, 8).map((a) => `${(a.y - lm.base).toFixed(1)} m up, ${PState[a.state]}`).join('; ') : ''})`);
+    check(ours().filter((a) => a.inside).length === 0, `landmark people: a scare empties the ${lm.kind} (${ours().length} still inside after ${scareS} s${ours().length ? ': ' + ours().slice(0, 8).map((a) => `${(a.y - lm.base).toFixed(1)} m up`).join('; ') : ''})`);
     // Night (come back to it): the cathedral closed and empty, the town hall's porter at the desk.
     run(lm, day + 26.5, 1, undefined, true);
     run(lm, day + 26.5, 30);
