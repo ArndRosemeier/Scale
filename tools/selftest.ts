@@ -5266,4 +5266,43 @@ section('magnetic grandma: home, hours, spots', async () => {
   check(!taken.some((a, i) => taken.some((b, j) => i < j && spotsClash(a, b))), 'no two pieces on the same spot');
 });
 
+// Slimes: one look for all of them (underground/slimeLook.ts). The colonies, the sewers' lone ones, the
+// Lumen and the Murk draw through SlimeBatch; nobody builds blob meshes or materials of their own.
+section('slimes: one look', async () => {
+  const THREE = await import('three');
+  const { SlimeBatch, slimeGeometry } = await import('../src/underground/slimeLook');
+  const users = ['src/underground/Slimes.ts', 'src/underground/deep/Factions.ts'];
+  const own = users.filter((f) => /new THREE\.(InstancedMesh|Mesh\w*Material)\(/.test(readFileSync(f, 'utf8')));
+  check(own.length === 0, `slimes: bodies come from SlimeBatch, no own meshes or materials (${own.join(', ') || 'none'})`);
+  const bodies: [string, THREE.BufferGeometry, number][] = [
+    ['soft', slimeGeometry.softBody(false), 1.22], ['elder', slimeGeometry.softBody(true), 1.22],
+    ['murk', slimeGeometry.murkBody(false), 1.0], ['brute', slimeGeometry.murkBody(true), 1.0],
+  ];
+  for (const [name, g, top] of bodies) {
+    const pos = g.getAttribute('position'), nrm = g.getAttribute('normal');
+    let finite = true, low = 0, out = 0, n = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (![x, y, z, nrm.getX(i), nrm.getY(i), nrm.getZ(i)].every(Number.isFinite)) finite = false;
+      low = Math.min(low, y);
+      // The body's own skin (not the stalks and spines) faces away from its middle.
+      if (y > 0.05 && y < top * 0.6) { n++; if (nrm.getX(i) * x + nrm.getZ(i) * z > 0) out++; }
+    }
+    check(finite && low > -1e-6, `slime ${name}: finite, nothing below the floor`);
+    check(out > n * 0.8, `slime ${name}: the skin faces outwards (${out}/${n})`);
+    check(pos.count < 2600, `slime ${name}: a light mesh (${pos.count} vertices)`);
+  }
+  const b = new SlimeBatch('soft', 4), m = new THREE.Matrix4().makeScale(0.3, 0.3, 0.3);
+  b.begin(0);
+  b.put(m, [0.2, 1, 0.8], 0.8, { seed: 1, wobble: 0.4, whole: true });
+  b.put(m, [0.2, 1, 0.8], 0.8, { seed: 1, wobble: 1, whole: false });
+  for (let i = 0; i < 5; i++) b.put(m, [0.2, 1, 0.8], 0.8, { seed: i, wobble: 1, whole: true });
+  b.end();
+  check(b.count === 4 && b.meshes.every((q) => q.count === 4), 'slime batch: never more than it holds, every part in step');
+  const eyes = b.meshes.find((q) => q.geometry.getAttribute('position').count === slimeGeometry.softEyes().getAttribute('position').count)!;
+  const e = new THREE.Matrix4();
+  eyes.getMatrixAt(1, e);
+  check(e.elements[0] === 0 && e.elements[5] === 0, 'slime batch: a drop has no face');
+});
+
 await runSections(import.meta.url);
