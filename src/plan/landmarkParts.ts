@@ -878,7 +878,7 @@ function grandHall(k: Kit, sh: Shell, C: Palette, r: Rng, flagC: RGB, door: numb
     // The staircase: a flight along the back of the hall, rising outwards to the gallery.
     for (let i = 0; i < n; i++) k.box(s * (uBot + (i + 0.5) * tread), vS, tread / 2, sw / 2, B - 1, B + (i + 1) * rise, C.stone, DS);
     const vr = vS - sw / 2 + 0.06;
-    k.beam(s * uBot, vr, B + 1.0, s * uTop, vr, L1 + 1.0, 0.05, C.gold, D);
+    k.strut(s * uBot, vr, B + 1.0, s * uTop, vr, L1 + 1.0, 0.045, C.gold, D);
     for (const [u, y] of [[uBot, B], [uTop, L1]] as const) k.cyl(s * u, vr, 0.09, 0.09, y, y + 1.1, C.gold, { ...D, seg: 8 });
   }
   // Information desk and a bust of the founder.

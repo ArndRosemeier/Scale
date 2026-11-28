@@ -249,6 +249,28 @@ export function buildProp(k: Kit, name: PropName, u: number, v: number, y: numbe
         k.box(0, -0.35, 0.8, 0.05, y + 0.15, y + 1.5, mat(CONC, [0.12, 0.1, 0.1]), D);
         k.box(0, 0, 0.5, 0.2, y + 0.15, y + 0.5, mat(PLASTER, [1.6, 0.7, 0.2], GLOW), D);
         break;
+      case 'tellers': // A bank's teller counter: the desk, a glass screen along it, a lit strip on the customers' side.
+        k.box(0, 0, 1.6, 0.4, y, y + 1.05, T.furniture, DS);
+        k.box(0, 0, 1.65, 0.45, y + 1.05, y + 1.1, T.trim, D);
+        k.box(0, -0.05, 1.6, 0.015, y + 1.105, y + 1.85, T.glass, { ...D, clear: true });
+        for (const s of [-1.6, -0.55, 0.55, 1.6]) k.box(s, -0.05, 0.03, 0.03, y + 1.1, y + 1.85, T.trim, D);
+        k.box(0, 0.41, 1.5, 0.01, y + 0.85, y + 0.92, T.glow, D);
+        break;
+      case 'vaultDoor': { // The vault's round steel door in its frame, the wheel, the bolts.
+        const steel = mat(CONC, [0.62, 0.64, 0.68]), dark = mat(CONC, [0.3, 0.31, 0.34]);
+        k.box(0, -0.05, 1.15, 0.1, y, y + 2.4, dark, DS);
+        // (Round: thin horizontal slices.)
+        for (let i = 0; i < 12; i++) { const t0 = -0.95 + (i * 1.9) / 12, t1 = t0 + 1.9 / 12, m = Math.max(Math.abs(t0), Math.abs(t1)) === Math.abs(t0) ? Math.abs(t1) : Math.abs(t0); k.box(0, 0.08, Math.sqrt(Math.max(0, 0.95 * 0.95 - m * m)), 0.05, y + 1.2 + t0, y + 1.2 + t1, steel, D); }
+        k.box(0, 0.15, 0.4, 0.03, y + 1.17, y + 1.23, T.trim, D);
+        k.box(0, 0.15, 0.03, 0.4, y + 0.8, y + 1.6, T.trim, D);
+        for (const s of [-0.75, 0.75]) k.box(s, 0.14, 0.06, 0.02, y + 0.6, y + 1.8, dark, D);
+        break;
+      }
+      case 'cashMachine': // A cash machine: the cabinet, its screen and keys.
+        k.box(0, 0, 0.4, 0.25, y, y + 1.75, mat(CONC, [0.35, 0.37, 0.4]), DS);
+        k.box(0, 0.255, 0.26, 0.01, y + 1.15, y + 1.45, T.glow, D);
+        k.box(0, 0.26, 0.2, 0.06, y + 0.95, y + 1.05, T.trim, D);
+        break;
       case 'board': // A departures board on a post.
         k.box(0, 0, 0.06, 0.06, y, y + 2.2, T.trim, DS);
         k.box(0, 0, 0.9, 0.05, y + 2.2, y + 2.9, mat(CONC, [0.15, 0.16, 0.2]), D);

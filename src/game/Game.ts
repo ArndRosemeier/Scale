@@ -746,7 +746,7 @@ export class Game {
         ko: () => { this.sidekick.mate.devKo(); return this.sidekick.mate.status(); },
         ward: (make?: boolean) => { this.sidekick.mate.devWard(make); return this.sidekick.status(); },
       };
-      if (dev) dev.halls = { stats: () => this.halls.stats, list: () => this.halls.report(), go: (kind: 'cathedral' | 'townhall' = 'cathedral') => {
+      if (dev) dev.halls = { stats: () => this.halls.stats, list: () => this.halls.report(), go: (kind: 'cathedral' | 'townhall' | 'mall' = 'cathedral') => {
         // Just inside the door, looking in.
         const d = this.halls.door(kind);
         if (!d) return null;
