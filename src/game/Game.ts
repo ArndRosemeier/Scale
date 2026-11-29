@@ -1295,6 +1295,7 @@ export class Game {
     const deedView = screenPoint();
     this.deeds.hooks = {
       toast,
+      boost: (x, z) => this.city?.lawless.deed(x, z) ?? 1,
       reachable: (a) => {
         if (a.inside) return false;
         const g = this.floorAt(a.x, a.y, a.z);

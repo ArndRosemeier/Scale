@@ -97,14 +97,26 @@ A zone of seven blocks is about 25 stopped crimes.
    while its lieutenant stands: its grip stops at 0.05 until the lieutenant's crew, posted at a fire
    in that block once it gives, is beaten (counts two crimes). The heart is held the same way by
    the ruling group's named boss (`Bosses`), unless the boss is in jail. Beaten leaders are saved.
-   Still to come:
-   Better-armed crews by ring. Good deeds for the few residents count more. A freed block visibly fills with street
-   life again and repair crews move in.
+   Third part (v0.334): **arms, deeds, the people round it.** Crews carry more guns and take more
+   beating toward the heart (`LAWLESS.gun`, `LAWLESS.hp`). A good deed in a held block (helping
+   someone up, a small deed) counts twice and loosens the grip a little, never to free it
+   (`Grip.helped`). Two officers stand at each checkpoint's patrol car near the hero, watching the
+   district (`lawless/Extras`). A freed block gets a repair crew for a game day where its
+   barricades and fires stood; its walkers and cars were already back.
 4. **Elsewhere, later.** Once the district is free: a neighbourhood whose index stays very high
    for days has a small chance to tip over, one block at first, with rumours and signs before it.
    The news follows the district's size.
+   Built (v0.334): neighbourhoods count game days with a mean index at `TIP.index` or more; after
+   `TIP.days` one may tip (`TIP.chance` a day, `pickTip`): a day of rumours (a news item, a tracker
+   line), then its worst block falls (`ringZone`, one block, the heart held by a lieutenant, not
+   the boss). Left alone it takes a block every two game days, up to four (`growPick`). Saved.
 5. **The police station** (when the other thread's station exists): the nearest one as the front
    line, or an abandoned one in the heart as the last block.
+   Built (v0.334): a station inside the district was already shut while its block is held
+   (services/Stations); it now opens again with a tracker line when the block is freed. The station
+   nearest the district is its front line (`Lawless.frontLine`): its officers hold the checkpoints,
+   take the beaten boss away (`CrimeSystem.jailBossOf`: behind bars, as after an arrest) and walk
+   in when the district is free.
 
 ## Code
 

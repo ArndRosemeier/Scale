@@ -75,6 +75,8 @@ export class LawlessLook {
   private fires: { x: number; y: number; z: number; seed: number }[] = [];
   /** The barricades' walking gaps (lookouts stand there: Lawless.crews). */
   get gates(): Dressing['gates'] { return this.plan.gates; }
+  /** The checkpoints' patrol cars (officers stand by them: lawless/Extras). */
+  get checkpoints(): { x: number; z: number; yaw: number }[] { return this.plan.items.filter((t) => t.kind === 'policeCar'); }
   /** The fire drums standing now (the crews gather at them: Lawless.crews). */
   get fireSpots(): readonly { x: number; y: number; z: number; seed: number }[] { return this.fires; }
   private netVer = -1;
@@ -149,7 +151,7 @@ export class LawlessLook {
   private watched: Set<number> | null = null;
 
   /** A block was freed (or a save loaded): plan again. */
-  invalidate(): void { this.dirty = true; this.hid = new WeakMap(); }
+  invalidate(zone = false): void { this.dirty = true; this.hid = new WeakMap(); if (zone) this.watched = null; }
   private hid = new WeakMap<object, boolean>();
 
   get stats(): Dressing['stats'] & { items: number; solids: number; insideEdges: number; boards: number; tags: number } {

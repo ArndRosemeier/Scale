@@ -302,7 +302,7 @@ function angle(a: number): number {
 }
 
 /** The city's cleanup crew: orange high-visibility jackets and trousers, white helmets. */
-function workerOutfit(seed: number): EquipmentVisuals {
+export function workerOutfit(seed: number): EquipmentVisuals {
   const orange: [number, number, number] = [0.95, 0.4, 0.05], grey: [number, number, number] = [0.3, 0.3, 0.32], white: [number, number, number] = [0.92, 0.92, 0.9];
   const v = (p: [number, number, number], s: [number, number, number], k: number) => ({ shape: 'cloth', seed: seed + k, primary: p, secondary: s, accent: [0.9, 0.9, 0.3], material: 'plain', glow: 0 });
   return {

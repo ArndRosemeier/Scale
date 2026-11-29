@@ -4514,7 +4514,7 @@ section('lawless district', async () => {
   const { crimeIndex } = await import('../src/game/crime/CrimeIndex');
   const { planFactions, HOLD } = await import('../src/game/factions/Factions');
   const { CITY_GROUPS } = await import('../src/game/factions/archetypes');
-  const { pickZone, startBeside, Grip, LAWLESS, rulerOf, ruleZone, seededHold } = await import('../src/game/lawless/zone');
+  const { pickZone, startBeside, Grip, LAWLESS, rulerOf, ruleZone, seededHold, ringZone, pickTip, growPick, TIP } = await import('../src/game/lawless/zone');
   const { headline, gossip, localRemark, storyKind } = await import('../src/game/news/headlines');
   let cities = 0;
   for (const [seed, size] of [[42, 0.4], [3, 0.5], [1, 0.1], [10, 0.2], [7, 0.7]] as const) {
@@ -4577,6 +4577,25 @@ section('lawless district', async () => {
     check(G.done && G.left === 0 && stops >= Z.cells.length * 3 && stops <= Z.cells.length * 6, `${tag}: free for good after ${stops} stopped crimes`);
     ruleZone(F, Z, ruler, seeded, (i) => G.held(i), false);
     check(Z.cells.every((i) => F.influence[ruler][i] <= 0.101 && F.base[ruler][i] <= 0.101 && F.holder[i] !== ruler), `${tag}: the ruling group has lost every freed block for good`);
+    // Good deeds inside loosen a block a little, never to free.
+    const Gd = new Grip(Z), e0 = edge[0];
+    for (let k = 0; k < 40; k++) Gd.helped(e0);
+    check(Gd.held(e0) && Math.abs(Gd.grip[e0] - LAWLESS.deedGrip) < 1e-6 && !Gd.helped(Z.core) && Gd.grip[Z.core] === 1, `${tag}: good deeds inside loosen an open block, but never free it`);
+    check(LAWLESS.gun.every((v, k) => k === 0 || v > LAWLESS.gun[k - 1]) && LAWLESS.hp.every((v, k) => k === 0 || v > LAWLESS.hp[k - 1]), `${tag}: crews are better armed toward the heart`);
+    // Elsewhere, later: a hot neighbourhood tips over one block at first, then grows.
+    const hot = H.list.map(() => 0);
+    check(pickTip(macro, H, base, hot, (i) => inZ.has(i)) === null, `${tag}: nothing tips while no neighbourhood has been rough for days`);
+    for (const h of H.list) hot[h.id] = TIP.days;
+    const tp = pickTip(macro, H, base, hot, (i) => inZ.has(i));
+    check(!!tp && !inZ.has(tp.cell) && H.of[tp.cell] === tp.hood && macro.cells[tp.cell].district !== 'park', `${tag}: a rough neighbourhood elsewhere can tip over (${tp ? H.list[tp.hood].name : 'none'})`);
+    if (tp) {
+      let T = ringZone(macro, H, [tp.cell], tp.hood, H.list[tp.hood].name);
+      check(T.cells.length === 1 && T.ring[tp.cell] === 2 && T.core === tp.cell && T.border.length > 0, `${tag}: it starts with one block`);
+      for (let k = 0; k < TIP.maxCells - 1; k++) { const n = growPick(macro, H, T, base, (i) => inZ.has(i)); if (n < 0) break; T = ringZone(macro, H, [...T.cells, n], T.hood, T.name); }
+      const tSeen = new Set([T.core]), tIn = new Set(T.cells);
+      for (let q = [T.core]; q.length;) { const i = q.pop()!; for (const n of H.near[i]) if (tIn.has(n) && !tSeen.has(n)) { tSeen.add(n); q.push(n); } }
+      check(T.cells.length > 1 && T.cells.length <= TIP.maxCells && T.cells.every((i) => !inZ.has(i)) && tSeen.size === T.cells.length && T.cells.filter((i) => T.ring[i] === 2).length === 1, `${tag}: left alone it grows in one piece (${T.cells.length} blocks)`);
+    }
   }
   check(cities >= 4, `lawless: cities of every size have a district (${cities} of 5)`);
   // A city too small to spare one.

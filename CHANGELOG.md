@@ -2,6 +2,15 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.334 — 2026-11-29
+
+- **Tougher crews deeper in the lawless district.** Toward its heart more of them carry guns, and they take more beating.
+- **Good deeds count double in the lawless district.** Helping someone up or a small kindness there earns twice the karma and reputation, and loosens the crews' hold on the block a little.
+- **Officers at the checkpoints.** Two police officers now stand by each patrol car at the edge of the district, watching it. They do not go in.
+- **Repair crews.** A block you free gets a crew in high-vis for a day, hammering and sawing where the barricades and fires stood.
+- **The boss goes to jail.** When you beat the boss in the heart, officers from the nearest police station come in and take them away. A police station inside the district opens again once its block is free.
+- **Other parts of town can fall.** Once the district is free, a neighbourhood that stays rough for days may tip over. You hear rumours first, then one block falls to the crews, and if nobody steps in they take another every couple of days.
+
 ## 0.333 — 2026-11-28
 
 - **The lawless district's last blocks end with a fight.** The blocks deeper inside each have a lieutenant: you cannot free one until you beat him and his crew, who wait by a fire there once the block starts to give. The heart is held by the gang's boss in person, and it falls only when the boss does.
