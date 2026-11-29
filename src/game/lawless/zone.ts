@@ -35,8 +35,54 @@ export const LAWLESS = {
   /** A freed block's index is put down to this at most (it drifts to its seeded one from there). */
   freedIndex: 0.22,
   /** Offences in a lawless block: the heat they bring (nobody calls the police). */
-  heat: 0,
+  heat: 0,  /** A good deed in a held block: karma and reputation times this, and the grip loosens a little (never below `deedGrip`). */
+  deedBoost: 2, deedGrip: 0.06,
+  /** The crews' arms by ring: share carrying a gun, hit points over a hideout guard's. */
+  gun: [0.2, 0.35, 0.5] as readonly number[], hp: [1, 1.2, 1.45] as readonly number[],
 };
+
+/**
+ * Elsewhere, later (plan step 4): once the district is free, a neighbourhood whose crime index stays
+ * at `index` or more for `days` game days in a row may tip over: a `chance` per game day, then
+ * `rumourHours` of rumours and marks before its worst block falls to the crews. Left alone it takes
+ * one more block every `growHours`, up to `maxCells`.
+ */
+export const TIP = { index: 0.55, days: 3, chance: 0.25, rumourHours: 24, growHours: 48, maxCells: 4 };
+
+/**
+ * The neighbourhood that tips over (pure): among those whose mean index has been high for TIP.days
+ * days (`hotDays` per hood), the hottest; its worst block that is not a park and not `bad`.
+ * Returns { hood, cell } or null.
+ */
+export function pickTip(macro: MacroPlan, hoods: Hoods, index: Float32Array, hotDays: readonly number[], bad: (i: number) => boolean): { hood: number; cell: number } | null {
+  let best: { hood: number; cell: number } | null = null, bs = -Infinity;
+  for (const h of hoods.list) {
+    if ((hotDays[h.id] ?? 0) < TIP.days) continue;
+    let cell = -1;
+    for (const i of h.cells) if (macro.cells[i].district !== 'park' && !bad(i) && (cell < 0 || index[i] > index[cell])) cell = i;
+    if (cell < 0) continue;
+    const s = hoodIndex(macro, h.cells, index);
+    if (s > bs) { bs = s; best = { hood: h.id, cell }; }
+  }
+  return best;
+}
+
+/** Area-weighted mean index of a neighbourhood's blocks (parks left out). */
+export function hoodIndex(macro: MacroPlan, cells: readonly number[], index: Float32Array): number {
+  let s = 0, a = 0;
+  for (const i of cells) { const c = macro.cells[i]; if (c.district === 'park') continue; s += index[i] * c.area; a += c.area; }
+  return a > 0 ? s / a : 0;
+}
+
+/** One more block for a tipped zone (pure): the worst land neighbour that is not a park and not `bad`; -1: none. */
+export function growPick(macro: MacroPlan, hoods: Hoods, zone: Zone, index: Float32Array, bad: (i: number) => boolean): number {
+  let pick = -1;
+  for (const i of zone.cells) for (const n of hoods.near[i] ?? []) {
+    if (zone.ring[n] >= 0 || hoods.of[n] < 0 || macro.cells[n].district === 'park' || macro.cells[n].district === 'water' || bad(n)) continue;
+    if (pick < 0 || index[n] > index[pick] || (index[n] === index[pick] && n < pick)) pick = n;
+  }
+  return pick;
+}
 
 /** Districts that fall apart more readily. */
 const DECAY: Partial<Record<District, number>> = { port: 0.06, industrial: 0.06, apartments: 0.05, rowhouses: 0.02 };
@@ -97,6 +143,13 @@ export function pickZone(macro: MacroPlan, hoods: Hoods, index: Float32Array, se
     inZone.add(pick);
   }
   if (inZone.size < LAWLESS.minCells) return null;
+  return ringZone(macro, hoods, [...inZone], best, hood.name);
+}
+
+/** A zone made of these blocks: its rings, core, middle and border (pickZone; a district tipping over: tipZone). */
+export function ringZone(macro: MacroPlan, hoods: Hoods, blocks: number[], hoodId: number, name: string): Zone {
+  const cells = macro.cells;
+  const inZone = new Set(blocks);
   const list = [...inZone].sort((a, b) => a - b);
   // Rings: steps in from the free streets.
   const depth = new Map<number, number>();
@@ -130,7 +183,7 @@ export function pickZone(macro: MacroPlan, hoods: Hoods, index: Float32Array, se
   const inner = rest.length >= 3 ? Math.round(rest.length / 3) : 0;
   rest.forEach((i, k) => { ring[i] = k < inner ? 1 : 0; });
   ring[core] = 2;
-  return { hood: best, name: hood.name, cells: list, ring, core, x, z, border: [...border].sort((a, b) => a - b) };
+  return { hood: hoodId, name, cells: list, ring, core, x, z, border: [...border].sort((a, b) => a - b) };
 }
 
 /**
@@ -205,6 +258,13 @@ export class Grip {
     const g = this.grip[i] - LAWLESS.stop[this.zone.ring[i]] * weight;
     this.grip[i] = g <= 0.005 ? 0 : g;
     return this.grip[i] <= 0 ? 'freed' : 'loosened';
+  }
+
+  /** A good deed in a block the hero can work on: the grip loosens a little, never to free. */
+  helped(i: number): boolean {
+    if (!this.open(i) || this.grip[i] <= LAWLESS.deedGrip) return false;
+    this.grip[i] = Math.max(LAWLESS.deedGrip, this.grip[i] - LAWLESS.deedGrip);
+    return true;
   }
 
   /** A crime came off in a block: the crews' hold firms up (never a free block). */

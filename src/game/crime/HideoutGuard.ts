@@ -21,6 +21,9 @@ export class HideoutGuard extends Crime {
   extra = 0;
   /** A set number of guards instead (a lone lookout: game/lawless). */
   size = 0;
+  /** Arms over a hideout guard's (the lawless district's crews get more guns and toughness toward its heart). */
+  gunChance: number = HIDEOUT.gunChance;
+  hpMul = 1;
 
   constructor(w: CrimeWorld, seed: number, readonly door: Door) {
     super(w, seed);
@@ -34,8 +37,9 @@ export class HideoutGuard extends Crime {
       const along = (i % 2 ? 1 : -1) * (1.6 + Math.floor(i / 2) * 1.4 + this.rng.float() * 0.6), out = 1.4 + this.rng.float() * 1.2;
       const x = D.x + ax * along + D.nx * out, z = D.z + az * along + D.nz * out;
       const u = this.rng.float();
+      const hp = Math.round(HIDEOUT.hp * this.hpMul);
       const c = this.spawnCriminal(x, z, Math.atan2(-D.nx, -D.nz) + Math.PI + (this.rng.float() - 0.5) * 1.2, {
-        hp: HIDEOUT.hp, maxHp: HIDEOUT.hp, strength: HIDEOUT.strength, armed: u < HIDEOUT.gunChance ? 'gun' : u < 0.5 ? 'bat' : 'none',
+        hp, maxHp: hp, strength: HIDEOUT.strength, armed: u < this.gunChance ? 'gun' : u < Math.max(0.5, this.gunChance + 0.3) ? 'bat' : 'none',
       });
       if (!c) break;
       const act = c.actor!;

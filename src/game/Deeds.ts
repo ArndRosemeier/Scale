@@ -24,6 +24,8 @@ export interface DeedHooks {
   reachable?: (a: PedAgent) => boolean;
   /** The city's reputation (helping someone up raises it a little). */
   rep?: (amount: number, reason: string) => void;
+  /** A good deed done here: what its karma and reputation count times (the lawless district: more). */
+  boost?: (x: number, z: number) => number;
 }
 
 export class Deeds {
@@ -75,11 +77,13 @@ export class Deeds {
     p.action = { id: 'pickup', t0: p.animClock, dur: 0.9 };
     const cause = a.downBy ?? 'other';
     a.downBy = undefined;
+    const mine = cause === 'player' || cause === 'brush';
+    const k = mine ? 1 : this.hooks.boost?.(a.x, a.z) ?? 1;
     if (!this.progress.sandbox) {
-      if (cause === 'player' || cause === 'brush') this.hooks.toast?.('You helped them up — no karma for someone <b>you</b> knocked down', 'info');
-      else this.progress.addKarma(cause === 'collapse' ? KARMA.helpUpCollapse : KARMA.helpUp, 'helped someone up');
+      if (mine) this.hooks.toast?.('You helped them up — no karma for someone <b>you</b> knocked down', 'info');
+      else this.progress.addKarma((cause === 'collapse' ? KARMA.helpUpCollapse : KARMA.helpUp) * k, 'helped someone up');
     }
-    if (cause !== 'player' && cause !== 'brush') this.hooks.rep?.(KARMA.helpUpRep, 'helped someone up');
+    if (!mine) this.hooks.rep?.(KARMA.helpUpRep * k, 'helped someone up');
     this.onHelped?.(a);
     // (Not '': with nobody left to mark the new key is '' too, and the old marker stayed.)
     this.markerKey = '#stale';

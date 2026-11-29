@@ -325,7 +325,7 @@ export class CrimeSystem {
       inBuilding: (x, z) => !!g.world.buildingAt(x, z),
       visible: (x, y, z) => this.visible(x, y, z),
       sound: (id, x, y, z, gain, pitch) => this.sound(id, x, y, z, gain, pitch),
-      reward: (k, r, reason) => this.reward({ karma: k, rep: r, why: reason, count: 'deeds', atone: 0.8 }),
+      reward: (k, r, reason) => { const b = g.city?.lawless.deed(g.player.pos.x, g.player.pos.z) ?? 1; this.reward({ karma: k * b, rep: r * b, why: reason, count: 'deeds', atone: 0.8 }); },
       markers: (m) => g.map.setMarkers('smalldeeds', m),
       busy: () => this.crimes.some((c) => c.active && c.committed),
       pocket: g.pocket,
@@ -993,13 +993,15 @@ export class CrimeSystem {
    * game/sidekick): two or three of them round it, defending it like a hideout door. Null: none
    * could be posted (too many actors about, nobody to spawn).
    */
-  postGuards(at: { x: number; z: number; nx: number; nz: number }, faction: number, extra = 0, opts: { lead?: 'boss' | 'lt'; size?: number } = {}): HideoutGuard | null {
+  postGuards(at: { x: number; z: number; nx: number; nz: number }, faction: number, extra = 0, opts: { lead?: 'boss' | 'lt'; size?: number; gun?: number; hp?: number } = {}): HideoutGuard | null {
     const f = this.factions.factions[faction];
     if (!f || this.collapsed(f.id) || this.actorCount >= ACTOR_BUDGET - 6) return null;
     const c = new HideoutGuard(this.world, hash32(this.g.settings.seed ^ (faction * 104729) ^ Math.floor(this.g.sky.hoursAbs * 4) ^ Math.round(at.x * 31 + at.z * 17)), at);
     c.extra = extra;
     c.size = opts.size ?? 0;
     c.leadBy = opts.lead ?? null;
+    if (opts.gun !== undefined) c.gunChance = opts.gun;
+    if (opts.hp !== undefined) c.hpMul = opts.hp;
     return this.begin(c, f) ? c : null;
   }
 
@@ -1372,9 +1374,14 @@ export class CrimeSystem {
 
   /** The boss is cuffed: behind bars for a few days. */
   private jailBoss(c: Crime, who: PedAgent): void {
-    const f = this.factions.factions[who.actor?.faction ?? c.faction], B = f ? this.bosses[f.id] : null;
     this.bossOf.delete(c);
-    if (!f || !B) return;
+    this.jailBossOf(who.actor?.faction ?? c.faction);
+  }
+
+  /** A group's boss goes behind bars (cuffed at a crime, or taken in after the hero beat them in the lawless district's heart). */
+  jailBossOf(fid: number): void {
+    const f = this.factions.factions[fid], B = f ? this.bosses[f.id] : null;
+    if (!f || !B || B.jailedUntil > this.g.sky.hoursAbs) return;
     this.g.city.bossJailed(f.id);
     const until = jail(B, this.g.sky.hoursAbs);
     const days = Math.max(1, Math.round((until - this.g.sky.hoursAbs) / 24));
