@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { BeamStyle, DecalKind } from '../../powers/ElementFx';
 import { createInstancedVehicleGeometry } from '../../../props/vehicles';
+import { makeInstBatch, type InstBatch } from '../../../render/geoInstances';
 import { sandbagWall } from '../../../props/military';
 import { ARMY } from './BattleModel';
 import { PState, type PedAgent } from '../../../sim/Pedestrians';
@@ -48,7 +49,7 @@ export class ArmyFx {
   private tracers: Tracer[] = [];
   private shots: Projectile[] = [];
   private tokens: number = ARMY.impactsPerS;
-  private bags: THREE.InstancedMesh;
+  private bags: InstBatch;
   private nBags = 0;
   private bagsDirty = false;
   private fires: { x: number; y: number; z: number; t: number }[] = [];
@@ -58,14 +59,12 @@ export class ArmyFx {
 
   constructor(private g: Game) {
     const geo = createInstancedVehicleGeometry(sandbagWall(), SANDBAG_CAP);
-    this.bags = new THREE.InstancedMesh(geo, g.vehicles.material, SANDBAG_CAP);
-    this.bags.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.bags.count = 0;
-    this.bags.frustumCulled = false;
-    this.bags.castShadow = this.bags.receiveShadow = true;
-    const paint = geo.getAttribute('iPaint') as THREE.InstancedBufferAttribute;
+    // (A batch like the cars': on WebGPU one shader with them.)
+    this.bags = makeInstBatch(geo, g.vehicles.material, SANDBAG_CAP);
+    this.bags.object.castShadow = this.bags.object.receiveShadow = true;
+    const paint = this.bags.geometry.getAttribute('iPaint') as THREE.InstancedBufferAttribute;
     for (let i = 0; i < SANDBAG_CAP; i++) paint.setXYZ(i, SAND[0], SAND[1], SAND[2]);
-    g.renderer.scene.add(this.bags);
+    g.renderer.scene.add(this.bags.object);
   }
 
   /** A tracer streak from a to b (speed m/s, streak length m, colour). */
@@ -228,8 +227,7 @@ export class ArmyFx {
     }
     if (this.bagsDirty) {
       this.bagsDirty = false;
-      this.bags.count = this.nBags;
-      this.bags.instanceMatrix.needsUpdate = true;
+      this.bags.setCount(this.nBags);
     }
   }
 

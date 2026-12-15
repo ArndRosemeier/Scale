@@ -318,7 +318,7 @@ export class PropRenderer {
       fg.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
     }
     const im = singleInst(fg, this.furnMat).object;
-    im.castShadow = true;
+    im.castShadow = im.receiveShadow = true;
     g.add(im);
     return g;
   }

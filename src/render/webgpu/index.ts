@@ -176,6 +176,11 @@ function singlePassAdditive(renderer: THREE.WebGPURenderer): void {
   r.renderObject = function (this: unknown, object: unknown, scene: unknown, camera: unknown, geometry: unknown, material: THREE.Material, group: unknown, lightsNode: unknown, clippingContext: unknown = null, passId: unknown = null) {
     if (material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass && material.blending === THREE.AdditiveBlending && !material.depthWrite) material.forceSinglePass = true;
     if (!seen.has(material)) { seen.add(material); whiteMapForPlain(material); }
+    // (three r186: compileAsync queues a see-through two-sided material's back and front passes,
+    // but builds them only after resetting the material to DoubleSide, so it compiles a two-sided
+    // pipeline that is never drawn and neither real pass. Not compiled ahead: its passes are built
+    // at its first draw, in the background like any other draw-time pipeline, asyncDrawPipelines.)
+    if (this && (this as { _compilationPromises?: unknown })._compilationPromises && material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass) return;
     return draw.call(this, object, scene, camera, geometry, material, group, lightsNode, clippingContext, passId);
   };
 }

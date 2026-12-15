@@ -178,7 +178,12 @@ export class RuralStreamer {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
     for (const [n, s] of [['normal', 3], ['uv', 2], ['aLayer', 1], ['aTint', 3], ['aFacade', 4], ['aSeed', 1], ['aElem', 1]] as const) geo.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * s), s));
-    g.add(new THREE.Mesh(geo, this.facadeMat), new THREE.Mesh(geo, this.groundMat));
+    // (Receiving shadows as the real tile meshes do, or their shaders would differ.)
+    for (const m of [this.facadeMat, this.groundMat]) {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    }
     return g;
   }
 }
