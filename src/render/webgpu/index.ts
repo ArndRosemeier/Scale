@@ -129,6 +129,45 @@ function asyncDrawPipelines(renderer: THREE.WebGPURenderer): void {
  * those are drawn in one pass (`material.forceSinglePass`, three's own switch): one pipeline
  * instead of two or three for every glow, beam and spark material, and half their draw calls.
  */
+/** Materials whose first draw has been seen (singlePassAdditive's one-time look at each material). */
+const seen = new WeakSet<THREE.Material>();
+
+/**
+ * One white pixel, the map of every plain material that has none (whiteMapForPlain). Never disposed:
+ * owners that dispose their material's map on the way out must not take it from everyone else.
+ */
+const WHITE = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  t.name = 'shared-white';
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  t.dispose = () => undefined;
+  return t;
+})();
+
+/** Plain three.js material classes whose shader only depends on which of their maps are set. */
+const PLAIN = new Set(['MeshBasicMaterial', 'MeshStandardMaterial', 'MeshLambertMaterial', 'MeshPhysicalMaterial', 'PointsMaterial', 'SpriteMaterial']);
+
+/**
+ * A plain three.js material builds its shader with or without a texture lookup, depending on
+ * whether its `map` is set: two shaders (and pipelines) for otherwise identical materials. Given a
+ * white pixel as map instead of none (colour × 1 = colour: the picture is the same), every plain
+ * material of a kind shares the shader with its textured twins. Only for the built-in classes
+ * (not node materials with their own graphs) that have no custom compile hook.
+ */
+function whiteMapForPlain(material: THREE.Material): void {
+  if ((material as THREE.NodeMaterial).isNodeMaterial || !PLAIN.has(material.type)) return;
+  if (material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+  const m = material as THREE.MeshBasicMaterial;
+  if (m.map) return;
+  m.map = WHITE;
+  m.needsUpdate = true;
+}
+
 function singlePassAdditive(renderer: THREE.WebGPURenderer): void {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const r = renderer as any;
@@ -136,6 +175,7 @@ function singlePassAdditive(renderer: THREE.WebGPURenderer): void {
   if (typeof draw !== 'function') return;
   r.renderObject = function (this: unknown, object: unknown, scene: unknown, camera: unknown, geometry: unknown, material: THREE.Material, group: unknown, lightsNode: unknown, clippingContext: unknown = null, passId: unknown = null) {
     if (material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass && material.blending === THREE.AdditiveBlending && !material.depthWrite) material.forceSinglePass = true;
+    if (!seen.has(material)) { seen.add(material); whiteMapForPlain(material); }
     return draw.call(this, object, scene, camera, geometry, material, group, lightsNode, clippingContext, passId);
   };
 }

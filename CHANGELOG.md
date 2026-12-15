@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.337 — 2026-12-15
+
+- **Fewer shaders to prepare at start-up.** The WebGPU renderer no longer prepares stand-in shaders it never uses, and simple materials with and without a texture now share one shader. That's 12 fewer GPU pipelines to compile while loading (161 down to 149), and the picture stays the same.
+
 ## 0.336 — 2026-12-15
 
 - **Plan for more lifelike people.** docs/METAHUMAN_PLAN.md: the hero first, then the people you meet up close, as MetaHuman characters. Nothing changes in the game yet.
