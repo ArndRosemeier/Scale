@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.336 — 2026-12-15
+
+- **Plan for more lifelike people.** docs/METAHUMAN_PLAN.md: the hero first, then the people you meet up close, as MetaHuman characters. Nothing changes in the game yet.
+
 ## 0.335 — 2026-12-15
 
 - **People on the newest Actors (0.55.2).** Clothes sit better on the body: layers no longer poke through each other or show skin underneath as often, also while walking, sitting or crouching. Behind the scenes this also brings superhero costumes (capes, masks, belts, chest emblems) and motion-capture starts, stops and turns, which later updates will put into the game.
