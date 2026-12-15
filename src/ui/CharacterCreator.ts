@@ -232,6 +232,8 @@ export class CharacterCreator {
     }, 500);
     try {
       await this.load();
+      window.clearInterval(tick);
+      if (this.mh) this.stageMsg.classList.add('hide');
     } finally {
       window.clearInterval(tick);
       console.log(`[creator] ready after ${((performance.now() - t0) / 1000).toFixed(1)} s, ${(loaded() / 1e6).toFixed(1)} MB downloaded`);
@@ -540,10 +542,18 @@ export class CharacterCreator {
       this.render();
     });
     const female = (this.mh?.body['Masculine/Feminine'] ?? 0) > 0;
+    // The wardrobe's outfits put socks under long trousers, where nobody sees them but they poke
+    // through the trouser legs in a stride (GPU check of 0.337). City people get none there either
+    // (dressPlan); socks stay with skirts, shorts and breeches, and can still be added by hand.
+    const occupies = (id: string) => cat.garments.find((g) => g.id === id)?.occupies ?? [];
+    const noSocksUnderTrousers = (ids: string[]) => {
+      const trousers = ids.some((id) => occupies(id).includes('bottom') && !/skirt|shorts|breeches|hot-pants/.test(id));
+      return trousers ? ids.filter((id) => !(occupies(id).length === 1 && occupies(id)[0] === 'socks')) : ids;
+    };
     const p = sec('Outfits');
     chips(p, cat.outfits.map((o) => [o.id, o.label]), null, (id) => {
       const o = cat.outfits.find((x) => x.id === id)!;
-      void wear([...(female && o.female ? o.female : o.garments)], { ...(o.colors ?? {}) });
+      void wear(noSocksUnderTrousers([...(female && o.female ? o.female : o.garments)]), { ...(o.colors ?? {}) });
     });
     // Worn garments with their colours.
     const w = sec('Wearing');

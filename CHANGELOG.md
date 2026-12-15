@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.338 — 2026-12-15
+
+- **Clothes sit right on the new hero.** Skin no longer shows through the sweater at the collar, and the trousers no longer show through its hem.
+- **Character creator:** the loading notice goes away once your hero is shown, and outfits with long trousers no longer put socks underneath that poke through the trouser legs.
+
 ## 0.337 — 2026-12-15
 
 - **Your hero is a MetaHuman.** Heroes are now made from Epic's MetaHuman characters: real skin with pores and freckles, proper hair, eyes and teeth, and many more faces. The character creator is new: body (masculine to feminine, height, fat, muscles), face (22 sliders, or "New face"), skin tone and skin detail, hairstyle, brows, beard and moustache with any hair colour, eyes, and the whole wardrobe as before.

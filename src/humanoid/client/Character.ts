@@ -217,8 +217,11 @@ export class Character {
     // Garment shells (Actors 0.44.12+) hold fitted clothes to the posed body every frame: about
     // 1.5 ms of CPU per person per frame. On Arnd's PC (2026-12-15) they took 10-20% off the frame
     // rate in busy streets, and even on the hero alone 1.1-1.3 ms with no visible gain over the
-    // wear-time layer fit, which costs nothing per frame. So they stay off for everyone.
-    actor.actor.garmentShells = false;
+    // wear-time layer fit, which costs nothing per frame. So they stay off for generated people.
+    // A MetaHuman (the hero) keeps them: there they also decide which skin the clothes cover (it is
+    // not drawn), and without them the skin came through the sweater at the collar and the
+    // trousers through its hem (GPU check of 0.337).
+    actor.actor.garmentShells = rigKind(actor.actor.skeleton!) === 'metahuman';
 
     // ---- proxy skeleton on the actor's joints
     const skel = actor.actor.skeleton!;
