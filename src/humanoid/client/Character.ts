@@ -191,10 +191,10 @@ export class Character {
     this.model.add(this.flip);
     actor.object.matrixWorldAutoUpdate = false;
     // Garment shells (Actors 0.44.12+) hold fitted clothes to the posed body every frame: about
-    // 1.5 ms of CPU per person per frame, which took 10-20% off the frame rate in busy streets.
-    // Only the hero (and the creator's preview) keeps them; everyone else keeps the wear-time
-    // layer fit, which costs nothing per frame.
-    actor.actor.garmentShells = isActorLook(look);
+    // 1.5 ms of CPU per person per frame. On Arnd's PC (2026-12-15) they took 10-20% off the frame
+    // rate in busy streets, and even on the hero alone 1.1-1.3 ms with no visible gain over the
+    // wear-time layer fit, which costs nothing per frame. So they stay off for everyone.
+    actor.actor.garmentShells = false;
 
     // ---- proxy skeleton on the actor's joints
     const skel = actor.actor.skeleton!;
