@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.335 — 2026-12-15
+
+- **People on the newest Actors (0.55.2).** Clothes sit better on the body: layers no longer poke through each other or show skin underneath as often, also while walking, sitting or crouching. Behind the scenes this also brings superhero costumes (capes, masks, belts, chest emblems) and motion-capture starts, stops and turns, which later updates will put into the game.
+
 ## 0.334 — 2026-11-29
 
 - **Tougher crews deeper in the lawless district.** Toward its heart more of them carry guns, and they take more beating.
