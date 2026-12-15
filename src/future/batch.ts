@@ -3,9 +3,12 @@
  * fleet colour (iColor) and LED state (iState) attributes that material understands.
  */
 import * as THREE from 'three';
+import { makeInstBatch, type InstBatch } from '../render/geoInstances';
 
 export class FurnBatch {
-  readonly mesh: THREE.InstancedMesh;
+  /** The batch's mesh: an InstancedMesh on WebGL, a GeoBatch mesh on WebGPU (render/geoInstances). */
+  readonly mesh: THREE.Mesh;
+  private batch: InstBatch;
   private color: THREE.InstancedBufferAttribute;
   private state: THREE.InstancedBufferAttribute;
   n = 0;
@@ -19,10 +22,10 @@ export class FurnBatch {
     this.state = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iColor', this.color);
     g.setAttribute('iState', this.state);
-    this.mesh = new THREE.InstancedMesh(g, mat, cap);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
+    // (On WebGPU every InstancedMesh built shaders of its own; batches drawn through geometry
+    // attributes share one per material, like the street furniture.)
+    this.batch = makeInstBatch(g, mat, cap);
+    this.mesh = this.batch.object;
     this.mesh.castShadow = shadow;
     this.mesh.receiveShadow = true;
   }
@@ -34,16 +37,15 @@ export class FurnBatch {
   push(m: THREE.Matrix4, r: number, g: number, b: number, sx: number, sy: number, sz: number, sw: number): boolean {
     if (this.n >= this.cap) return false;
     const i = this.n++;
-    this.mesh.setMatrixAt(i, m);
+    this.batch.setMatrixAt(i, m);
     this.color.setXYZ(i, r, g, b);
     this.state.setXYZW(i, sx, sy, sz, sw);
     return true;
   }
 
   end(): void {
-    this.mesh.count = this.n;
+    this.batch.setCount(this.n);
     if (this.n) {
-      this.mesh.instanceMatrix.needsUpdate = true;
       this.color.needsUpdate = true;
       this.state.needsUpdate = true;
     }

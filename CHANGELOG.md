@@ -4,7 +4,7 @@ Every push raises the version by 0.001. Newest first.
 
 ## 0.337 — 2026-12-15
 
-- **Fewer shaders to prepare at start-up.** The WebGPU renderer no longer prepares stand-in shaders it never uses, and simple materials with and without a texture now share one shader. The loading screen's sample trees, benches and countryside no longer differ from the real ones in whether they catch shadows, so they stop preparing shaders nothing uses. Army helicopters, jets and sandbags now share the cars' shader (and catch shadows like cars do). See-through two-sided glass no longer prepares a shader it never draws with. That's 22 fewer GPU pipelines while loading (161 down to 139) and 15% less shader code to compile, with the same picture.
+- **Fewer shaders to prepare at start-up.** The WebGPU renderer no longer prepares stand-in shaders it never uses, and simple materials with and without a texture now share one shader. The loading screen's sample trees, benches and countryside no longer differ from the real ones in whether they catch shadows, so they stop preparing shaders nothing uses. Army helicopters, jets and sandbags now share the cars' shader (and catch shadows like cars do). See-through two-sided glass no longer prepares a shader it never draws with. Delivery robots, drones, street cleaners and kiosk pedestals share the street furniture's shader. That's 25 fewer GPU pipelines while loading (161 down to 136) and 17% less shader code to compile, with the same picture.
 
 ## 0.336 — 2026-12-15
 
