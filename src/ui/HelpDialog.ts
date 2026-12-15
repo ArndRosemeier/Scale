@@ -269,6 +269,7 @@ export class HelpDialog {
     el.innerHTML = `
       <div class="hc-group"><h3>Characters</h3>
         <p>People, clothes and hair: the <a href="https://github.com/ArndRosemeier/Actors" target="_blank" rel="noopener">Actors</a> character library, built on <a href="http://www.makehumancommunity.org/" target="_blank" rel="noopener">MakeHuman</a> assets (CC0 unless listed below).</p>
+        <p>The hero: <a href="https://www.metahuman.com/" target="_blank" rel="noopener">MetaHuman</a> characters by Epic Games (used under Epic's MetaHuman licence), through Actors.</p>
         <p>Animations: Quaternius Universal Animation Library (CC0).</p>
       </div>
       <div class="hc-group hc-ccby"><h3>Clothes and hairstyles under CC BY</h3><p class="sub">Loading the list…</p></div>`;

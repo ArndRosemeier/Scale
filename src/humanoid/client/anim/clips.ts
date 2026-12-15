@@ -13,8 +13,9 @@
 import * as THREE from 'three';
 import { actors, HEADLESS } from '../../actors/service';
 import { actorClipLibrary, type ClipLibraryData, type ClipMeta } from '../../actors/clips';
-import { PROXY_FROM_ACTOR } from '../../actors/rig';
-import { type Clip, type FittedSkeleton, type Pose as ActorPose, Locomotion, PoseMixer, Retargeter, createPose, poseWorld } from '@actors/core';
+import { proxyFromActor } from '../../actors/rig';
+import { METAHUMAN_RETARGET } from '@actors/three';
+import { type Clip, type FittedSkeleton, type RetargetOptions, type Pose as ActorPose, Locomotion, PoseMixer, Retargeter, createPose, poseWorld } from '@actors/core';
 import type { Character } from '../Character';
 import type { BoneMap } from './pose';
 import { Pose } from './pose';
@@ -96,6 +97,7 @@ export class ClipRig {
   private body: number[];
   private model: THREE.Quaternion[];
   private scratch: ActorPose;
+  private retarget: RetargetOptions;
 
   constructor(
     private ch: Character,
@@ -107,6 +109,9 @@ export class ClipRig {
     const fitted = ch.actor.actor.fittedSkeleton;
     if (!fitted) throw new Error('clips: the actor has no fitted skeleton yet');
     this.fitted = fitted;
+    // A MetaHuman plays clips as Actors' MetaHuman creator does (limbs aligned, feet by their change only).
+    this.retarget = ch.rigKind === 'metahuman' ? METAHUMAN_RETARGET : { inPlace: 'drift' };
+    const PROXY_FROM_ACTOR = proxyFromActor(ch.rigKind);
     const names = fitted.names, n = names.length;
     this.driven = new Float32Array(map.count);
     this.from = new Int32Array(map.count).fill(-1);
@@ -158,7 +163,7 @@ export class ClipRig {
     let c = this.clips.get(name);
     if (c === undefined) {
       const e = this.lib.clips.get(name);
-      c = e ? { meta: e.meta, clip: e.clip, retargeter: new Retargeter(this.fitted, e.clip, { inPlace: 'drift' }) } : null;
+      c = e ? { meta: e.meta, clip: e.clip, retargeter: new Retargeter(this.fitted, e.clip, this.retarget) } : null;
       this.clips.set(name, c);
     }
     return c;

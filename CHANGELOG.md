@@ -2,6 +2,12 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.337 — 2026-12-15
+
+- **Your hero is a MetaHuman.** Heroes are now made from Epic's MetaHuman characters: real skin with pores and freckles, proper hair, eyes and teeth, and many more faces. The character creator is new: body (masculine to feminine, height, fat, muscles), face (22 sliders, or "New face"), skin tone and skin detail, hairstyle, brows, beard and moustache with any hair colour, eyes, and the whole wardrobe as before.
+- **Heroes you already made come along.** The first time they are loaded they become MetaHumans with the same build, skin tone, hair and eye colours, beard and clothes. The face is a new one, since the old face sliders have no MetaHuman counterpart: open the creator to change it.
+- Not yet on the new hero: facial expressions (moods, blinking) and the superhero costume pieces.
+
 ## 0.336 — 2026-12-15
 
 - **Plan for more lifelike people.** docs/METAHUMAN_PLAN.md: the hero first, then the people you meet up close, as MetaHuman characters. Nothing changes in the game yet.
