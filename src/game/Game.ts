@@ -494,9 +494,11 @@ export class Game {
     // Shaders that do not depend on the city (interiors, stand-ins, countryside trees, ambulances):
     // their compiles start now, while the workers build the first cells and this thread mostly
     // waits. The warm-up stages the same objects later and finds them compiled.
-    const early = { interiors: interiorWarmup(), standins: this.gate.warmStandins(), later: [this.countryside.warmupObject(), this.rural.warmupObject(), MedFleet.warmupObject()] };
+    // (Stand-ins exist only on WebGL: the WebGPU gate hides a new mesh until its pipeline is ready,
+    // so compiling them there made 8 Lambert pipelines nothing ever draws.)
+    const early = { interiors: interiorWarmup(), standins: this.renderer.webgpu ? new THREE.Group() : this.gate.warmStandins(), later: [this.countryside.warmupObject(), this.rural.warmupObject(), MedFleet.warmupObject()] };
     if (this.renderer.webgpu) {
-      for (const o of [early.interiors, early.standins, ...early.later]) void this.renderer.compileAsync(o).catch(() => undefined);
+      for (const o of [early.interiors, ...early.later]) void this.renderer.compileAsync(o).catch(() => undefined);
       // The hero's shaders too, as soon as it is built (on a fresh PC they took about 1-2 s each and
       // held the warm-up for 20 s when they were only compiled after the city).
       void hero.then((ch) => this.renderer.compileAsync(ch.object)).catch(() => undefined);

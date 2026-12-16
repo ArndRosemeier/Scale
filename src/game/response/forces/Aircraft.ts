@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Game } from '../../Game';
 import { createInstancedVehicleGeometry } from '../../../props/vehicles';
+import { makeInstBatch, type InstBatch } from '../../../render/geoInstances';
 import { heliBody, heliRotor, heliTailRotor, jetBody, HELI_ROTOR, HELI_TAIL } from '../../../props/military';
 import type { AirTarget } from '../../threats/Strider';
 import { ARMY, type ForceUnit } from './BattleModel';
@@ -44,10 +45,10 @@ const JET_V = 220, JET_PRE = 2600, JET_POST = 2600, JET_ALT = 115;
 export class Aircraft {
   private helis = new Map<number, HeliVis>();
   private jets: JetRun[] = [];
-  private mBody: THREE.InstancedMesh;
-  private mRotor: THREE.InstancedMesh;
-  private mTail: THREE.InstancedMesh;
-  private mJet: THREE.InstancedMesh;
+  private mBody: InstBatch;
+  private mRotor: InstBatch;
+  private mTail: InstBatch;
+  private mJet: InstBatch;
   private _m = new THREE.Matrix4();
   private _m2 = new THREE.Matrix4();
   stats = { helis: 0, jets: 0, crashed: 0, runs: 0 };
@@ -58,15 +59,13 @@ export class Aircraft {
 
   constructor(private g: Game) {
     const mk = (geo: THREE.BufferGeometry, cap: number, paint: [number, number, number]) => {
+      // (A batch like the cars': on WebGPU one shader with them, receiving shadows as they do.)
       const ig = createInstancedVehicleGeometry(geo, cap);
-      const m = new THREE.InstancedMesh(ig, g.vehicles.material, cap);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.count = 0;
-      m.frustumCulled = false;
-      m.castShadow = true;
-      const p = ig.getAttribute('iPaint') as THREE.InstancedBufferAttribute;
+      const m = makeInstBatch(ig, g.vehicles.material, cap);
+      m.object.castShadow = m.object.receiveShadow = true;
+      const p = m.geometry.getAttribute('iPaint') as THREE.InstancedBufferAttribute;
       for (let i = 0; i < cap; i++) p.setXYZ(i, paint[0], paint[1], paint[2]);
-      g.renderer.scene.add(m);
+      g.renderer.scene.add(m.object);
       return m;
     };
     this.mBody = mk(heliBody(), ARMY.maxHelis, OLIVE);
@@ -164,7 +163,7 @@ export class Aircraft {
       for (const m of [this.mBody, this.mRotor, this.mTail]) (m.geometry.getAttribute('iState') as THREE.InstancedBufferAttribute).setXYZW(nb, h.body ? 0 : 1, 0, 0, dmg);
       nb++;
     }
-    for (const m of [this.mBody, this.mRotor, this.mTail]) { m.count = nb; if (nb) { m.instanceMatrix.needsUpdate = true; m.geometry.getAttribute('iState').needsUpdate = true; } }
+    for (const m of [this.mBody, this.mRotor, this.mTail]) { m.setCount(nb); if (nb) m.geometry.getAttribute('iState').needsUpdate = true; }
     this.stats.helis = nb;
     // Jets.
     let nj = 0;
@@ -192,8 +191,7 @@ export class Aircraft {
         g.elements.fx.glow(x + J.dx * 8, y, z + J.dz * 8, 0, 0, 0, 0.04, 0.9, 0.5, _burn, _burn, 0.9, 1, 0);
       }
     }
-    this.mJet.count = nj;
-    if (nj) this.mJet.instanceMatrix.needsUpdate = true;
+    this.mJet.setCount(nj);
     this.stats.jets = nj;
   }
 
