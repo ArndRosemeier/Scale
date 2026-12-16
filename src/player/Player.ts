@@ -148,11 +148,16 @@ export class Player {
   /** Character made in the creator, used by the next Player (null: random human from the seed). */
   static look: CharacterLook | null = null;
 
+  /** The look the next Player starts with: the created character, else a city person from the seed (in everyday clothes). */
+  static startLook(seed: number): MetaLook {
+    if (Player.look) return structuredClone(Player.look);
+    const app = randomAppearance('human', seed, {});
+    return lookFromAppearance(app, cityOutfit(seed, app.gender, app.age, 0.2, 0.3));
+  }
+
   constructor(seed: number, private world: WorldIndex) {
     const look = Player.look;
-    // Without a created character: a city person from the seed (in everyday clothes).
-    const app = randomAppearance('human', seed, {});
-    this.app = look ? structuredClone(look) : lookFromAppearance(app, cityOutfit(seed, app.gender, app.age, 0.2, 0.3));
+    this.app = Player.startLook(seed);
     this.rig = new HumanoidRig(this.app, { castShadow: true, priority: -10, ground: (x, y, z) => this.collision ? this.collision.groundAt(x, z, y + 0.4, 0.3) : this.world.groundHeight(x, z, y + 0.4) });
     this.rig.setEquipment({});
     // The random human is normalised to the 1.8 m base height; a created character keeps

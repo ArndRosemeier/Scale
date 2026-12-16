@@ -2,6 +2,11 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.339 — 2026-12-16
+
+- **Your hero is ready sooner on a fresh start.** The hero is built from the first moment of loading and its shaders are prepared while the city is made, instead of after it.
+- **Fewer shaders for the hero's clothes.** Clothes that only differ in what they cover now share their shaders, so a new outfit adds fewer of them.
+
 ## 0.338 — 2026-12-15
 
 - **Clothes sit right on the new hero.** Skin no longer shows through the sweater at the collar, and the trousers no longer show through its hem.

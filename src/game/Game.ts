@@ -16,6 +16,7 @@ import { Input } from './Input';
 import { Hud } from '../ui/Hud';
 import { WorldIndex } from '../world/WorldIndex';
 import { Player } from '../player/Player';
+import { Character } from '../humanoid/client/Character';
 import { CameraRig } from '../player/CameraRig';
 import { bridgeProfiles } from '../build/bridges';
 import { LandmarkSolids } from '../world/LandmarkSolids';
@@ -375,6 +376,10 @@ export class Game {
     }, 250);
     await this.renderer.init();
     this.profile = makeProfile(this.settings);
+    // The hero (a MetaHuman) does not depend on the city: built from the start (the Player made
+    // below takes it: Character.load finds the prefetched one; same options as the Player's rig).
+    const hero = Character.prefetch(Player.startLook(this.settings.seed), { castShadow: true, priority: -10 });
+    hero.catch(() => undefined);
     progress('Generating materials', 0);
     const tex = new TextureLibrary();
     const texP = tex.load((f) => progress('Generating materials', f * 0.18));
@@ -492,6 +497,9 @@ export class Game {
     const early = { interiors: interiorWarmup(), standins: this.gate.warmStandins(), later: [this.countryside.warmupObject(), this.rural.warmupObject(), MedFleet.warmupObject()] };
     if (this.renderer.webgpu) {
       for (const o of [early.interiors, early.standins, ...early.later]) void this.renderer.compileAsync(o).catch(() => undefined);
+      // The hero's shaders too, as soon as it is built (on a fresh PC they took about 1-2 s each and
+      // held the warm-up for 20 s when they were only compiled after the city).
+      void hero.then((ch) => this.renderer.compileAsync(ch.object)).catch(() => undefined);
     }
     // Wait for the nearest cells.
     const t0 = performance.now();
