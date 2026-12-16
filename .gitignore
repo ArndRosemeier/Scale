@@ -13,3 +13,5 @@ reports/
 __pycache__/
 # Actors asset pack (npm run packs)
 public/packs/
+# MetaHuman files of the hero (npm run metahuman; Epic MetaHuman content, never commit)
+public/metahuman/

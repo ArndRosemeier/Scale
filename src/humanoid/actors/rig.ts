@@ -40,6 +40,17 @@ export const SCALE_BONES: [string, string | null][] = (() => {
 /** MakeHuman finger number → game-engine finger name. */
 const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
 
+/**
+ * Which skeleton a character has: an Actors character's (three spine bones, one neck bone) or a
+ * MetaHuman's (UE's: five spine bones, two neck bones, metacarpals, twist and corrective joints).
+ * Limb, hand, finger and foot bones carry the same names on both.
+ */
+export type RigKind = 'actors' | 'metahuman';
+
+export function rigKind(skeleton: THREE.Skeleton): RigKind {
+  return skeleton.bones.some((b) => b.name === 'spine_05') ? 'metahuman' : 'actors';
+}
+
 /** Actors bone → [driving proxy bone, aim from, aim to] (aim: the proxy joints the bone spans). */
 const DRIVE: Record<string, [string, string?, string?]> = {
   pelvis: ['root'],
@@ -65,6 +76,23 @@ for (const [s, a] of [['L', 'l'], ['R', 'r']]) {
   });
 }
 
+/** The same for a MetaHuman: its five spine and two neck bones over the proxy's chain; limbs as above. */
+const DRIVE_MH: Record<string, [string, string?, string?]> = {
+  ...DRIVE,
+  spine_01: ['spine05', 'spine05', 'spine04'],
+  spine_02: ['spine04', 'spine04', 'spine03'],
+  spine_03: ['spine03', 'spine03', 'spine02'],
+  spine_04: ['spine02', 'spine02', 'spine01'],
+  spine_05: ['spine01', 'spine01', 'neck01'],
+  neck_01: ['neck01', 'neck01', 'neck02'],
+  neck_02: ['neck03', 'neck02', 'head'],
+};
+
+/** Actors bone → its drive (proxy bone and aim joints), by rig kind. */
+export function driveTable(kind: RigKind): Record<string, [string, string?, string?]> {
+  return kind === 'metahuman' ? DRIVE_MH : DRIVE;
+}
+
 /**
  * Proxy bone → the Actors bone whose rotation it carries when a pose comes from Actors (the
  * reverse of DRIVE): every proxy bone standing for part of one Actors bone takes that bone's
@@ -84,6 +112,18 @@ for (const [s, a] of [['L', 'l'], ['R', 'r']]) {
     [`lowerleg01.${s}`]: `calf_${a}`, [`lowerleg02.${s}`]: `calf_${a}`, [`foot.${s}`]: `foot_${a}`, [`toes.${s}`]: `ball_${a}`,
   });
   FINGERS.forEach((f, i) => { for (let k = 1; k <= 3; k++) PROXY_FROM_ACTOR[`finger${i + 1}-${k}.${s}`] = `${f}_0${k}_${a}`; });
+}
+
+/** PROXY_FROM_ACTOR for a MetaHuman (see DRIVE_MH). */
+const PROXY_FROM_MH: Record<string, string> = {
+  ...PROXY_FROM_ACTOR,
+  spine05: 'spine_01', spine04: 'spine_02', spine03: 'spine_03', spine02: 'spine_04', spine01: 'spine_05',
+  neck01: 'neck_01', neck02: 'neck_02', neck03: 'neck_02',
+};
+
+/** Proxy bone → the Actors bone it takes its rotation from, by rig kind. */
+export function proxyFromActor(kind: RigKind): Record<string, string> {
+  return kind === 'metahuman' ? PROXY_FROM_MH : PROXY_FROM_ACTOR;
 }
 
 /** Actors space ↔ Scale model space: a half turn about +Y (x and z flip sign). */
@@ -120,7 +160,11 @@ export function proxyRest(skeleton: THREE.Skeleton, bind: ActorBind, ground: num
     return flipV(bind.heads[i].clone()).setY(bind.heads[i].y + ground);
   };
   const mid = (a: string, b: string, t = 0.5) => H(a).lerp(H(b), t);
-  const at: Record<string, THREE.Vector3> = {
+  const kind = rigKind(skeleton);
+  const at: Record<string, THREE.Vector3> = kind === 'metahuman' ? {
+    root: H('pelvis'), spine05: H('spine_01'), spine04: H('spine_02'), spine03: H('spine_03'), spine02: H('spine_04'), spine01: H('spine_05'),
+    neck01: H('neck_01'), neck02: H('neck_02'), neck03: mid('neck_02', 'head'), head: H('head'),
+  } : {
     root: H('pelvis'), spine05: H('spine_01'), spine04: mid('spine_01', 'spine_02'), spine03: H('spine_02'), spine02: mid('spine_02', 'spine_03'), spine01: H('spine_03'),
     neck01: H('neck_01'), neck02: mid('neck_01', 'head', 1 / 3), neck03: mid('neck_01', 'head', 2 / 3), head: H('head'),
   };
@@ -152,7 +196,8 @@ export function proxyRest(skeleton: THREE.Skeleton, bind: ActorBind, ground: num
   // Bones Actors adds for generated parts (the tail chain), after the pack's own: proxies named
   // tail0, tail1, … (the animator's tail sway drives them), under the proxy of their parent.
   const extra: { name: string; parent: string; head: THREE.Vector3 }[] = [];
-  skeleton.bones.forEach((b, i) => {
+  // (A MetaHuman's other joints, twist, corrective, metacarpal and face joints, ride on their parents: no proxies.)
+  if (kind !== 'metahuman') skeleton.bones.forEach((b, i) => {
     if (b.name in DRIVE || b.name === 'Root') return;
     const parent = b.parent as THREE.Bone;
     const pName = parent.name in DRIVE ? DRIVE[parent.name][0] : proxyName(parent.name, skeleton);
@@ -180,6 +225,8 @@ interface Link {
   bindP: THREE.Vector3;
   /** Bind direction toward the aim joint (object space). */
   restDir: THREE.Vector3 | null;
+  /** Bind rotation relative to the parent's. */
+  relQ?: THREE.Quaternion;
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
@@ -199,8 +246,10 @@ export class RigBridge {
     this.modelQ = proxy.map(() => new THREE.Quaternion());
     this.modelP = proxy.map(() => new THREE.Vector3());
     const bones = skeleton.bones;
+    const kind = rigKind(skeleton);
+    const table = driveTable(kind);
     bones.forEach((bone, i) => {
-      const d = DRIVE[bone.name] ?? (bone.name !== 'Root' ? [proxyName(bone.name, skeleton)] : null);
+      const d = table[bone.name] ?? (kind === 'actors' && bone.name !== 'Root' ? [proxyName(bone.name, skeleton)] : null);
       const link: Link = {
         bone, parent: bones.indexOf(bone.parent as THREE.Bone), drive: d ? pIdx.get(d[0]) ?? -1 : -1,
         aimA: d?.[1] ? pIdx.get(d[1])! : -1, aimB: d?.[2] ? pIdx.get(d[2])! : -1, scaleFrom: d ? pIdx.get(d[1] ?? d[0]) ?? -1 : -1,
@@ -213,7 +262,21 @@ export class RigBridge {
       if (bone.name === 'pelvis') this.pelvis = i;
       this.links.push(link);
     });
+    // Rest turn of each bone from its parent (bones nothing drives keep it: they ride along).
+    this.links.forEach((L) => { L.relQ = L.parent >= 0 ? this.links[L.parent].bindQ.clone().invert().multiply(L.bindQ) : L.bindQ.clone(); });
+    // Parents before children (a MetaHuman's joint list need not be in that order).
+    const seen = new Set<number>();
+    const visit = (i: number) => {
+      if (seen.has(i)) return;
+      const p = this.links[i].parent;
+      if (p >= 0) visit(p);
+      seen.add(i);
+      this.order.push(i);
+    };
+    this.links.forEach((_, i) => visit(i));
   }
+
+  private readonly order: number[] = [];
 
   /** Proxy pose → Actors bones (local rotations; the pelvis position). */
   sync(): void {
@@ -230,10 +293,15 @@ export class RigBridge {
     }
     const links = this.links;
     const world: THREE.Quaternion[] = (this._world ??= links.map(() => new THREE.Quaternion()));
-    for (let i = 0; i < links.length; i++) {
+    for (const i of this.order) {
       const L = links[i], A = world[i];
-      if (L.drive >= 0) A.multiplyQuaternions(flipQ(_q.copy(Q[L.drive])), L.bindQ);
-      else A.copy(L.bindQ);
+      if (L.drive < 0) {
+        // Not driven (a MetaHuman's twist, corrective and metacarpal joints, the root): rigid with its parent.
+        if (L.parent >= 0) A.multiplyQuaternions(world[L.parent], L.relQ!);
+        else A.copy(L.bindQ);
+        continue;
+      }
+      A.multiplyQuaternions(flipQ(_q.copy(Q[L.drive])), L.bindQ);
       if (L.restDir) {
         // Swing onto the joints the animator placed.
         const cur = _v.copy(L.restDir);

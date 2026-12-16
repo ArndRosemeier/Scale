@@ -19,7 +19,7 @@ import type { HumanoidAppearance } from '../humanoid/types';
 import type { Collision, ObstacleProvider } from '../world/Collision';
 import { ImportedAvatar, type LoadedModel } from '../avatar/ImportedAvatar';
 import { lookFromAppearance, type CharacterLook } from '../avatar/look';
-import type { ActorLook } from '../humanoid/actors/config';
+import type { MetaLook } from '../humanoid/actors/config';
 import { stepEnergy } from '../game/GiantBody';
 import { SpeedNav } from './speedNav';
 import { planHop } from './speedHop';
@@ -54,8 +54,8 @@ export class Player {
   private autoPace: 'fast' | 'slow' | 'normal' = 'normal';
   grounded = false;
   readonly rig: HumanoidRig;
-  /** The hero's look (an Actors character configuration, outfit included). */
-  app: ActorLook;
+  /** The hero's look (a MetaHuman and its outfit; see humanoid/metahuman/hero.ts). */
+  app: MetaLook;
   /** Animation clock (runs at 1/√k). */
   private animTime = 0;
   private rigBaseHeight = 1.75;
@@ -152,7 +152,7 @@ export class Player {
     const look = Player.look;
     // Without a created character: a city person from the seed (in everyday clothes).
     const app = randomAppearance('human', seed, {});
-    this.app = look ? { actor: structuredClone(look.actor) } : lookFromAppearance(app, cityOutfit(seed, app.gender, app.age, 0.2, 0.3));
+    this.app = look ? structuredClone(look) : lookFromAppearance(app, cityOutfit(seed, app.gender, app.age, 0.2, 0.3));
     this.rig = new HumanoidRig(this.app, { castShadow: true, priority: -10, ground: (x, y, z) => this.collision ? this.collision.groundAt(x, z, y + 0.4, 0.3) : this.world.groundHeight(x, z, y + 0.4) });
     this.rig.setEquipment({});
     // The random human is normalised to the 1.8 m base height; a created character keeps
@@ -164,7 +164,7 @@ export class Player {
   /** Change the hero's look on the spot (the clothes shop mirror): body, face, hair and outfit. */
   async applyLook(look: CharacterLook): Promise<void> {
     Player.look = look;
-    this.app = { actor: structuredClone(look.actor) };
+    this.app = structuredClone(look);
     this.rigBaseHeight = BASE_HEIGHT;
     if (this.avatar) await this.setAvatar(null);
     this.rig.setEquipment({});

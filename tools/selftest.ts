@@ -2603,14 +2603,18 @@ section('saves', async () => {
   const back = parseSave(serializeSave(full));
   {
     // The three costumes (F1–F3): kept through a save, junk sanitised.
-    const look: CharacterLook = { actor: { body: { gender: 1 } as never, outfit: ['briefs', 'fisherman-sweater', 'jeans'], hair: 'hair-short02' } };
+    const look: CharacterLook = { meta: { seed: 9, gender: 1, outfit: ['briefs', 'fisherman-sweater', 'jeans'], garmentColors: {} } };
     const c = parseSave(serializeSave({ ...full, costumes: { active: 2, looks: [null, look, look] } })).costumes;
     const r = readCostumes(c);
-    check(!!r && r.active === 2 && r.looks[0] === null && !!r.looks[1] && r.looks[2]?.actor.outfit?.includes('fisherman-sweater') === true, 'costumes: the three looks and the worn one survive a save');
-    // Looks saved before the Actors characters (appearance + outfit spec) become Actors configurations.
+    check(!!r && r.active === 2 && r.looks[0] === null && !!r.looks[1] && r.looks[2]?.meta.outfit.includes('fisherman-sweater') === true, 'costumes: the three looks and the worn one survive a save');
+    // Looks saved before the Actors characters (appearance + outfit spec) become MetaHuman looks in that outfit.
     const legacy = readCostumes({ active: 0, looks: [{ appearance: { gender: 1, seed: 5 }, outfit: { top: 'sweater', bottom: 'trousers', shoes: 'boots' } }] });
-    const l0 = legacy?.looks[0]?.actor;
-    check(!!l0 && (l0.body?.gender ?? 0) > 0.5 && !!l0.outfit?.includes('fisherman-sweater') && !!l0.outfit?.some((g) => /boots/.test(g)), `costumes: a look from an older version is converted (${JSON.stringify(l0?.outfit)})`);
+    const l0 = legacy?.looks[0]?.meta;
+    check(!!l0 && (l0.gender ?? 0) > 0.5 && l0.outfit.includes('fisherman-sweater') && l0.outfit.some((g) => /boots/.test(g)), `costumes: a look from an older version is converted (${JSON.stringify(l0?.outfit)})`);
+    // Heroes of the Actors character generator (0.259-0.336) keep their configuration until first built as MetaHumans.
+    const gen = readCostumes({ active: 0, looks: [{ actor: { body: { gender: 0 }, outfit: ['tank-top', 'jeans'], garmentColors: { jeans: '#223344' } } }] });
+    const g0 = gen?.looks[0]?.meta;
+    check(!!g0?.actor && g0.outfit.join() === 'tank-top,jeans' && g0.garmentColors.jeans === '#223344', 'costumes: a generator hero becomes a MetaHuman look with its outfit');
     const bad = readCostumes({ active: 7, looks: ['x', { appearance: 1 }] });
     check(!!bad && bad.active === 0 && bad.looks.length === 3 && bad.looks.every((l) => l === null), 'costumes: a broken costume set loads as the starting look');
     check(readCostumes(null) === null && parseSave(serializeSave(full)).costumes === undefined, 'costumes: older saves have none');

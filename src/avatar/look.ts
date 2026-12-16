@@ -1,23 +1,23 @@
 /**
- * A created character: a configuration from the Actors character generator (body, face, skin,
- * hair, outfit and colours; plain JSON), stored in the browser and in saves, rebuilt identically.
+ * A created character: a MetaHuman (since 0.337; see humanoid/metahuman/hero.ts): MetaHuman
+ * Creator's parameters plus an outfit from the Actors wardrobe (plain JSON), stored in the browser
+ * and in saves, rebuilt identically.
  *
- * Characters saved by earlier versions (Scale's own appearance + outfit spec) are converted on
- * load (`normalizeLook`).
+ * Characters saved by earlier versions are converted on load (`normalizeLook`): heroes of the
+ * Actors character generator keep their configuration in `meta.actor` until first built (body
+ * build, skin, hair and eye colours and the outfit carry over), and the older Scale appearance +
+ * outfit spec becomes a random MetaHuman of that sex in that outfit.
  */
 import type { CharacterPatch } from '@actors/generator';
 import type { HumanoidAppearance } from '../humanoid/types';
 import type { EquipmentVisuals, ItemVisual } from '../items/types';
-import { appearancePatch } from '../humanoid/actors/config';
+import type { MetaLook } from '../humanoid/actors/config';
 import { dressPlan } from '../humanoid/actors/outfit';
 import { randomAppearance } from '../humanoid/appearance';
 
 export type RGB = [number, number, number];
 
-export interface CharacterLook {
-  /** The Actors character configuration (see @actors/generator CharacterConfig). */
-  actor: CharacterPatch;
-}
+export type CharacterLook = MetaLook;
 
 /** Outfit of a look saved before the Actors generator (garment ids and colours). */
 interface LegacyOutfit {
@@ -60,16 +60,20 @@ function legacyVisuals(o: LegacyOutfit): EquipmentVisuals {
   return eq;
 }
 
-/** A city person's appearance and outfit as a created look (e.g. the default hero, to edit in the creator). */
+/**
+ * A city person's sex and outfit as a created look (the default hero, to edit in the creator): a
+ * random MetaHuman from the person's seed, made when first built.
+ */
 export function lookFromAppearance(app: HumanoidAppearance, eq: EquipmentVisuals | undefined): CharacterLook {
   const plan = dressPlan(eq, app.gender < 0.5, null);
-  return { actor: { ...appearancePatch(app, null), skin: 'photo', outfit: plan.garments, garmentColors: plan.colors } };
+  return { meta: { seed: app.seed >>> 0, gender: app.gender, outfit: plan.garments, garmentColors: plan.colors } };
 }
 
 /** A stored look in the current format (older records are converted; bad ones throw). */
 export function normalizeLook(l: unknown): CharacterLook {
-  const o = l as { actor?: CharacterPatch; appearance?: HumanoidAppearance; outfit?: LegacyOutfit } | null;
-  if (o?.actor && typeof o.actor === 'object') return { actor: o.actor };
+  const o = l as { meta?: CharacterLook['meta']; actor?: CharacterPatch; appearance?: HumanoidAppearance; outfit?: LegacyOutfit } | null;
+  if (o?.meta && typeof o.meta === 'object') return { meta: { ...o.meta, outfit: o.meta.outfit ?? [], garmentColors: o.meta.garmentColors ?? {} } };
+  if (o?.actor && typeof o.actor === 'object') return { meta: { actor: o.actor, outfit: [...(o.actor.outfit ?? [])], garmentColors: { ...(o.actor.garmentColors ?? {}) } } };
   if (o?.appearance && typeof o.appearance === 'object') {
     // Fields an old record lacks come from the person its seed describes.
     const a = o.appearance;

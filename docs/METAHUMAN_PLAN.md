@@ -56,10 +56,20 @@ Each phase is an Actors PR (released, then vendored) plus a Scale PR, checked he
 1. **MetaHumans on WebGPU (Actors).** Node-material versions of the MetaHuman skin (tone, undertone, tint, patterns,
    roughness floor), hair cards, eyes and teeth, in `@actors/three/webgpu`, sharing the existing skin, hair and cloth
    shaders where they can. Check: `metahuman.html?gpu=webgpu` against WebGL, pipeline count.
-2. **The hero as a MetaHuman (Scale).** Behind a switch at first (`?mh=1`). Load only what the hero needs (the set's
-   controls once, one skin texture, the chosen groom), not the 334 MB set. Creator: simple sliders, skin, hair, eyes,
-   Actors outfits. Scale's motion keeps working through a MetaHuman mapping in `RigBridge` (or ACTORS_PLAN phases
-   2 – 4 land first, see §6). Check: the "must keep working" list of ACTORS_PLAN §5 for the hero, fps, load time.
+2. **The hero as a MetaHuman (Scale). DONE in 0.337** (Arnd, 2026-12-15: "No need for a switch. Go all in on
+   metahumans"): no switch, every hero is a MetaHuman. Actors 0.56.1 added the hooks (`mh.skeleton`, `restMatrix`,
+   `fittedSkeleton` + `METAHUMAN_RETARGET`, `posed()`, `setGarmentColor`). Scale: `tools/metahuman-data.mjs` fetches
+   the `metahuman-data-<n>` archive at install and keeps what `MetaHuman.create` needs (Neutral, controls, face
+   sliders, skins, irises, grooms, wardrobe map: 214 MB on disk, about 50 MB downloaded for one hero);
+   `humanoid/metahuman/hero.ts` (`MetaActor` puts a MetaHuman behind the part of a generator character `Character`
+   uses); `RigBridge` and the proxy know MetaHuman's five spine and two neck bones (other joints ride along); the
+   creator (Body, Face, Skin, Hair, Eyes, Outfit). Heroes saved by the generator are converted when first built:
+   build, skin tone, hair and eye colour, beard and outfit carry over; the face is a new, good-looking one.
+   Learned: MetaHuman's body controls add up (Masculine −1.3 alone adds 17 cm), so `fitHeight` corrects the Height
+   control until the head's top is at the wanted height; Actors' `attractiveFace` overshoots past Masculine ±0.8
+   (twenty sliders at ±4: a long skull), so the face helpers get it clamped (`faceMasculine`).
+   Open: no facial expressions yet (the data archive has no expressions.json: moods and blinks wait for it); hero
+   costumes (capes, masks) are not on MetaHumans yet.
 3. **Game bases for near people (Actors + Scale).** Actors: a `MetaHumanBase` loader for many characters from few
    bases (shared geometry and textures, face slider weights, garment and groom recolour, hidden body triangles), on
    the shared node materials; and skin tone that is not baked in (a tone and undertone per person). Bases are built in
@@ -81,7 +91,7 @@ Each phase is an Actors PR (released, then vendored) plus a Scale PR, checked he
 
 ## 6. Questions for Arnd
 
-- Start with the hero (phase 2) before the near people? *(default: yes)*
+- Start with the hero (phase 2) before the near people? *(Arnd: WebGPU first, then the hero; no switch)*
 - ACTORS_PLAN phases 2 – 4 (feet and hands, everything else that moves, ragdolls and first person on Actors' own
   skeleton) first, so MetaHumans don't need a second proxy mapping? *(default: no, map the proxy onto MetaHumans in
   phase 2 and keep going)*

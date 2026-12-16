@@ -2,9 +2,19 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.337 — 2026-12-15
+## 0.339 — 2026-12-16
 
 - **Fewer shaders to prepare at start-up.** The WebGPU renderer no longer prepares stand-in shaders it never uses, and simple materials with and without a texture now share one shader. The loading screen's sample trees, benches and countryside no longer differ from the real ones in whether they catch shadows, so they stop preparing shaders nothing uses. Army helicopters, jets and sandbags now share the cars' shader (and catch shadows like cars do). See-through two-sided glass no longer prepares a shader it never draws with. Delivery robots, drones, street cleaners and kiosk pedestals share the street furniture's shader. That's 25 fewer GPU pipelines while loading (161 down to 136) and 17% less shader code to compile, with the same picture.
+## 0.338 — 2026-12-15
+
+- **Clothes sit right on the new hero.** Skin no longer shows through the sweater at the collar, and the trousers no longer show through its hem.
+- **Character creator:** the loading notice goes away once your hero is shown, and outfits with long trousers no longer put socks underneath that poke through the trouser legs.
+
+## 0.337 — 2026-12-15
+
+- **Your hero is a MetaHuman.** Heroes are now made from Epic's MetaHuman characters: real skin with pores and freckles, proper hair, eyes and teeth, and many more faces. The character creator is new: body (masculine to feminine, height, fat, muscles), face (22 sliders, or "New face"), skin tone and skin detail, hairstyle, brows, beard and moustache with any hair colour, eyes, and the whole wardrobe as before.
+- **Heroes you already made come along.** The first time they are loaded they become MetaHumans with the same build, skin tone, hair and eye colours, beard and clothes. The face is a new one, since the old face sliders have no MetaHuman counterpart: open the creator to change it.
+- Not yet on the new hero: facial expressions (moods, blinking) and the superhero costume pieces.
 
 ## 0.336 — 2026-12-15
 

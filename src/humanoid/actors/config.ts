@@ -7,6 +7,7 @@
  * character generator and is already one (`ActorLook`).
  */
 import type { CharacterConfig, CharacterPatch } from '@actors/generator';
+import type { MetaHumanSpec } from '@actors/three';
 import type { HumanoidAppearance } from '../types';
 import { hex } from './outfit';
 
@@ -15,10 +16,32 @@ export interface ActorLook {
   actor: CharacterPatch;
 }
 
-/** Either kind of look a rig can show. */
-export type Look = HumanoidAppearance | ActorLook;
+/** A hero made as a MetaHuman (metahuman/hero.ts): its parameters and its Actors wardrobe outfit. Plain JSON (saves). */
+export interface MetaLook {
+  meta: {
+    /**
+     * Face sliders, body controls, grooms, eyes and skin (MetaHumanSpec without race or Epic's own
+     * outfit). Absent until the hero is first built: then made from `actor` (a hero saved by the
+     * Actors character generator before 0.337) or at random from `seed` and `gender`.
+     */
+    spec?: MetaHumanSpec;
+    /** A generator hero this look was converted from (see metaFromActor). */
+    actor?: CharacterPatch;
+    seed?: number;
+    /** 0 female … 1 male (random heroes). */
+    gender?: number;
+    /** Actors human-pack garments, inner first. */
+    outfit: string[];
+    /** Garment colours (sRGB hex) by garment id. */
+    garmentColors: Record<string, string>;
+  };
+}
+
+/** Any kind of look a rig can show. */
+export type Look = HumanoidAppearance | ActorLook | MetaLook;
 
 export const isActorLook = (l: Look): l is ActorLook => 'actor' in l;
+export const isMetaLook = (l: unknown): l is MetaLook => !!l && typeof l === 'object' && 'meta' in l;
 
 /** What the animator and the rig need to know about a look, whatever its kind. */
 export interface LookTraits {
@@ -33,6 +56,18 @@ export interface LookTraits {
 }
 
 export function lookTraits(l: Look): LookTraits {
+  if (isMetaLook(l)) {
+    if (!l.meta.spec) {
+      const a = l.meta.actor;
+      return { seed: (l.meta.seed ?? 1) >>> 0, gender: a?.body?.gender ?? l.meta.gender ?? 0.5, weight: a?.body?.weight ?? 0.5, smile: 0, scale: 1 };
+    }
+    const b = l.meta.spec.body ?? {};
+    const seed = Math.floor(Math.abs((b.Height ?? 172) * 7919 + (b.Fat ?? 0) * 104729 + (b['Masculine/Feminine'] ?? 0) * 1299709)) >>> 0;
+    return {
+      seed, gender: Math.min(1, Math.max(0, 0.5 - (b['Masculine/Feminine'] ?? 0) / 3)),
+      weight: Math.min(1, Math.max(0, 0.5 + (b.Fat ?? 0) / 5.5)), smile: 0, scale: 1,
+    };
+  }
   if (isActorLook(l)) {
     const c = l.actor;
     return { seed: Math.floor((c.seed ?? 0.5) * 0x7fffffff), gender: c.body?.gender ?? 0.5, weight: c.body?.weight ?? 0.5, smile: 0, scale: 1 };

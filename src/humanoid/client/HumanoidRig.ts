@@ -12,7 +12,7 @@ import type { EquipmentVisuals } from '../../items/types';
 import { Character } from './Character';
 import { Animator, type GroundFn } from './anim/Animator';
 import { EquipmentRig } from './equipment';
-import { isActorLook, lookTraits, type Look } from '../actors/config';
+import { isActorLook, isMetaLook, lookTraits, type Look } from '../actors/config';
 import { HEADLESS } from '../actors/service';
 
 export interface RigSnap {
@@ -45,6 +45,8 @@ const _p = new THREE.Vector3();
 
 /** Key of a look's body (a change rebuilds the character; colours and outfit don't). */
 function lookKey(l: Look): string {
+  // A MetaHuman: everything but the outfit (dressed on the built character).
+  if (isMetaLook(l)) return JSON.stringify([l.meta.spec, l.meta.actor?.seed, l.meta.seed]);
   if (isActorLook(l)) {
     const c = l.actor;
     return JSON.stringify([c.body, c.details, c.robot, c.robotLook, c.race, c.race2, c.raceMix, c.raceSize, c.skin, c.skinColor, c.skinTone, c.skinPattern, c.patternColor, c.patternStrength, c.eyes, c.eyeColor, c.eyeGlow, c.pupil, c.hair, c.hairColor, c.beard, c.stubble, c.brows, c.horns, c.hornSize, c.hornColor, c.tusks, c.tail, c.tailLength, c.seed]);
@@ -82,7 +84,7 @@ export class HumanoidRig {
 
   private makePlaceholder() {
     const t = lookTraits(this.app);
-    const h = 1.72 * t.scale * (isActorLook(this.app) ? 0.88 + (this.app.actor.body?.height ?? 0.5) * 0.24 : 0.88 + this.app.height * 0.24);
+    const h = isMetaLook(this.app) ? (this.app.meta.spec?.body?.Height ?? 172) / 100 : 1.72 * t.scale * (isActorLook(this.app) ? 0.88 + (this.app.actor.body?.height ?? 0.5) * 0.24 : 0.88 + this.app.height * 0.24);
     this.height = h;
     const r = 0.17 * t.scale * (0.85 + t.weight * 0.4);
     const geo = new THREE.CapsuleGeometry(r, Math.max(0.1, h - r * 2), 4, 10);
