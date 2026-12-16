@@ -12,9 +12,10 @@ import * as THREE from 'three';
 import type { Character as ActorCharacter, CharacterPatch } from '@actors/generator';
 import { EXPRESSIONS } from '@actors/human';
 import { actors } from '../actors/service';
-import { RigBridge, SCALE_BONES, actorBind, proxyRest } from '../actors/rig';
+import { RigBridge, SCALE_BONES, actorBind, proxyRest, rigKind, type RigKind } from '../actors/rig';
 import { measureBody, type BodyData } from '../actors/body';
-import { GAME_PATCH, appearancePatch, isActorLook, lookTraits, type Look, type LookTraits } from '../actors/config';
+import { GAME_PATCH, appearancePatch, isActorLook, isMetaLook, lookTraits, type Look, type LookTraits } from '../actors/config';
+import { MetaActor } from '../metahuman/hero';
 import { dressPlan, type DressPlan } from '../actors/outfit';
 import type { EquipmentVisuals } from '../../items/types';
 import { patchSkyOcclusion, type SkyVisPatch } from '../../render/skyOcclusion';
@@ -129,6 +130,18 @@ function viewSpaceLayer(m: THREE.Material, occupies: string[] | undefined): void
  * own clothes unless the outfit brings clothes of its own (a costume); city people wear the outfit.
  */
 export function lookPatch(look: Look, plan: DressPlan, hair: Set<string> | null, extra: { hideHair?: boolean; hideBeard?: boolean } = {}): CharacterPatch {
+  if (isMetaLook(look)) {
+    // A MetaHuman hero (MetaActor.set): its own outfit unless a costume brings one; hair and beard by groom.
+    const m = look.meta;
+    const keep = !plan.soft;
+    return {
+      outfit: keep ? m.outfit : plan.garments,
+      garmentColors: keep ? m.garmentColors : { ...m.garmentColors, ...plan.colors },
+      hair: extra.hideHair ? null : m.spec?.hair?.hair?.groom ?? null,
+      // (A groom name where the generator has a beard style: MetaActor.set reads it.)
+      beard: (extra.hideBeard ? 'none' : m.spec?.hair?.beard?.groom ?? 'none') as CharacterPatch['beard'],
+    };
+  }
   const own = isActorLook(look);
   const base: CharacterPatch = own ? { ...look.actor } : appearancePatch(look, hair);
   const keep = own && !plan.soft;
@@ -161,6 +174,8 @@ export class Character {
   /** Half turn between Scale's facing (−Z) and the actor's (+Z). */
   private readonly flip = new THREE.Group();
   private bridge: RigBridge;
+  /** Which skeleton the character has (an Actors character's, or a MetaHuman's; see actors/rig.ts). */
+  readonly rigKind: RigKind;
   private readonly skyPatches: SkyVisPatch[] = [];
   private readonly patched = new WeakSet<THREE.Material>();
   private skyVis = 1;
@@ -170,6 +185,7 @@ export class Character {
 
   /** Builds a character for a look (and outfit); resolves once it is shaped and dressed. */
   static async load(look: Look, eq: EquipmentVisuals | undefined, opts: CharacterOptions = {}): Promise<Character> {
+    if (isMetaLook(look)) return Character.loadMeta(look, eq, opts);
     const catalog = await actors.catalog();
     const traits = lookTraits(look);
     const avail = new Set(catalog.garments.map((g) => g.id));
@@ -179,6 +195,14 @@ export class Character {
     const hero = isActorLook(look);
     const actor = await actors.character(patch, opts.priority ?? 0, hero ? { renderer: opts.renderer, catalog: (c) => c } : {});
     return new Character(actor, look, opts);
+  }
+
+  /** The MetaHuman hero (metahuman/hero.ts), behind the generator character's interface. */
+  private static async loadMeta(look: Look & { meta: unknown }, eq: EquipmentVisuals | undefined, opts: CharacterOptions): Promise<Character> {
+    const a = await MetaActor.create(look as import('../actors/config').MetaLook);
+    const ch = new Character(a.asActorCharacter(), look, opts);
+    if (eq) await ch.dress(dressPlan(eq, ch.traits.gender < 0.5, new Set(a.catalog.garments.map((g) => g.id))));
+    return ch;
   }
 
   constructor(readonly actor: ActorCharacter, readonly look: Look, opts: CharacterOptions = {}) {
@@ -193,11 +217,15 @@ export class Character {
     // Garment shells (Actors 0.44.12+) hold fitted clothes to the posed body every frame: about
     // 1.5 ms of CPU per person per frame. On Arnd's PC (2026-12-15) they took 10-20% off the frame
     // rate in busy streets, and even on the hero alone 1.1-1.3 ms with no visible gain over the
-    // wear-time layer fit, which costs nothing per frame. So they stay off for everyone.
-    actor.actor.garmentShells = false;
+    // wear-time layer fit, which costs nothing per frame. So they stay off for generated people.
+    // A MetaHuman (the hero) keeps them: there they also decide which skin the clothes cover (it is
+    // not drawn), and without them the skin came through the sweater at the collar and the
+    // trousers through its hem (GPU check of 0.337).
+    actor.actor.garmentShells = rigKind(actor.actor.skeleton!) === 'metahuman';
 
     // ---- proxy skeleton on the actor's joints
     const skel = actor.actor.skeleton!;
+    this.rigKind = rigKind(skel);
     const ground = actor.object.position.y;
     const bind = actorBind(skel);
     const { heads, tails, extra } = proxyRest(skel, bind, ground);
@@ -220,7 +248,7 @@ export class Character {
     const meshes = actor.actor.meshes;
     const bodyMesh = meshes.get('body') ?? meshes.get('body-low');
     if (!bodyMesh) throw new Error('actors: character has no body mesh');
-    const app = isActorLook(look) ? null : look;
+    const app = isActorLook(look) || isMetaLook(look) ? null : look;
     this.body = measureBody(bodyMesh, meshes.get('eyes'), heads, tails, ground, {
       earPoint: app ? Math.max(0, app.face.earPoint) : 0,
       hasHorns: actor.config.horns !== 'none' && actor.config.hornSize > 0.05,
@@ -303,7 +331,9 @@ export class Character {
     // Model-relative bone matrices (kilometres from the origin, 32-bit floats made hands shimmer)
     // are Actors' own since 0.17.1: its skeleton is a RootSkeleton and the meshes are bound to it.
     const actorObj = this.actor.object;
-    for (const o of actorObj.children) {
+    // (A MetaHuman's meshes are nested in its glTF scenes: MetaActor lists them.)
+    const drawn = (this.actor.actor as { drawn?: () => THREE.Object3D[] }).drawn?.() ?? actorObj.children;
+    for (const o of drawn) {
       const mesh = o as THREE.SkinnedMesh;
       if (!mesh.isSkinnedMesh) continue;
       if (!mesh.userData.prepared) {

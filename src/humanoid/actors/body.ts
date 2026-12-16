@@ -51,6 +51,17 @@ function basis(y: V3 | null, zPref: V3, xPref: V3): SocketFrame['basis'] {
   return [X[0], X[1], X[2], Y[0], Y[1], Y[2], Z[0], Z[1], Z[2]];
 }
 
+/**
+ * A MetaHuman joint as the Actors joint it belongs to: twist, corrective and muscle joints count for
+ * their limb bone (upperarm_twist_01_l, upperarm_bicep_l → upperarm_l), the upper spine and neck for the Actors ones
+ * (spine_04, spine_05 → spine_03; neck_02 → neck_01), the face joints for the head. Actors names stay as they are.
+ */
+export function baseBone(name: string): string {
+  const n = name.replace(/^(upperarm|lowerarm|thigh|calf|clavicle)_.+_([lr])$/, '$1_$2');
+  if (n.startsWith('FACIAL_')) return 'head';
+  return n === 'spine_04' || n === 'spine_05' ? 'spine_03' : n === 'neck_02' ? 'neck_01' : n;
+}
+
 /** Vertices of a skinned mesh in Scale model space, with their strongest bone (by Actors bone name). */
 interface Cloud {
   pos: Float32Array;
@@ -73,7 +84,7 @@ function cloud(mesh: THREE.SkinnedMesh, ground: number): Cloud {
     pos[i * 3 + 2] = -p.getZ(i);
     let best = 0, bw = -1;
     if (si && sw) for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
-    bone[i] = names[best] ?? '';
+    bone[i] = baseBone(names[best] ?? '');
     weight[i] = Math.max(0, bw);
   }
   return { pos, bone, weight };
