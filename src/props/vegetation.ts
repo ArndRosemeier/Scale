@@ -1743,6 +1743,9 @@ export function vegetationWarmup(bark: THREE.Material, far: THREE.Material, leaf
     seen.add(k);
     const im = singleInst(geo, mat).object;
     if (shadow) applyVegetationShadow(im);
+    // (Every batch drawn in play receives shadows, far impostors too: a stand-in that does not
+    // builds a shader nothing in play uses.)
+    im.receiveShadow = true;
     g.add(im);
   };
   for (const sp of species) {
