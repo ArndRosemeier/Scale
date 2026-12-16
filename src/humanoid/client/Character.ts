@@ -155,6 +155,9 @@ export function lookPatch(look: Look, plan: DressPlan, hair: Set<string> | null,
   return p;
 }
 
+/** MetaHuman heroes built ahead by `Character.prefetch`, by look. */
+const prefetched = new Map<string, Promise<Character>>();
+
 export class Character {
   readonly object = new THREE.Group();
   /** Inner group: animation root offsets (lean, hit recoil) are applied here. */
@@ -197,12 +200,42 @@ export class Character {
     return new Character(actor, look, opts);
   }
 
+  /**
+   * Starts building a MetaHuman hero ahead (the game does it while the first city blocks are made,
+   * and has its shaders compiled then): the next `load` of an equal look takes it.
+   */
+  static prefetch(look: Look & { meta: unknown }, opts: CharacterOptions = {}): Promise<Character> {
+    const key = JSON.stringify(look);
+    let p = prefetched.get(key);
+    if (!p) {
+      p = Character.buildMeta(structuredClone(look), opts);
+      prefetched.set(key, p);
+      p.catch(() => prefetched.delete(key));
+    }
+    return p;
+  }
+
   /** The MetaHuman hero (metahuman/hero.ts), behind the generator character's interface. */
   private static async loadMeta(look: Look & { meta: unknown }, eq: EquipmentVisuals | undefined, opts: CharacterOptions): Promise<Character> {
-    const a = await MetaActor.create(look as import('../actors/config').MetaLook);
-    const ch = new Character(a.asActorCharacter(), look, opts);
-    if (eq) await ch.dress(dressPlan(eq, ch.traits.gender < 0.5, new Set(a.catalog.garments.map((g) => g.id))));
+    const key = JSON.stringify(look);
+    const early = prefetched.get(key);
+    prefetched.delete(key);
+    let ch = early ? await early.catch(() => null) : null;
+    if (ch && ch.castShadow === (opts.castShadow !== false)) {
+      // The caller's look gets the face and body the prefetch settled (saves keep them).
+      (look.meta as { spec?: unknown }).spec = (ch.look as { meta: { spec?: unknown } }).meta.spec;
+      (ch as { look: Look }).look = look;
+    } else {
+      ch?.dispose();
+      ch = await Character.buildMeta(look, opts);
+    }
+    if (eq) await ch.dress(dressPlan(eq, ch.traits.gender < 0.5, new Set(ch.actor.catalog.garments.map((g) => g.id))));
     return ch;
+  }
+
+  private static async buildMeta(look: Look & { meta: unknown }, opts: CharacterOptions): Promise<Character> {
+    const a = await MetaActor.create(look as import('../actors/config').MetaLook);
+    return new Character(a.asActorCharacter(), look, opts);
   }
 
   constructor(readonly actor: ActorCharacter, readonly look: Look, opts: CharacterOptions = {}) {

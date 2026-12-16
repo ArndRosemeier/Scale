@@ -2,9 +2,15 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.340 — 2026-12-16
+
+- **Your hero is ready sooner on a fresh start.** The hero is built from the first moment of loading and its shaders are prepared while the city is made, instead of after it.
+- **Fewer shaders for the hero's clothes.** Clothes that only differ in what they cover now share their shaders, so a new outfit adds fewer of them.
+
 ## 0.339 — 2026-12-16
 
 - **Fewer shaders to prepare at start-up.** The WebGPU renderer no longer prepares stand-in shaders it never uses, and simple materials with and without a texture now share one shader. The loading screen's sample trees, benches and countryside no longer differ from the real ones in whether they catch shadows, so they stop preparing shaders nothing uses. Army helicopters, jets and sandbags now share the cars' shader (and catch shadows like cars do). See-through two-sided glass no longer prepares a shader it never draws with. Delivery robots, drones, street cleaners and kiosk pedestals share the street furniture's shader. That's 25 fewer GPU pipelines while loading (161 down to 136) and 17% less shader code to compile, with the same picture.
+
 ## 0.338 — 2026-12-15
 
 - **Clothes sit right on the new hero.** Skin no longer shows through the sweater at the collar, and the trousers no longer show through its hem.
