@@ -125,8 +125,9 @@ function softHairCards(m: THREE.Material): void {
   m.alphaTest = Math.min(m.alphaTest, 0.12);
   m.forceSinglePass = true;
   // Cards seen edge-on caught the sky as white flecks (Fresnel on flat cards): duller and with less sky.
+  // (WebGPU's MeshStandardNodeMaterial has these fields but not the isMeshStandardMaterial flag.)
   const std = m as THREE.MeshStandardMaterial;
-  if (std.isMeshStandardMaterial) {
+  if ('roughness' in std && 'envMapIntensity' in std) {
     std.roughness = Math.max(std.roughness, 0.8);
     std.envMapIntensity = Math.min(std.envMapIntensity, 0.3);
   }

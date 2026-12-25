@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.346 — 2026-12-25
+
+- **The hero's clothes and hair, finished.** Trouser legs fall over the shoes instead of sticking out of them in flaps. No skin shows at the sweater's neckline any more. Hair and beards are duller and catch less sky with the default renderer, so the light flecks in them should be gone.
+
 ## 0.345 — 2026-12-25
 
 - **Smoother walking near the lawless district.** Working out which block a spot belongs to now takes a quick grid lookup instead of checking every block in the city. Near the lawless district that check ran thousands of times a frame and could cost a whole frame (in a test city it fell from about 35 ms to 1 ms a frame while walking, with exactly the same answers).

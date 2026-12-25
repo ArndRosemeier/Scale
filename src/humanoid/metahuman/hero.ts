@@ -164,7 +164,7 @@ export async function metaFromActor(c: CharacterPatch): Promise<MetaHumanSpec> {
  * or metaFromActor) gets it (fitHeight), and the spec is updated to the body controls that give it.
  */
 /** Extra depth (m) the hero's clothes win over its skin by (MetaHuman.garmentDepth). */
-const META_GARMENT_DEPTH = 0.03;
+const META_GARMENT_DEPTH = 0.04;
 
 export async function createMeta(set: MetaHumanSet, spec: MetaHumanSpec): Promise<MetaHuman> {
   const want = spec.body?.[WANT_HEIGHT];
@@ -173,7 +173,8 @@ export async function createMeta(set: MetaHumanSet, spec: MetaHumanSpec): Promis
   const mh = await MetaHuman.create(set, { ...spec, body, outfit: false });
   // The MetaHuman's neck stands about 1.5 cm outside the pack body the clothes' shells follow, so
   // its skin came through a crew collar in steps (GPU check of 0.340). Cloud close-ups: 1.6 cm still
-  // left a notch, 3 cm none. Clothes win over skin by that much more.
+  // left a notch, 3 cm none; on WebGPU 3 cm still left a small one (GPU check of 0.344), so 4 cm.
+  // Clothes win over skin by that much more.
   mh.garmentDepth = META_GARMENT_DEPTH;
   if (want) {
     fitHeight(mh, want / 100);
@@ -269,7 +270,9 @@ function mergedForMeasure(meshes: THREE.SkinnedMesh[], root: THREE.Object3D): TH
 }
 
 /** Where a garment sits from the skin out, by what it covers (shells and draw order follow the outfit's order). */
-const WEAR_RANK: Record<string, number> = { briefs: 0, bra: 0, underwear: 0, legwear: 1, socks: 1, bottom: 2, top: 3, gloves: 4, shoes: 4 };
+// Shoes go on before the trousers, so a trouser leg falls over the shoe: worn after, the leg's hem
+// stuck out of the boot shaft in flaps (GPU check of 0.344).
+const WEAR_RANK: Record<string, number> = { briefs: 0, bra: 0, underwear: 0, legwear: 1, socks: 1, shoes: 1.5, bottom: 2, top: 3, gloves: 4 };
 
 /**
  * An outfit in the order it is worn, from the skin out. A MetaHuman's garment shells put each
