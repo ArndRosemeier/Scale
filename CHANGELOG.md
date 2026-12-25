@@ -2,9 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.343 — 2026-12-25
+## 0.344 — 2026-12-25
 
 - **The hero looks right up close.** Skin no longer shows through the sweater's collar in a notch at the neck. Clothes are put on from the skin out, so a sweater hangs over the trousers' waistband instead of the trousers poking out above its hem (in the game and in the character creator). Hair and beards blend softly at the strand edges instead of looking grainy, and the light flecks in them are gone (Actors 0.56.4: strand edges were turned grey even with no grey hair at all).
+
+## 0.343 — 2026-12-25
+
+- **Less flicker in the city.** Where neighbouring houses meet, their cornices, string courses, parapets, plinths and entrance steps no longer lie in one plane and flicker against each other; tower setbacks that came out almost level with the terrace parapet below are skipped; plazas no longer flicker against the pavement around them. Street furniture was checked too and had nothing to fix.
 
 ## 0.342 — 2026-12-25
 
