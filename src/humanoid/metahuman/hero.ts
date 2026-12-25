@@ -163,11 +163,18 @@ export async function metaFromActor(c: CharacterPatch): Promise<MetaHumanSpec> {
  * A MetaHuman for a spec. A spec that asks for a height (`_height` in its body, from randomMetaSpec
  * or metaFromActor) gets it (fitHeight), and the spec is updated to the body controls that give it.
  */
+/** Extra depth (m) the hero's clothes win over its skin by (MetaHuman.garmentDepth). */
+const META_GARMENT_DEPTH = 0.03;
+
 export async function createMeta(set: MetaHumanSet, spec: MetaHumanSpec): Promise<MetaHuman> {
   const want = spec.body?.[WANT_HEIGHT];
   const body = { ...spec.body };
   delete body[WANT_HEIGHT];
   const mh = await MetaHuman.create(set, { ...spec, body, outfit: false });
+  // The MetaHuman's neck stands about 1.5 cm outside the pack body the clothes' shells follow, so
+  // its skin came through a crew collar in steps (GPU check of 0.340). Cloud close-ups: 1.6 cm still
+  // left a notch, 3 cm none. Clothes win over skin by that much more.
+  mh.garmentDepth = META_GARMENT_DEPTH;
   if (want) {
     fitHeight(mh, want / 100);
     spec.body = { ...mh.body };
@@ -261,6 +268,26 @@ function mergedForMeasure(meshes: THREE.SkinnedMesh[], root: THREE.Object3D): TH
   return mesh;
 }
 
+/** Where a garment sits from the skin out, by what it covers (shells and draw order follow the outfit's order). */
+const WEAR_RANK: Record<string, number> = { briefs: 0, bra: 0, underwear: 0, legwear: 1, socks: 1, bottom: 2, top: 3, gloves: 4, shoes: 4 };
+
+/**
+ * An outfit in the order it is worn, from the skin out. A MetaHuman's garment shells put each
+ * garment outside the ones listed before it (when Actors gives them the same layer), and city
+ * outfits list the top first, so trousers were held over the sweater's hem (GPU check of 0.340).
+ * Tucked tops go inside the trousers; a garment covering top and bottom counts as a top.
+ */
+export function wearingOrder(outfit: string[], catalog: CharacterCatalog): string[] {
+  const rank = (id: string): number => {
+    const g = catalog.garments.find((x) => x.id === id);
+    if (!g) return 5;
+    if (/tucked/.test(id) && g.occupies.includes('top')) return 1.5;
+    const r = g.occupies.map((o) => WEAR_RANK[o] ?? 5);
+    return r.length ? Math.max(...r) : 5;
+  };
+  return outfit.map((id, i) => ({ id, i, r: rank(id) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.id);
+}
+
 const matName = (m: THREE.Mesh) => (Array.isArray(m.material) ? m.material[0] : m.material)?.name ?? '';
 
 /**
@@ -322,7 +349,7 @@ export class MetaActor {
 
   private async wear(outfit: string[], colors: Record<string, string>): Promise<void> {
     const have = new Set(this.runtime.manifest.meshes.map((m) => m.name));
-    const list = outfit.filter((g) => have.has(g));
+    const list = wearingOrder(outfit.filter((g) => have.has(g)), this.catalog);
     for (const [g, c] of Object.entries(colors)) this.mh.setGarmentColor(g, c);
     await this.mh.wear(this.runtime, list);
     this.config.outfit = list;

@@ -105,6 +105,34 @@ function crowdPush(m: THREE.Material): void {
 
 const layered = new WeakSet<THREE.Material>();
 
+const softened = new WeakSet<THREE.Material>();
+/** A MetaHuman's hair, brows, beard and lashes: card material names (groom kind, then groom). */
+const HAIR_CARDS = /^(hair|beard|mustache|moustache|eyebrows|eyelashes|lashes|fuzz|peachfuzz)\b/;
+
+/**
+ * MetaHuman hair cards are cut out by their alpha with alpha-to-coverage, which needs a
+ * multisampled target; the game draws without one (SMAA afterwards), so every strand's edge was a
+ * hard 0/1 cut and the hair and beard looked grainy up close. Here they are blended instead, still
+ * writing depth, with a low cut for the faintest fringe: soft strand edges, cards drawn after the
+ * opaque scene. (One pass: three would otherwise draw two-sided see-through cards twice.)
+ */
+function softHairCards(m: THREE.Material): void {
+  if (softened.has(m) || !HAIR_CARDS.test(m.name) || m.alphaTest <= 0) return;
+  softened.add(m);
+  m.alphaToCoverage = false;
+  m.transparent = true;
+  m.depthWrite = true;
+  m.alphaTest = Math.min(m.alphaTest, 0.12);
+  m.forceSinglePass = true;
+  // Cards seen edge-on caught the sky as white flecks (Fresnel on flat cards): duller and with less sky.
+  const std = m as THREE.MeshStandardMaterial;
+  if (std.isMeshStandardMaterial) {
+    std.roughness = Math.max(std.roughness, 0.8);
+    std.envMapIntensity = Math.min(std.envMapIntensity, 0.3);
+  }
+  m.needsUpdate = true;
+}
+
 function viewSpaceLayer(m: THREE.Material, occupies: string[] | undefined): void {
   // (Actors gives "nearer" a positive factor when its renderer has a reversed depth buffer, i.e. on
   // WebGPU; on WebGL it is negative. Either way the size is the layer.)
@@ -382,6 +410,7 @@ export class Character {
       const occupies = this.occupies().get(mesh.name);
       for (const m of ([] as THREE.Material[]).concat(mesh.material)) {
         viewSpaceLayer(m, occupies);
+        if (this.rigKind === 'metahuman') softHairCards(m);
         if (this.patched.has(m)) continue;
         this.patched.add(m);
         const p = patchSkyOcclusion(m, 'uniform', this.skyVis);
