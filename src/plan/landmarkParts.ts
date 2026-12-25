@@ -285,6 +285,10 @@ export class Kit {
   }
 
   box(u: number, v: number, hu: number, hv: number, y0: number, y1: number, m: PartMat, o: Opt = {}): LmPart {
+    // A floor slab on a foundation (top at the ground floor, at most 30 cm thick) reaches 1 cm past
+    // the size asked for: floors are laid out to the walls' outer faces, and flush there the slab's
+    // edge and foundation fought the walls' foundations (flicker wherever the ground falls away).
+    if (o.foot !== undefined && o.foot !== false && Math.abs(y1 - this.B) < 1e-3 && y1 - y0 <= 0.31) { hu += 0.01; hv += 0.01; }
     return this.add(PK.Box, u, v, { hx: hu, hz: hv, y0, y1, m }, o, true, 1);
   }
 
@@ -597,7 +601,8 @@ export function entranceSteps(k: Kit, stepV: number, hw: number, B: number, m: P
   let n = 3;
   while (n < 24 && drop(n) / n > 0.17) n++;
   const rise = Math.max(0.17, Math.min(0.3, drop(n) / n));
-  for (let i = 0; i < n; i++) k.box(0, stepV - tread / 2 - i * tread, hw + i * 0.05, tread / 2, k.F, B - i * rise, m, { solid: true, map: 2 });
+  // (The top step 5 mm under the floor: level with a floor reaching over it, the two fought.)
+  for (let i = 0; i < n; i++) k.box(0, stepV - tread / 2 - i * tread, hw + i * 0.05, tread / 2, k.F, i === 0 ? B - 0.005 : B - i * rise, m, { solid: true, map: 2 });
   // (Where the steps meet the square.)
   return stepV - n * tread - 0.6;
 }
@@ -618,8 +623,9 @@ export function wallRun(k: Kit, axis: 'u' | 'v', c: number, a0: number, a1: numb
     const l = edges[i], r = edges[i + 1], m = (l + r) / 2;
     let b = y0;
     const over = open.filter((q) => Math.abs(m - q.a) < q.w / 2).sort((p, q) => p.y0 - q.y0);
-    // (A doorway's threshold: the wall's foundation, up to the floor, so there is no pit under it.)
-    if (o.foot !== undefined && over.length && over[0].y0 <= y0 + 0.01) put(l, r, y0 - 0.3, y0);
+    // (A doorway's threshold: the wall's foundation, up to 1 cm under the floor, so there is no pit
+    // under it; level with it, it fought a floor that runs under the walls.)
+    if (o.foot !== undefined && over.length && over[0].y0 <= y0 + 0.01) put(l, r, y0 - 0.3, y0 - 0.01);
     for (const op of over) {
       put(l, r, b, op.y0);
       b = Math.max(b, op.y1);
@@ -722,7 +728,7 @@ function townhallInterior(k: Kit, lm: Landmark, sh: Shell, flagC: RGB, pastel: R
   const fv = iv0 - 0.6;
   for (const s of [-1, 1]) {
     k.box(s * (dw - 0.06), iv0 + dw / 2 + 0.05, 0.05, dw / 2, B, B + sh.doorH - 0.05, C.dark, DS);
-    k.box(s * (dw + 0.35), fv - 0.18, 0.35, 0.18, B, B + sh.doorH + 0.3, C.stone, D);
+    k.box(s * (dw + 0.36), fv - 0.18, 0.35, 0.18, B, B + sh.doorH + 0.3, C.stone, D); // (1 cm back from the doorway's face)
     k.cyl(s * (dw + 1.2), fv - 0.3, 0.18, 0.12, B + 2.6, B + 3.2, mat(PLASTER, [1.6, 1.4, 1.0]), { detail: true, seg: 8, solid: false });
   }
   k.box(0, fv - 0.2, dw + 0.8, 0.2, B + sh.doorH, B + sh.doorH + 0.6, C.stone, D);

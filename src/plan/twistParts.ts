@@ -144,7 +144,8 @@ export function twistInside(k: Kit, lm: Landmark, S: TwistShell): number {
       ringWalls(k, rect(a - TH / 2, b - TH / 2), y, y1 - CEIL, TH, S.wall, i === 0 ? 3.0 : 0, 3.0, { map: 0, foot: i === 0 ? true : undefined });
       const f = st && !top ? flight(i) : null;
       plate(k, a, b, y1 - CEIL, top ? y1 : y1 - 0.05, f ? [f[0][0] - 0.05, f[1][0] + 0.05, f[0][1] - 0.05, f[2][1] + 0.05] : null, S.plain, { top: S.roof, map: 0, deck: true });
-      if (i % 2 === 1) ringWalls(k, rect(a + 0.3, b + 0.3), y1 - 0.4, y1, 0.6, S.plain, 0, 0, { detail: true, solid: false });
+      // (The lip's top 1 cm under the next floor's: level, they fought where the turned plate overhangs it.)
+      if (i % 2 === 1) ringWalls(k, rect(a + 0.3, b + 0.3), y1 - 0.41, y1 - 0.01, 0.6, S.plain, 0, 0, { detail: true, solid: false });
     });
     if (i === 0) {
       const fp = k.box(0, 0, a, b, B, B + dh, mat(CONC), { solid: false, map: 1 });

@@ -33,7 +33,8 @@ export function terminal(k: Kit, lm: Landmark, tc: number, hw: number, hd: numbe
   wallRun(k, 'u', bv - T / 2, -hw, hw, B, B + th, T, glass, [], o);
   for (const s of [-1, 1]) wallRun(k, 'v', s * (hw - T / 2), fv + T, bv - T, B, B + th, T, glass, [], o);
   const ceil = mat(PLASTER, [1.05, 1.05, 1.05]);
-  k.box(0, tc, hw, hd, B + th - 0.8, B + th, ceil, { top: roof, map: 1 });
+  // (3 cm proud of the glass and 2 cm over its top: flush, the slab's edge and top fought the walls'.)
+  k.box(0, tc, hw + 0.03, hd + 0.03, B + th - 0.8, B + th + 0.02, ceil, { top: roof, map: 1 });
   k.box(0, tc, hw - T, hd - T, B - 0.3, B, mat(GRANITE, [1.0, 1.0, 0.98]), { map: 0, foot: true });
   const iu = hw - T, iv0 = fv + T, iv1 = bv - T;
   k.room(-iu, iv0, iu, iv1, B - 0.5, B + th - 0.8);

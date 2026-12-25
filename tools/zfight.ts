@@ -1,21 +1,29 @@
 /**
  * Z-fighting hunt for walk-in landmarks: lists pairs of box faces that lie in the same plane, face
  * the same way and overlap where neither is buried in another box (two surfaces fighting over the
- * same pixels). `npx tsx tools/zfight.ts <kind> [seed] [size]`.
+ * same pixels). `npx tsx tools/zfight.ts <kind|all> [seeds, e.g. 1,2,42] [size]`.
+ * Each pair says `same look` when both faces use the very same material (layer, tint, flags, bays:
+ * the fight draws identical pixels, so nothing shows) and `DIFFERS` when they don't (visible flicker).
+ * `ONLY=differs` lists only those.
  */
 import { makeProfile } from '../src/world/settings';
 import { Terrain } from '../src/world/terrain';
 import { buildMacroPlan } from '../src/plan/macro';
-import { landmarkParts, PK, type LmPart } from '../src/plan/landmarkParts';
+import { landmarkParts, PK, type LmPart, type PartMat } from '../src/plan/landmarkParts';
 import { worldToSite } from '../src/plan/landmarks';
 
 const [kind = 'mall', seedS = '1', sizeS = '0.8'] = process.argv.slice(2);
-const terrain = new Terrain(makeProfile({ seed: Number(seedS), size: Number(sizeS) }));
-const macro = buildMacroPlan(terrain);
 const EPS = 0.004;
+const onlyDiffers = process.env.ONLY === 'differs';
+const matKey = (m: PartMat | undefined) => (m ? `${m.layer}|${m.tint.map((t) => t.toFixed(3))}|${m.flags}|${m.bay}|${m.fh}|${m.gh}` : '-');
+const seen = new Set<string>();
+for (const seed of seedS.split(',').map(Number)) {
+const terrain = new Terrain(makeProfile({ seed, size: Number(sizeS) }));
+const macro = buildMacroPlan(terrain);
 
 interface Face { p: LmPart; i: number; n: [number, number, number]; d: number; t0: number; t1: number; s0: number; s1: number; ta: number }
-for (const lm of macro.landmarks.filter((l) => l.kind === kind)) {
+for (const lm of macro.landmarks.filter((l) => (kind === 'all' || l.kind === kind) && !seen.has(l.name + l.kind))) {
+  seen.add(lm.name + lm.kind);
   const boxes = landmarkParts(lm, terrain).filter((p) => p.k === PK.Box && !p.hidden);
   const y0 = (p: LmPart) => p.foot ?? p.y0;
   // Side faces by direction (angle of the normal), tops and bottoms.
@@ -39,7 +47,10 @@ for (const lm of macro.landmarks.filter((l) => l.kind === kind)) {
   const found: string[] = [];
   const say = (a: Face, b: Face, x: number, y: number, z: number, area: number, what: string) => {
     const [u, v] = worldToSite(lm, x, z);
-    found.push(`${what} at u ${u.toFixed(2)} v ${v.toFixed(2)} y ${(y - lm.base).toFixed(2)}  area ${area.toFixed(2)} m²  layers ${a.p.m.layer}/${b.p.m.layer}${a.p.detail ? ' d' : ''}${b.p.detail ? ' d' : ''}${a.p.clear || b.p.clear ? ' glass' : ''}`);
+    const isTop = what === 'top';
+    const same = isTop ? matKey(a.p.top ?? a.p.m) === matKey(b.p.top ?? b.p.m) : matKey(a.p.m) === matKey(b.p.m);
+    if (same && onlyDiffers) return;
+    found.push(`${same ? 'same look' : 'DIFFERS'} ${what} at u ${u.toFixed(2)} v ${v.toFixed(2)} y ${(y - lm.base).toFixed(2)}  area ${area.toFixed(2)} m²  layers ${a.p.m.layer}/${b.p.m.layer}${a.p.detail ? ' d' : ''}${b.p.detail ? ' d' : ''}${a.p.clear || b.p.clear ? ' glass' : ''}${same || !process.env.WHY ? '' : `  [${isTop ? matKey(a.p.top ?? a.p.m) : matKey(a.p.m)}] vs [${isTop ? matKey(b.p.top ?? b.p.m) : matKey(b.p.m)}]${process.env.WHY === "2" ? `  A(${[a.p.hx, a.p.hz, a.p.y0 - lm.base, a.p.y1 - lm.base].map((n) => n.toFixed(2))}) B(${[b.p.hx, b.p.hz, b.p.y0 - lm.base, b.p.y1 - lm.base].map((n) => n.toFixed(2))})` : ""}`}`);
   };
   const sides = faces.filter((f) => f.ta !== 9).sort((a, b) => a.d - b.d), tops = faces.filter((f) => f.ta === 9).sort((a, b) => a.d - b.d);
   // (Buckets by normal direction, then a sweep over the plane offset.)
@@ -52,7 +63,7 @@ for (const lm of macro.landmarks.filter((l) => l.kind === kind)) {
     if (t1 - t0 < 0.03 || s1 - s0 < 0.03) continue;
     const tm = (t0 + t1) / 2, x = a.n[0] * a.d - a.n[2] * tm, z = a.n[2] * a.d + a.n[0] * tm, y = (s0 + s1) / 2;
     if (insideAny(x + a.n[0] * 0.01, y, z + a.n[2] * 0.01, [a.i, b.i])) continue;
-    say(a, b, x, y, z, (t1 - t0) * (s1 - s0), 'wall');
+    say(a, b, x, y, z, (t1 - t0) * (s1 - s0), `wall ${(s0 - lm.base).toFixed(2)}..${(s1 - lm.base).toFixed(2)}`);
   }
   for (let i = 0; i < tops.length; i++) for (let j = i + 1; j < tops.length && tops[j].d - tops[i].d < EPS; j++) {
     const a = tops[i], b = tops[j];
@@ -67,9 +78,10 @@ for (const lm of macro.landmarks.filter((l) => l.kind === kind)) {
     const area = (hit / N) * 4 * sm.hx * sm.hz;
     if (area > 0.02) say(a, b, hx, a.d, hz, area, 'top');
   }
-  console.log(`${lm.name}: ${boxes.length} boxes, ${found.length} fighting pairs`);
+  console.log(`[seed ${seed}] ${lm.kind} ${lm.name}: ${boxes.length} boxes, ${found.length} fighting pairs`);
   const group = new Map<string, number>();
   for (const f of found) { const k = f.replace(/u -?[\d.]+ v -?[\d.]+ /, '').replace(/area [\d.]+ m²/, ''); group.set(k, (group.get(k) ?? 0) + 1); }
   for (const f of found.slice(0, Number(process.env.N ?? 40))) console.log('  ' + f);
   console.log('  by kind:'); for (const [k, n] of [...group].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`   ${n} × ${k}`);
+}
 }

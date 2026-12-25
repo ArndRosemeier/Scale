@@ -311,7 +311,8 @@ export function fortress(k: Kit, lm: Landmark, r: Rng): void {
   const g = k.groundMin(0, kv, ks, ks), gt = k.groundMax(0, kv, ks, ks), F = gt + 0.15;
   const kh = P.keepH * (ruin ? 0.7 : 1);
   const hall = square(ks - KT / 2, 0, kv);
-  ringWalls(k, hall, g - 0.5, F + HALL, KT, wallW, 3.0, 4.2, {}, F);
+  // (The doorway's sill 1 cm under the flagstones, which reach in under the walls: level, they fought.)
+  ringWalls(k, hall, g - 0.5, F + HALL, KT, wallW, 3.0, 4.2, {}, F - 0.01);
   k.box(0, kv, ks, ks, F + HALL, gt + kh, wallW, { top: ruin ? wall : roofM });
   // (The hall's own ceiling and floor: plain stone, flagstones.)
   const inner = ks - KT + 0.15, flags = mat(GRANITE, [0.72, 0.7, 0.66]);
