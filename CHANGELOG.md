@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.349 — 2026-12-25
+
+- **The hero's clothes and hair, finished.** Trouser legs fall over the shoes instead of sticking out of them in flaps. No skin shows at the sweater's neckline any more. Hair and beards are duller and catch less sky with the default renderer, so the light flecks in them should be gone.
+
 ## 0.348 — 2026-12-25
 
 - **Fewer hitches when people appear.** Fitting a new passer-by's clothes to their body (and hiding the skin they cover) now takes about a third less time on the game's main thread (Actors 0.56.6 does the same work faster; people look exactly the same).
