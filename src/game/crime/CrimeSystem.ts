@@ -76,6 +76,7 @@ import { ARCHETYPES, CITY_GROUPS, type ArchetypeId } from '../factions/archetype
 import { siteToWorld } from '../../plan/landmarks';
 import { RState } from '../../future/Robots';
 import { factionOutfit, lieutenantOutfit, bossOutfit, skeletonOutfit, GRAVE_GREEN } from '../factions/outfits';
+import { macroCellAt } from '../../plan/cellIndex';
 
 /** Rewards common to every kind (the per-kind ones are in crime/kinds). */
 export const CRIME_KARMA = {
@@ -646,18 +647,7 @@ export class CrimeSystem {
   // ================================================================== starting crimes
 
   /** Macro cell at a point (the containing one, else the nearest within reach; -1: outside the city). */
-  cellAt(x: number, z: number): number {
-    const cells = this.g.macro.cells;
-    let best = -1, bd = Infinity;
-    for (let i = 0; i < cells.length; i++) {
-      const c = cells[i];
-      const d = Math.hypot(c.centroid[0] - x, c.centroid[1] - z);
-      if (d > c.radius + 50) continue;
-      if (pointInPoly(c.poly, x, z)) { best = i; break; }
-      if (d < bd) { bd = d; best = i; }
-    }
-    return best;
-  }
+  cellAt(x: number, z: number): number { return macroCellAt(this.g.macro, x, z); }
 
   /** The group holding a point's cell, or null. */
   factionAt(x: number, z: number): Faction | null {

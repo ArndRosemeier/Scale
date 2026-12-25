@@ -242,6 +242,22 @@ section('macro plan: regression cities', async () => { for (const [seed, size] o
   check(ok, `seed ${seed} size ${size}: macro plan builds without crashing`);
 } });
 
+section('macro cell index = full walk', async () => {
+  const { macroCellAt, macroCellContaining } = await import('../src/plan/cellIndex');
+  const { pointInPoly } = await import('../src/core/geom2');
+  const macro = buildMacroPlan(new Terrain(makeProfile({ seed: 7, size: 0.7 })));
+  const cells = macro.cells;
+  // The plain walks the index replaced: containing cell, else the nearest centroid within radius + 50 m.
+  const walk = (x: number, z: number) => { let best = -1, bd = Infinity; for (let i = 0; i < cells.length; i++) { const c = cells[i], d = Math.hypot(c.centroid[0] - x, c.centroid[1] - z); if (d > c.radius + 50) continue; if (pointInPoly(c.poly, x, z)) return i; if (d < bd) { bd = d; best = i; } } return best; };
+  const inside = (x: number, z: number) => cells.findIndex((c) => pointInPoly(c.poly, x, z));
+  let R = 0; for (const c of cells) R = Math.max(R, Math.hypot(c.centroid[0], c.centroid[1]) + c.radius + 150);
+  let bad = 0, badIn = 0, s = 12345;
+  const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296) * 2 - 1;
+  for (let k = 0; k < 20000; k++) { const x = rnd() * R, z = rnd() * R; if (walk(x, z) !== macroCellAt(macro, x, z)) bad++; if (inside(x, z) !== macroCellContaining(macro, x, z)) badIn++; }
+  check(bad === 0, `macroCellAt matches the full walk (${bad} of 20000 differ)`);
+  check(badIn === 0, `macroCellContaining matches the full walk (${badIn} of 20000 differ)`);
+});
+
 section('macro plan and buildings', async () => { for (const [seed, size] of [[1, 0.1], [42, 0.4], [7, 0.7], [10, 0.2]] as const) {
   const t0 = performance.now();
   const profile = makeProfile({ seed, size });

@@ -31,6 +31,7 @@ import type { MapMarker } from '../../ui/map/GameMap';
 import { AFTERMATH } from './rules';
 import { parked } from './park';
 import { pointInPoly, distPointPolyEdge } from '../../core/geom2';
+import { macroCellContaining } from '../../plan/cellIndex';
 import { voice } from '../../ui/voices';
 import { STATIONS } from '../services/Stations';
 
@@ -547,7 +548,7 @@ export class Rescues {
       net.pointAt(e, ne.s, 0, o);
       const ds = Math.hypot(o.x - x, o.z - z);
       if (ds < e.width / 2 + 3) continue;
-      const cell = g.macro.cells.find((c) => Math.abs(c.centroid[0] - x) < c.radius && Math.abs(c.centroid[1] - z) < c.radius && pointInPoly(c.poly, x, z));
+      const ci = macroCellContaining(g.macro, x, z), cell = ci < 0 ? undefined : g.macro.cells[ci];
       const park = cell?.district === 'park' ? 60 : 0;
       const slope = Math.abs(g.terrain.height(x + 4, z) - g.terrain.height(x - 4, z)) + Math.abs(g.terrain.height(x, z + 4) - g.terrain.height(x, z - 4));
       if (slope > 1.6) continue;

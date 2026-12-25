@@ -18,6 +18,7 @@ import type { MacroPlan, District } from '../../plan/types';
 import type { Terrain } from '../../world/terrain';
 import { seaPolygon } from '../../plan/water';
 import { pointInPoly } from '../../core/geom2';
+import { macroCellContaining } from '../../plan/cellIndex';
 import { SKY_STRIDE, MapItem } from '../../stream/protocol';
 import { landmarkParts, partFootprints, solidFootprints } from '../../plan/landmarkParts';
 
@@ -208,14 +209,7 @@ export class MapWorld {
   }
 
   /** Cell containing a point (-1 outside the city). */
-  cellAt(x: number, z: number): number {
-    const b = this.cellBox, cells = this.macro.cells;
-    for (let i = 0; i < cells.length; i++) {
-      if (x < b[i * 4] || x > b[i * 4 + 2] || z < b[i * 4 + 1] || z > b[i * 4 + 3]) continue;
-      if (pointInPoly(cells[i].poly, x, z)) return i;
-    }
-    return -1;
-  }
+  cellAt(x: number, z: number): number { return macroCellContaining(this.macro, x, z); }
 
   /** Is the point inside a building footprint (with margin)? null when the cell's buildings are not known yet. */
   inBuilding(x: number, z: number, margin: number): boolean | null {
@@ -405,6 +399,43 @@ export class MapTiles {
     }
   }
 
+  /** Per cell, what the game layers last drew there (crime band, turf holder, lawless ring). */
+  private cellSig: Int32Array | null = null;
+
+  /**
+   * The game layers changed (crime index, turf, lawless blocks): mark stale only the tiles over
+   * cells that now look different. A full invalidate redrew every tile in view every few seconds
+   * (minimap tile drawing then took its 3 ms budget frame after frame).
+   */
+  refreshCells(): void {
+    const w = this.world, cells = w.macro.cells, n = cells.length, Ly = this.layers;
+    const sig = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const band = Ly.crime && w.crimeIndex && cells[i].district !== 'water' ? crimeBand(w.crimeIndex[i]) + 1 : 0;
+      const holder = Ly.turf && w.turf ? w.turf.holder[i] + 1 : 0;
+      const law = Ly.crime && w.lawless ? w.lawless[i] : 0;
+      sig[i] = band | (law << 4) | (holder << 8);
+    }
+    const old = this.cellSig;
+    this.cellSig = sig;
+    if (!old || old.length !== n) { this.invalidate(); return; }
+    const changed: number[] = [];
+    for (let i = 0; i < n; i++) if (sig[i] !== old[i]) changed.push(i);
+    if (!changed.length) return;
+    const b = w.cellBox;
+    for (const t of this.tiles.values()) {
+      if (t.stale) continue;
+      const ts = this.tileSize(t.L), pad = 40 + 16 * (ts / TILE_PX);
+      const x0 = -w.half + t.tx * ts - pad, z0 = -w.half + t.ty * ts - pad, x1 = x0 + ts + 2 * pad, z1 = z0 + ts + 2 * pad;
+      for (const i of changed) {
+        if (b[i * 4] > x1 || b[i * 4 + 2] < x0 || b[i * 4 + 1] > z1 || b[i * 4 + 3] < z0) continue;
+        t.stale = true;
+        t.part = 0;
+        break;
+      }
+    }
+  }
+
   private tile(L: number, tx: number, ty: number): Tile {
     const key = this.key(L, tx, ty);
     let t = this.tiles.get(key);
@@ -468,6 +499,9 @@ export class MapTiles {
   }
 }
 
+/** Crime layer tint band (0-9) of a block's crime index. */
+function crimeBand(v: number): number { return Math.max(0, Math.min(9, Math.floor((v / 0.75) * 10))); }
+
 /** Tiles at or below this many metres per pixel show per-cell detail (streets, parks, buildings). */
 const DETAIL_MPP = 8;
 
@@ -527,9 +561,8 @@ function drawTile(g: CanvasRenderingContext2D, w: MapWorld, layers: MapLayers, x
   if (layers.crime && w.crimeIndex) {
     const bands = new Map<number, Path2D>();
     for (const i of cellVis) {
-      const v = w.crimeIndex[i];
       if (macro.cells[i].district === 'water') continue;
-      const b = Math.max(0, Math.min(9, Math.floor((v / 0.75) * 10)));
+      const b = crimeBand(w.crimeIndex[i]);
       let p = bands.get(b);
       if (!p) bands.set(b, (p = new Path2D()));
       addPoly(p, macro.cells[i].poly, true);

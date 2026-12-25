@@ -239,7 +239,7 @@ export class CityNews {
     if (this.mapDirty && this.mapT <= 0) {
       this.mapT = MAP_REFRESH;
       this.mapDirty = false;
-      g.map.tiles.invalidate();
+      g.map.tiles.refreshCells();
       this.syncMapHoods();
     }
     // The billboards' cards.

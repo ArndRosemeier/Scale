@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.345 — 2026-12-25
+
+- **Smoother walking near the lawless district.** Working out which block a spot belongs to now takes a quick grid lookup instead of checking every block in the city. Near the lawless district that check ran thousands of times a frame and could cost a whole frame (in a test city it fell from about 35 ms to 1 ms a frame while walking, with exactly the same answers).
+- **The minimap redraws less.** When crime, gang turf or the lawless district change, only the map tiles over the blocks that look different are drawn again, instead of every tile in view.
 ## 0.344 — 2026-12-25
 
 - **The hero looks better up close.** Far less skin shows through the sweater around the collar (a small notch at the neckline is left). Clothes are put on from the skin out, so the sweater hangs over the trousers' waistband instead of the trousers riding up over it (in the game and in the character creator). Eyelashes are thin instead of thick dark clumps, and hair and beards are a little softer at the strand edges (Actors 0.56.4 also stops strand edges turning grey when the hair has no grey).

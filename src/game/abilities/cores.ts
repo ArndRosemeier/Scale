@@ -14,6 +14,7 @@
 import { Rng, deriveSeed } from '../../core/rng';
 import { pointInPoly, polyCentroid, polyBounds, distPointPolyEdge } from '../../core/geom2';
 import type { MacroPlan, District } from '../../plan/types';
+import { macroCellContaining } from '../../plan/cellIndex';
 import type { CellPlan } from '../../plan/cell';
 import type { Shape } from '../../core/clip';
 import type { Terrain } from '../../world/terrain';
@@ -101,16 +102,12 @@ export function planCoreSites(macro: MacroPlan, terrain: Terrain): CoreSite[] {
       site.x = c.centroid[0]; site.z = c.centroid[1];
       site.y = NaN;
     }
-    if (site.cell < 0) site.cell = cellAt(macro, site.x, site.z);
+    if (site.cell < 0) site.cell = macroCellContaining(macro, site.x, site.z);
     sites.push(site);
   }
   return sites;
 }
 
-function cellAt(macro: MacroPlan, x: number, z: number): number {
-  for (const c of macro.cells) if (Math.hypot(c.centroid[0] - x, c.centroid[1] - z) < c.radius + 1 && pointInPoly(c.poly, x, z)) return c.id;
-  return -1;
-}
 
 /** Whether a site needs its cell's plan to be placed. */
 export function needsPlan(s: CoreSite): boolean { return s.kind === 'roof' || s.kind === 'plaza' || s.kind === 'park'; }
