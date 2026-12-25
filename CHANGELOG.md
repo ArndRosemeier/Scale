@@ -4,7 +4,7 @@ Every push raises the version by 0.001. Newest first.
 
 ## 0.344 — 2026-12-25
 
-- **The hero looks right up close.** Skin no longer shows through the sweater's collar in a notch at the neck. Clothes are put on from the skin out, so a sweater hangs over the trousers' waistband instead of the trousers poking out above its hem (in the game and in the character creator). Hair and beards blend softly at the strand edges instead of looking grainy, and the light flecks in them are gone (Actors 0.56.4: strand edges were turned grey even with no grey hair at all).
+- **The hero looks better up close.** Far less skin shows through the sweater around the collar (a small notch at the neckline is left). Clothes are put on from the skin out, so the sweater hangs over the trousers' waistband instead of the trousers riding up over it (in the game and in the character creator). Eyelashes are thin instead of thick dark clumps, and hair and beards are a little softer at the strand edges (Actors 0.56.4 also stops strand edges turning grey when the hair has no grey).
 
 ## 0.343 — 2026-12-25
 
