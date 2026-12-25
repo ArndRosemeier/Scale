@@ -18,7 +18,7 @@ import type { MetaHuman, MetaHumanHairKind, MetaHumanSet, MetaHumanSpec } from '
 import { holdBackdrop } from './backdrop/Backdrop';
 import { normalizeLook, type CharacterLook } from '../avatar/look';
 import { actors } from '../humanoid/actors/service';
-import { createMeta, faceMasculine, fitHeight, genderOf, groom, measuredHeight, metaHumanSet, randomMetaSpec, resolveMetaLook, wardrobeRuntime } from '../humanoid/metahuman/hero';
+import { createMeta, faceMasculine, fitHeight, genderOf, groom, measuredHeight, metaHumanSet, randomMetaSpec, resolveMetaLook, wardrobeRuntime, wearingOrder } from '../humanoid/metahuman/hero';
 import { cityOutfit } from '../humanoid/client/wardrobe';
 import { dressPlan } from '../humanoid/actors/outfit';
 import { WEBGPU, WEBGPU_FORCE_GL } from '../render/gpuMode';
@@ -310,7 +310,7 @@ export class CharacterCreator {
 
   private available(outfit: string[]): string[] {
     const have = new Set(this.studio?.runtime.manifest.meshes.map((m) => m.name) ?? []);
-    return outfit.filter((g) => have.has(g));
+    return wearingOrder(outfit.filter((g) => have.has(g)), this.studio!.catalog);
   }
 
   private async playPose(): Promise<void> {
