@@ -97,6 +97,11 @@ export class HumanoidRig {
 
   private async build() {
     if (HEADLESS) return;
+    // (Callers set the outfit right after `new` (crowd, citizens): let that land first, so the body is
+    // built in its clothes. Built in underwear and dressed after, every passer-by had its shape fitted
+    // and its skin cut under the garments twice, 25-60 ms of main-thread work each time.)
+    await Promise.resolve();
+    if (this.disposed) return;
     let ch: Character;
     try {
       ch = await Character.load(this.app, this.pendingEq, { castShadow: this.opts.castShadow, priority: this.opts.priority, renderer: this.opts.renderer });

@@ -3,7 +3,7 @@
  * traffic, parked cars and wrecks. Wrecks are Rapier rigid bodies.
  */
 import * as THREE from 'three';
-import { VEHICLE_KINDS, vehicleModel, createInstancedVehicleGeometry, createVehicleMaterial, vehicleUniforms, paintColor, type VehicleModel, type VehicleKind } from '../props/vehicles';
+import { VEHICLE_KINDS, vehicleModel, prefetchVehicleModels, createInstancedVehicleGeometry, createVehicleMaterial, vehicleUniforms, paintColor, type VehicleModel, type VehicleKind } from '../props/vehicles';
 import { VState, type Vehicle } from './Traffic';
 import type { Physics } from '../physics/Physics';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -60,6 +60,8 @@ export class VehicleRenderer {
 
   constructor(private physics: Physics) {
     this.mat = createVehicleMaterial(true);
+    // (Every model lofted in a worker meanwhile: a car's first appearance no longer builds it here.)
+    prefetchVehicleModels();
   }
 
   /** One car of the batches' kind for the start-up warm-up (WebGPU: their one shared shader build). */
