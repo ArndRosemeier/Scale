@@ -2,6 +2,9 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.346 — 2026-12-25
+
+- **No more hitch when a new kind of car comes into view.** The first bus, van, police car or tank you saw was built on the spot, which could cost a frame of 10-50 ms each. All car models are now built in the background while the game loads; they look exactly the same.
 ## 0.345 — 2026-12-25
 
 - **Smoother walking near the lawless district.** Working out which block a spot belongs to now takes a quick grid lookup instead of checking every block in the city. Near the lawless district that check ran thousands of times a frame and could cost a whole frame (in a test city it fell from about 35 ms to 1 ms a frame while walking, with exactly the same answers).

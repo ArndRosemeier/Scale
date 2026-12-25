@@ -1885,6 +1885,104 @@ export function vehicleModel(kind: VehicleKind, variant = 0): VehicleModel {
   return m;
 }
 
+// ------------------------------------------------------------------ models built off the main thread
+
+/** A geometry as plain arrays (to and from the model worker). */
+interface PackedGeo {
+  attrs: { name: string; array: Float32Array | Uint16Array | Uint32Array | Int8Array | Uint8Array | Int16Array; itemSize: number; normalized: boolean }[];
+  index: Uint16Array | Uint32Array | null;
+  box: number[] | null;
+  sphere: number[] | null;
+}
+
+/** A vehicle model as plain arrays (`packVehicleModel` / `adoptVehicleModel`). */
+export interface PackedVehicleModel {
+  key: string;
+  m: Omit<VehicleModel, 'body' | 'wheel' | 'turret'> & { turret?: { pivot: [number, number, number]; gunPivot: [number, number, number] } };
+  body: PackedGeo; wheel: PackedGeo; turret: PackedGeo | null; gun: PackedGeo | null;
+}
+
+function packGeo(g: THREE.BufferGeometry): PackedGeo {
+  const attrs = Object.entries(g.attributes).map(([name, a]) => {
+    const b = a as THREE.BufferAttribute;
+    return { name, array: b.array as PackedGeo['attrs'][number]['array'], itemSize: b.itemSize, normalized: b.normalized };
+  });
+  const index = g.index ? (g.index.array as Uint16Array | Uint32Array) : null;
+  const bb = g.boundingBox, bs = g.boundingSphere;
+  return { attrs, index, box: bb ? [...bb.min.toArray(), ...bb.max.toArray()] : null, sphere: bs ? [...bs.center.toArray(), bs.radius] : null };
+}
+
+function unpackGeo(p: PackedGeo): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  for (const a of p.attrs) g.setAttribute(a.name, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized));
+  if (p.index) g.setIndex(new THREE.BufferAttribute(p.index, 1));
+  if (p.box) g.boundingBox = new THREE.Box3(new THREE.Vector3(p.box[0], p.box[1], p.box[2]), new THREE.Vector3(p.box[3], p.box[4], p.box[5]));
+  if (p.sphere) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.sphere[0], p.sphere[1], p.sphere[2]), p.sphere[3]);
+  return g;
+}
+
+/** A model as plain arrays (the worker side; posting copies them: models may share a wheel). */
+export function packVehicleModel(kind: VehicleKind, variant: number): PackedVehicleModel {
+  const v = ((variant | 0) % 4 + 4) % 4, M = vehicleModel(kind, v);
+  const { body, wheel, turret, ...rest } = M;
+  const data: PackedVehicleModel = {
+    key: `${kind}:${v}`,
+    m: { ...rest, turret: turret ? { pivot: turret.pivot, gunPivot: turret.gunPivot } : undefined },
+    body: packGeo(body), wheel: packGeo(wheel),
+    turret: turret ? packGeo(turret.geo) : null, gun: turret ? packGeo(turret.gun) : null,
+  };
+  return data;
+}
+
+/** A packed model back as a model. */
+export function unpackVehicleModel(p: PackedVehicleModel): VehicleModel {
+  const T = p.m.turret;
+  return {
+    ...p.m, body: unpackGeo(p.body), wheel: unpackGeo(p.wheel),
+    turret: T && p.turret && p.gun ? { geo: unpackGeo(p.turret), pivot: T.pivot, gun: unpackGeo(p.gun), gunPivot: T.gunPivot } : undefined,
+  };
+}
+
+/** Take a model the worker built (unless one was built here meanwhile: the same seeded shape). */
+export function adoptVehicleModel(p: PackedVehicleModel): void {
+  if (!modelCache.has(p.key)) modelCache.set(p.key, unpackVehicleModel(p));
+}
+
+/** Is this model built already? */
+export function vehicleModelReady(kind: VehicleKind, variant = 0): boolean {
+  return modelCache.has(`${kind}:${((variant | 0) % 4 + 4) % 4}`);
+}
+
+let prefetching = false;
+
+/**
+ * Build every vehicle model in a worker while the game loads and runs. A model takes 10-50 ms to
+ * loft; built on first sight (a bus turning into view, a tank rolling in), each one hitched a frame.
+ */
+export function prefetchVehicleModels(): void {
+  if (prefetching || typeof Worker === 'undefined') return;
+  prefetching = true;
+  const todo: [VehicleKind, number][] = [];
+  for (const k of VEHICLE_KINDS) for (let v = 0; v < 4; v++) if (!vehicleModelReady(k, v)) todo.push([k, v]);
+  if (!todo.length) return;
+  let w: Worker;
+  try { w = new Worker(new URL('./vehicleModels.worker.ts', import.meta.url), { type: 'module' }); } catch { return; }
+  const next = () => {
+    while (todo.length && vehicleModelReady(...todo[0])) todo.shift();
+    const job = todo.shift();
+    if (!job) { w.terminate(); return; }
+    w.postMessage({ kind: job[0], variant: job[1] });
+  };
+  w.onmessage = (e: MessageEvent) => {
+    const d = e.data as { data?: PackedVehicleModel; error?: string };
+    if (d.data) adoptVehicleModel(d.data);
+    else { console.warn('[vehicle models]', d.error); }
+    next();
+  };
+  w.onerror = () => w.terminate();
+  next();
+}
+
 /**
  * Clone a model geometry for an InstancedMesh: shares all vertex attributes and adds the per-instance
  * attributes `iPaint` (vec3, sRGB) and `iState` (vec4) sized for `count` instances.

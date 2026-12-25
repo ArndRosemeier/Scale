@@ -5122,6 +5122,27 @@ section('shader twins', async () => {
 
 // Car damage: one helper adds it (sim/Traffic dentCar, never lowers it past a cap), and the player's own
 // blows on cars go through Game.hitCar, which books them; no system adds damage by hand.
+section('vehicle models from the worker = built here', async () => {
+  const V = await import('../src/props/vehicles');
+  type Geo = import('three').BufferGeometry;
+  const arr = (g: Geo, n: string) => g.attributes[n].array as ArrayLike<number>;
+  const same = (a: Geo | undefined, b: Geo | undefined) => !a || !b ? a === b
+    : Object.keys(a.attributes).length === Object.keys(b.attributes).length
+      && Object.keys(a.attributes).every((n) => !!b.attributes[n] && a.attributes[n].itemSize === b.attributes[n].itemSize && arr(a, n).length === arr(b, n).length && Array.prototype.every.call(arr(a, n), (x: number, i: number) => x === arr(b, n)[i]))
+      && Array.prototype.every.call(a.index?.array ?? [], (x: number, i: number) => x === b.index?.array[i])
+      && a.boundingBox?.equals(b.boundingBox!) !== false;
+  let bad = 0;
+  for (const [kind, v] of [['sedan', 0], ['bus', 1], ['tank', 0], ['firetruck', 2]] as const) {
+    const ref = V.vehicleModel(kind, v);
+    // (What the worker posts arrives as a structured clone of the packed model.)
+    const got = V.unpackVehicleModel(structuredClone(V.packVehicleModel(kind, v)));
+    const ok = same(ref.body, got.body) && same(ref.wheel, got.wheel) && same(ref.turret?.geo, got.turret?.geo) && same(ref.turret?.gun, got.turret?.gun)
+      && ref.length === got.length && ref.width === got.width && ref.mass === got.mass && JSON.stringify(ref.wheels) === JSON.stringify(got.wheels) && JSON.stringify(ref.driverSeat) === JSON.stringify(got.driverSeat);
+    if (!ok) { bad++; console.log(`    ${kind}:${v} differs`); }
+  }
+  check(bad === 0, `packed vehicle models match the originals (${bad} of 4 differ)`);
+});
+
 section('car damage: one helper', async () => {
   const { dentCar } = await import('../src/sim/Traffic');
   const car = { damage: 0.5 } as unknown as import('../src/sim/Traffic').Vehicle;
