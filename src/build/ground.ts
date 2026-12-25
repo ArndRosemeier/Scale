@@ -157,7 +157,8 @@ export function buildGround(plan: CellPlan, terrain: Terrain, origin: [number, n
   }
   for (const s of plan.sidewalks) drapeShape(mb, s, terrain, CURB_H, oldTown ? GroundLayer.PlazaStone : GroundLayer.Paving);
   for (const s of plan.promenade) drapeShape(mb, s, terrain, CURB_H, GroundLayer.Promenade);
-  for (const s of plan.plazas) drapeShape(mb, s, terrain, CURB_H, GroundLayer.PlazaStone);
+  // (Plazas 5 mm over the pavements: where the two overlap, at one height they flickered.)
+  for (const s of plan.plazas) drapeShape(mb, s, terrain, CURB_H + 0.005, GroundLayer.PlazaStone);
   for (const s of plan.paved) drapeShape(mb, s, terrain, CURB_H, GroundLayer.AsphaltLight);
   for (const s of plan.parks) drapeShape(mb, s, terrain, CURB_H, GroundLayer.Grass);
   for (const s of plan.cemeteries) drapeShape(mb, s, terrain, CURB_H, GroundLayer.Grass);

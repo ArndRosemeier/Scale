@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.343 — 2026-12-25
+
+- **Less flicker in the city.** Where neighbouring houses meet, their cornices, string courses, parapets, plinths and entrance steps no longer lie in one plane and flicker against each other; tower setbacks that came out almost level with the terrace parapet below are skipped; plazas no longer flicker against the pavement around them. Street furniture was checked too and had nothing to fix.
+
 ## 0.342 — 2026-12-25
 
 - **Less flicker on landmarks.** Surfaces that lay exactly on top of each other and flickered against one another are fixed: floors against the outer walls and their foundations on every walk-in landmark (most visible where the ground falls away, and at cathedral and other doorways), the band under the airport terminal's roof, the ledges on the twisted tower and its walk-in storeys, the shafts beside the cathedral's crossing piers, the castle keep's doorway, the top entrance step where a floor reaches over it, and the town hall's door frame.

@@ -290,8 +290,13 @@ export function floorBottom(b: BuildingDesc, f: number): number {
 
 export function buildingTiers(b: BuildingDesc): { fromFloor: number; poly: Poly; grid: SlabGrid }[] {
   const tiers: { fromFloor: number; poly: Poly; grid: SlabGrid }[] = [{ fromFloor: 0, poly: b.poly, grid: slabGrid(b.poly) }];
+  let lastInset = 0;
   for (const [f, inset] of b.setbacks) {
     if (f <= 0 || f >= b.floors) continue;
+    // A setback hardly deeper than the one before is no step at all: its walls stood in the plane
+    // of the terrace parapet below (two random insets can come out nearly equal) and flickered.
+    if (inset < lastInset + 0.5) continue;
+    lastInset = inset;
     const sh = offset([b.poly], -inset, 'miter');
     if (!sh.length) break;
     const q = shapesToPolys(sh).sort((x, y) => Math.abs(polyArea(y)) - Math.abs(polyArea(x)))[0];

@@ -113,7 +113,11 @@ export function buildBuildingShell(mb: MeshBuilder, b: BuildingDesc, elemBase: n
   if (base - low > 0.25) {
     mb.set('aLayer', 13).set('aFacade', 2, 3, 3, 0).set('aElem', L.plinth);
     mb.set('aTint', tint[0] * 0.8, tint[1] * 0.8, tint[2] * 0.8);
-    walls(mb, b.poly, low, base, 0, null, -1);
+    // On the footprint itself, neighbours' plinths (footprints touch and overlap a little) shared
+    // planes and flickered: each plinth sits its own few millimetres back (inwards, so its ends
+    // shrink too and never reach further into a neighbour's).
+    const sh = offset([b.poly], -(0.002 + 0.02 * seedF), 'miter');
+    walls(mb, sh.length ? ensureCCW(sh[0].outer) : b.poly, low, base, 0, null, -1);
     mb.set('aTint', ...tint);
   }
   // ---- entrance steps up to a raised ground floor (same stone, breaks with the plinth)
@@ -125,7 +129,11 @@ export function buildBuildingShell(mb: MeshBuilder, b: BuildingDesc, elemBase: n
     const yaw = Math.atan2(-S.uz, S.ux);
     for (let k = 0; k < S.boxes.length; k += 5) {
       const hy = (S.boxes[k + 4] - S.foot) / 2;
-      mb.box(S.boxes[k], S.foot + hy, S.boxes[k + 1], S.boxes[k + 2], hy, S.boxes[k + 3], yaw, 1 | 2 | 4 | 32);
+      // (Each house's steps a few mm narrower and further out by its own amount, the back kept
+      // against the plinth: neighbours' steps that run into each other had their sides and fronts
+      // in one plane and flickered.)
+      const j = 0.002 + 0.02 * seedF, sy = Math.sin(yaw), cy = Math.cos(yaw);
+      mb.box(S.boxes[k] - sy * j / 2, S.foot + hy, S.boxes[k + 1] - cy * j / 2, S.boxes[k + 2] - j, hy, S.boxes[k + 3] + j / 2, yaw, 1 | 2 | 4 | 32);
     }
     mb.set('aTint', ...tint);
   }
@@ -224,9 +232,16 @@ export function buildBuildingShell(mb: MeshBuilder, b: BuildingDesc, elemBase: n
   if (lod === 0 && CLASSICAL.has(b.style) && b.floors >= 2) {
     mb.set('aLayer', b.style === 'tenement' || b.style === 'rowhouse' ? 4 : b.wall).set('aTint', ...trimTint).set('aFacade', 1, 1, 1, 0);
     mb.set('aElem', L.roof);
-    band(mb, top, topY - 0.05, 0.55, b.style === 'artdeco' ? 0.15 : 0.45);
+    // Bands run past the corners (mitred), into the neighbour's band where houses meet: each
+    // house's bands stand out by its own few millimetres more, so two hardly ever share a plane
+    // (they flickered against each other).
+    const own = 0.004 + 0.03 * seedF;
+    // (Their tops and bottoms sit on this house's own heights, see ownY.)
+    const cy = ownY(topY - 0.05, b);
+    band(mb, top, cy, ownY(cy + 0.55, b) - cy, (b.style === 'artdeco' ? 0.15 : 0.45) + own);
     mb.set('aElem', L.floors[0].slab);
-    if (b.floors > 2) band(mb, b.poly, base + b.groundH - 0.1, 0.3, 0.12);
+    const sy = ownY(base + b.groundH - 0.1, b);
+    if (b.floors > 2) band(mb, b.poly, sy, ownY(sy + 0.3, b) - sy, 0.12 + own);
     mb.set('aTint', ...tint);
   }
 
@@ -296,6 +311,17 @@ function isSideEdge(poly: Poly, i: number, front: number): boolean {
   return Math.abs(f[0] * e[0] + f[1] * e[1]) < 0.5;
 }
 
+/**
+ * The lowest height at or above y (at most 3 cm up) on this building's own millimetre grid:
+ * neighbours (consecutive ids) never put a flat face in one plane, which flickered where
+ * their cornices, string courses and parapet caps meet or overlap. Random jitter alone still
+ * matched now and then; slots 5 mm apart can't.
+ */
+function ownY(y: number, b: BuildingDesc): number {
+  const q = 0.03, off = 0.005 * (((b.id % 6) + 6) % 6);
+  return Math.ceil((y - off) / q - 1e-9) * q + off;
+}
+
 /** Horizontal protruding band around a polygon (cornice / string course). */
 function band(mb: MeshBuilder, poly: Poly, y: number, h: number, out: number): void {
   const sh = offset([poly], out, 'miter', 3);
@@ -338,6 +364,9 @@ function emitFlat(mb: MeshBuilder, flat: number[], tris: number[], y: number, do
 }
 
 function parapet(mb: MeshBuilder, poly: Poly, y: number, h: number, b: BuildingDesc): void {
+  // Neighbours' parapets of one height met (and overlapped) with their caps in one plane and
+  // flickered: the cap goes to this building's own height.
+  h = ownY(y + h, b) - y;
   // A narrow neck can split the inset outline into several pieces.
   const inner = offset([poly], -0.3, 'miter').map((s) => ensureCCW(s.outer));
   if (!inner.length) return;
@@ -350,7 +379,6 @@ function parapet(mb: MeshBuilder, poly: Poly, y: number, h: number, b: BuildingD
     walls(mb, rev, y, y + h, 0, null, -1);
   }
   capRing(mb, poly, inner, y + h);
-  void b;
 }
 
 function roof(mb: MeshBuilder, b: BuildingDesc, top: Poly, y: number, r: Rng, tint: [number, number, number], tiling: RoofTiling | null = null): void {
