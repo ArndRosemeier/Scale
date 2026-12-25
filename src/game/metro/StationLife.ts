@@ -151,7 +151,7 @@ export class StationLife {
         const bi = this.hallAt(c);
         const sk = `${key}:${c.next}`;
         if (bi >= 0 && this.active.has(bi) && !this.stopped.has(sk)) { this.stopped.add(sk); this.doorsOpen(c, bi); }
-      } else if (!c.dwell) for (const s of [`${key}:${c.next - 1}`, `${key}:${c.next + 1}`]) this.stopped.delete(s);
+      } else if (!c.dwell && this.stopped.size) for (const s of [`${key}:${c.next - 1}`, `${key}:${c.next + 1}`]) this.stopped.delete(s);
     }
     for (const q of this.people) this.step(q, dt, cars);
     this.people = this.people.filter((q) => q.a.alive);

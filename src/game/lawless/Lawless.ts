@@ -511,7 +511,7 @@ export class Lawless {
     for (let i = 0; i < m.length; i++) m[i] = G.held(i) ? G.zone.ring[i] + 1 : 0;
     g.map.world.lawless = m;
     g.map.lawlessLabel = G.done ? null : { x: G.zone.x, z: G.zone.z, name: 'Lawless' };
-    g.map.tiles?.invalidate();
+    g.map.tiles?.refreshCells();
   }
 
   // ------------------------------------------------------------------ saves

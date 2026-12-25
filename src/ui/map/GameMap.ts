@@ -163,10 +163,13 @@ export class GameMap {
       if (!pts) continue;
       for (const f of groups) if (f >= 0) borders.push({ pts, box: boxOf(pts), group: f });
     }
-    this.world.turf = { holder: F.holder, colors: F.factions.map((f) => f.palette.map), borders };
+    const colors = F.factions.map((f) => f.palette.map), before = this.world.turf?.colors;
+    this.world.turf = { holder: F.holder, colors, borders };
     const el = this.root.querySelector<HTMLDivElement>('.map-turf');
     if (el) el.innerHTML = F.factions.map((f) => `<div class="map-key" title="Turf of ${esc(f.name)}"><span class="turf" style="border-color:${f.palette.map};background:${f.palette.map}33"></span><b style="color:${f.palette.map}">${esc(f.emblem)}</b> ${esc(f.name)}</div>`).join('');
-    this.tiles.invalidate();
+    // (Same groups and colours: only the tiles over blocks that changed hands are drawn again.)
+    if (before && before.length === colors.length && before.every((c, i) => c === colors[i])) this.tiles.refreshCells();
+    else this.tiles.invalidate();
     this.miniKey = '';
   }
 
