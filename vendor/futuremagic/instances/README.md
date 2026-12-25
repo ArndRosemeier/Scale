@@ -14,7 +14,7 @@ const draws = createInstanceDraws(renderer, [
   ] },
 ], { horizontal: true, shadow: { dir: sunDirection, reach: 60 } });
 
-const data = new Float32Array(n * RECORD);   // per instance: matrix (16, column-major), kind, dither 0..1, 2 spare
+const data = new Float32Array(n * RECORD);   // per instance: matrix (16, column-major), kind, dither 0..1, frame, 1 spare
 draws.set(data, n);                          // when the instances change (new cells streamed in)
 await draws.ready();                         // behind the loading screen: builds the compute shaders
 scene.add(draws.group);
@@ -24,6 +24,42 @@ draws.update(camera);
 
 Materials read the instance matrix from the vertex attributes `iM0..iM3` (its columns), as the
 `@futuremagic/vegetation` materials do. `instancedGeometry` and `batchCap` (one batch on the CPU) live here too.
+
+## Instances in a moving frame
+
+A ship's fittings (blocks, deadeyes, pins, coils, guns) are set once in her own frame and move with her pose.
+Give the frames as matrices (frame to world, the camera's space; not origin-relative) and say in each record
+which frame its matrix is in:
+
+```ts
+const ship = new Matrix4(), gun = new Matrix4();
+const draws = createInstanceDraws(renderer, kinds, { frames: [ship, gun], origin });
+data[o + FRAME] = 1;             // this record's matrix is in frames[0] (the ship); 0 (the default) is the world
+draws.set(data, n);              // once: the fittings never change place in her
+// every frame: move the frames, nothing else
+ship.compose(pos, quat, one);    // her pose from the simulation
+gun.multiplyMatrices(ship, slide); // a frame in a frame: the game multiplies (a gun on its slide, a door on its hinges)
+draws.update(camera);
+```
+
+The GPU path carries each record through its frame in the cull pass (one more matrix product per instance; the
+frames are one uniform, at most a few hundred). The CPU path writes the framed instances again when only the
+frames moved, and chooses their levels again once a frame has gone `step` metres. Frames are rigid (turn and
+move, no scale); their number is fixed when the draws are made. With a floating origin the frames stay in world
+space too: their positions are taken relative to the origin in doubles, so a ship far from zero keeps her
+fittings exact.
+
+Materials that shade in the frame's own space (a ship's light below deck, grain laid along her) give
+`geometryInstancing(material, space)` the frame's inverse as a uniform: `positionLocal` and `normalLocal` are then
+in her frame. Pose the draws' group by the frame (a child of her group), so the mesh takes them back to the world:
+
+```ts
+const toShip = uniform(new Matrix4());
+geometryInstancing(material, toShip);
+shipGroup.add(draws.group);
+// every frame, after her group is posed:
+ship.copy(shipGroup.matrixWorld); toShip.value.copy(ship).invert();
+```
 
 ## The two paths
 
@@ -47,5 +83,21 @@ out of view, and changes levels every frame instead of every `step` metres.
   materials; do not use it for blended ones that need sorting.
 - **Counts:** `counts()` reads the drawn counts back (GPU path); for checks and HUDs, not every frame.
 - **Check:** `npm i --no-save playwright` once, then `npm run test:gpu:instances`: the GPU counts must equal
-  the rules in `select.ts`, the image must equal the CPU path's, with no WebGPU errors; it also times the cull
-  of 100k instances.
+  the rules in `select.ts`, the image must equal the CPU path's, with no WebGPU errors, also for two ships far
+  from zero whose fittings are in their own moving frames; it also times the cull of 100k instances.
+
+## Cells of placements round the camera
+
+`CameraCells` keeps square cells of placements (trees, rocks) round the camera: the missing ones are asked for
+as it moves (`askAround`), those far behind forgotten, and those a change of the land touches placed anew
+(`placeAnew`; the old placements stay until the new ones are back). How a cell is placed is the game's: on a
+worker, or at once.
+
+```ts
+const cells = new CameraCells(64, 6, (x0, z0, side) => placeOn(x0, z0, side), { placed: () => { dirty = true; } });
+cells.askAround(camera.position.x, camera.position.z);    // every frame
+for (const c of cells.cells.values()) if (c.data) { /* c.data: the game's records */ }
+```
+
+`@futuremagic/vegetation/flora` (`FloraDraws`) draws trees and shrubs through these draws: a vegetation model per
+kind, full model up close, far hull beyond, the hulls thinning out where the ground's woods take over.

@@ -17,7 +17,7 @@
  * furniture material reads them there (see `packInto`, render/webgpu/furniture.ts).
  */
 import * as THREE from 'three';
-import { createInstanceDraws, gpuInstancesSupported, RECORD, KIND, DITHER, type DrawKind, type InstanceDraws } from '@futuremagic/instances';
+import { createInstanceDraws, gpuInstancesSupported, RECORD, KIND, DITHER, FRAME, type DrawKind, type InstanceDraws } from '@futuremagic/instances';
 
 /** What is drawn of a prop. */
 export interface DrawnProp {
@@ -150,6 +150,7 @@ export class PropDraws {
       if (kind.packed) packInto(r, o, p.color, !!p.dark, 0);
       r[o + KIND] = kind.k;
       r[o + DITHER] = 0.5;
+      r[o + FRAME] = 0; // the world, not a moving frame
       kind.count++;
       total++;
     }

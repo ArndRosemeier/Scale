@@ -5,14 +5,67 @@
  * frames in the pose atlas, its matrix, tint and palette row (tables.ts, mesh.ts). Every mesh carries the same
  * attributes, so three builds this material's code once, plus once for the shadow pass.
  *
- * Clear coat and sheen are always on (their amounts come from the table, 0 for most looks), so they never fork it.
+ * Clear coat, sheen and translucency are always on (their amounts come from the table, 0 for most looks), so they
+ * never fork it.
  */
-import { attribute, Break, cos, dot, exp2, float, floor, Fn, fract, If, int, ivec2, Loop, mat3, mat4, max, mix, mod, normalLocal, normalWorld, positionLocal, round, screenCoordinate, select, sin, texture, textureLoad, time, transformNormal, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
-import { MeshPhysicalNodeMaterial } from 'three/webgpu';
+import {
+  abs, attribute, Break, clamp, cos, cross, dFdx, dFdy, diffuseColor, dot, exp2, float, floor, Fn, fract, If, int, ivec2, length, log2, Loop, mat3, mat4, max, mix, mod,
+  mx_noise_float, normalize, normalLocal, normalView, normalWorld, positionLocal, positionView, positionViewDirection, pow, round, screenCoordinate, select, sin, smoothstep,
+  step, texture, textureLoad, time, transformNormal, varyingProperty, vec2, vec3, vec4,
+} from 'three/tsl';
+import { MeshPhysicalNodeMaterial, type Node } from 'three/webgpu';
 import { OP, PATTERNS, type Op } from './looks';
 import { patternMask } from './patterns';
 import { ATLAS_ROWS, PALETTE_TEXELS } from './tables';
 import type { Surface } from './surface';
+
+/**
+ * How a swaying vertex moves in the wind (TSL): `where` is the thing's foot in the world (its phase: neighbours sway
+ * apart), `dir` the wind turned into the thing's own space, `p` the point and `n` its normal times the look's flutter
+ * (both in the thing's space), `w` its weight (the look's sway times the vertex's: 0 at a trunk's foot, 1 at a twig's
+ * tip). Returns the swayed point; a weight of 0 must leave it where it is.
+ */
+export type Wind = (where: Node, dir: Node, p: Node, n: Node, w: Node) => Node;
+
+/** The default wind: a breeze sideways, growing with the height over the thing's origin. */
+export const breeze: Wind = (where, _dir, p, _n, w) => {
+  const phase = where.x.mul(0.37).add(where.z.mul(0.23)), bend = max(p.y, 0).mul(w).mul(0.04);
+  return p.add(vec3(sin(time.mul(1.3).add(phase)), 0, cos(time.mul(0.9).add(phase.mul(1.3))).mul(0.7)).mul(bend));
+};
+
+/**
+ * Where two ranges meet (iRange, mesh.ts `writeRange`), the nearer level gives way to the farther over the last
+ * RANGE_FADE share of the distance to the edge: nearer than DITHER_REACH pixel by pixel (a dithered crossfade, the
+ * two levels of one thing exactly complementary), farther whole things one by one (thinned, each by its own hash), as
+ * a wood far off thins out.
+ */
+export const RANGE_FADE = { dithered: 0.08, thinned: 0.3 } as const;
+export const DITHER_REACH = 150;
+
+/** How far into its crossover an instance `d` metres from the eye is at a range's `edge`: 0 before it, 1 past it. */
+function crossed(edge, d) {
+  const band = mix(float(RANGE_FADE.thinned), float(RANGE_FADE.dithered), step(edge, float(DITHER_REACH - 1e-3))).mul(edge);
+  return clamp(d.sub(edge).add(band).div(max(band, 1e-3)), 0, 1);
+}
+
+/**
+ * Whether the range (near, far) hides a thing `d` metres off, by `hash` (0..1): at its near edge it shows where the
+ * hash is under how far it has crossed, at its far edge where it is not (two ranges that meet are complementary).
+ * Only the edges `within` picks (1: nearer than DITHER_REACH, 0: farther); 1 hides.
+ */
+function hidden(range, d, hash, within: 0 | 1) {
+  const pick = (edge) => (within ? step(1e-3, edge).mul(step(edge, float(DITHER_REACH - 1e-3))) : step(float(DITHER_REACH), edge));
+  const nearHides = pick(range.x).mul(step(crossed(range.x, d), hash));
+  const farHides = pick(range.y).mul(float(1).sub(step(crossed(range.y, d), hash)));
+  return max(nearHides, farHides);
+}
+
+/** A hash of a point's x and z, 0..1 (an instance's own, from where it stands). */
+function hash2(p) {
+  const q = fract(p.mul(vec2(0.1031, 0.103))).toVar();
+  q.addAssign(dot(q, q.yx.add(33.33)));
+  return fract(q.x.add(q.y).mul(q.x));
+}
 
 /** Builds the surface material over a surface's tables. */
 export function surfaceMaterial(s: Surface): MeshPhysicalNodeMaterial {
@@ -28,6 +81,8 @@ export function surfaceMaterial(s: Surface): MeshPhysicalNodeMaterial {
 
   // The object point every pattern reads: skinned but not yet placed, so a pattern stays on its thing as it moves.
   const point = varyingProperty('vec3', 'surfacePoint');
+  // The instance's distance from the eye, and its hash.
+  const far = varyingProperty('vec2', 'surfaceFar');
   /** Row r (0..2) of bone j's matrix in atlas frame f. */
   const boneRow = (f, j, r: number) => atlas.load(ivec2(j.mul(3).add(r), mod(f, ATLAS_ROWS))).depth(f.div(ATLAS_ROWS));
 
@@ -61,14 +116,22 @@ export function surfaceMaterial(s: Surface): MeshPhysicalNodeMaterial {
     const p = vec4(positionLocal, 1), n = vec4(normalLocal, 0);
     const local = vec3(dot(r0, p), dot(r1, p), dot(r2, p)).mul(select(shown, float(1), float(0))).toVar();
     point.assign(local);
-    // The wind (the look's sway times the vertex's weight: 0 at a trunk's foot, 1 at a twig's tip): sideways, growing
-    // with the height over the thing's origin, its phase from where the thing stands so no two sway together.
-    const sway = lookAt(int(2)).w.mul(look.y);
-    const at = attribute('iM3', 'vec4'), phase = at.x.mul(0.37).add(at.z.mul(0.23)), bend = max(local.y, 0).mul(sway).mul(0.04);
-    local.addAssign(vec3(sin(time.mul(1.3).add(phase)), 0, cos(time.mul(0.9).add(phase.mul(1.3))).mul(0.7)).mul(bend));
-    const I = mat4(attribute('iM0', 'vec4'), attribute('iM1', 'vec4'), attribute('iM2', 'vec4'), at).toVar();
+    // The wind (Surface `wind`): the look's sway times the vertex's weight (0 at a trunk's foot, 1 at a twig's tip),
+    // along the wind turned into the thing's own space, its phase from where it stands; cards flutter about their
+    // normals as much as the look says. A look that does not sway stays put.
+    const c0 = attribute('iM0', 'vec4'), c1 = attribute('iM1', 'vec4'), c2 = attribute('iM2', 'vec4'), at = attribute('iM3', 'vec4');
+    const sway = lookAt(int(2)).w.mul(look.y), flutter = lookAt(int(3)).w;
+    const toward = vec3(s.windDir.x, s.windDir.y, s.windDir.z), scale = max(length(c0.xyz), 1e-3);
+    const dir = vec3(dot(c0.xyz, toward), dot(c1.xyz, toward), dot(c2.xyz, toward)).div(scale);
+    local.assign(s.wind(at.xyz, dir, local, normalLocal.mul(flutter), sway));
+    const I = mat4(c0, c1, c2, at).toVar();
     normalLocal.assign(transformNormal(vec3(dot(r0, n), dot(r1, n), dot(r2, n)), mat3(I)));
-    return I.mul(vec4(local, 1)).xyz;
+    // Its range: hidden whole where a far edge thins it out (collapsed: its triangles draw nothing; the dithered
+    // edges are the fragment's).
+    const d = length(at.xyz.sub(s.eye)), hash = hash2(at.xz);
+    far.assign(vec2(d, hash));
+    const gone = hidden(attribute('iRange', 'vec2'), d, hash, 0);
+    return I.mul(vec4(mix(local, vec3(0), gone), 1)).xyz;
   })();
 
   // The fragment: the colour (the vertex's own, or its instance's palette colour by its slot), the look's row, then
@@ -111,11 +174,47 @@ export function surfaceMaterial(s: Surface): MeshPhysicalNodeMaterial {
   m.sheenNode = vec3(t1.z);
   m.sheenRoughnessNode = float(0.6);
   m.emissiveNode = t2.rgb;
-  // Cuts: where the picture's alpha is below the look's cut (0: nothing is cut), where the vertex's keep is below 0
-  // (a hem), and the share the instance's opacity hides, by a steady screen-space dither (interleaved gradient noise:
-  // a half-faded thing is every other pixel, not a flicker), so nothing is sorted.
+  // Cuts: where the alpha is below the look's cut (0: nothing is cut), where the vertex's keep is below 0 (a hem),
+  // the share the instance's opacity hides and its range's dithered edges, by a steady screen-space dither
+  // (interleaved gradient noise: a half-faded thing is every other pixel, not a flicker), so nothing is sorted.
   const opacity = attribute('iPoseB', 'vec4').w;
   const dither = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
-  m.maskNode = mix(float(1), pic.a, fromPic).greaterThanEqual(t1.w).and(own.a.greaterThanEqual(0)).and(dither.lessThan(opacity));
+  m.maskNode = Fn(() => {
+    // Derivatives first, outside every branch (WGSL allows them only in uniform control flow).
+    const texels = attribute('uv', 'vec2').mul(t3.y).mul(s.albedo.size), gx = dFdx(texels), gy = dFdy(texels);
+    const lod = max(log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-8)).mul(0.5), 0);
+    // A card's picture: its alpha kept up in the smaller mips (thin leaves would vanish far off), lowered where the
+    // card is seen edge-on (it would read as a streak).
+    const card = clamp(pic.a.mul(lod.mul(0.32).add(1)), 0, 1).toVar();
+    const flat = normalize(cross(dFdx(positionView), dFdy(positionView)));
+    const edgeOn = smoothstep(0.04, 0.32, abs(dot(flat, normalize(positionView)))).mul(0.55).add(0.45).toVar();
+    // Read before the branch: a node first read inside one is declared there, and the lighting reads these after.
+    const facing = abs(dot(normalView, positionViewDirection)).toVar(), seed = point.add(attribute('iM3', 'vec4').xyz.mul(0.37)).toVar();
+    const alpha = float(1).toVar();
+    If(t1.w.greaterThan(0), () => {
+      If(fromPic.greaterThan(0.5), () => { alpha.assign(card.mul(edgeOn)); }).Else(() => {
+        // No picture: a ragged rim where the surface turns edge-on, broken by noise (each thing's own).
+        const edge = float(1).sub(facing);
+        alpha.assign(clamp(mx_noise_float(seed.mul(2.2)).mul(0.5).add(1.12).sub(edge.mul(edge).mul(1.25)), 0, 1));
+      });
+    });
+    const gone = hidden(attribute('iRange', 'vec2'), far.x, dither, 1);
+    return alpha.greaterThanEqual(t1.w).and(own.a.greaterThanEqual(0)).and(dither.lessThan(opacity)).and(gone.lessThan(0.5));
+  })();
+
+  // Light through it (the look's translucency): seen against the sun, and wrapped round its back, as
+  // @futuremagic/vegetation lights its leaves.
+  const physical = m.setupLightingModel;
+  m.setupLightingModel = function (builder) {
+    const model = physical.call(this, builder), direct = model.direct.bind(model);
+    model.direct = (data, b) => {
+      direct(data, b);
+      const { lightDirection, lightColor, reflectedLight } = data;
+      const against = pow(clamp(dot(positionViewDirection, lightDirection.negate()), 0, 1), 6);
+      const wrap = clamp(float(0.5).sub(dot(normalView, lightDirection).mul(0.5)), 0, 1);
+      reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(against.mul(0.8).add(wrap.mul(0.18))).mul(t3.z));
+    };
+    return model;
+  };
   return m;
 }

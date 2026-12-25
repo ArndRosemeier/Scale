@@ -5742,7 +5742,9 @@ section('prop draws: colour and state in the matrix', async () => {
   // matrix columns as they are (their fourth entries carry colour and state), and the lists in
   // use are found by a method it replaces. A new version that changes either must be looked at.
   const gpu = readFileSync(new URL('../vendor/futuremagic/instances/src/gpu.ts', import.meta.url), 'utf8');
-  check(/const c0 = input\.element\(b\)\.toVar\(\)/.test(gpu) && gpu.includes('out.element(o).assign(c0)'), 'vendored instances: the cull copies the matrix columns as given');
+  // Since moving frames, every record goes through its frame's matrix; PropDraws writes frame 0 (the
+  // world), whose matrix is the identity, which leaves the columns' fourth entries exact.
+  check(/const c0 = carry\(input\.element\(b\)\)\.toVar\(\)/.test(gpu) && gpu.includes('out.element(o).assign(c0)') && gpu.includes('select(fk.lessThanEqual(uint(nFrames)), fk, uint(0))'), 'vendored instances: the cull copies the matrix columns as given (frame 0 = identity)');
   check(gpu.includes('private skipEmpty(') && gpu.includes('this.skipEmpty(') && gpu.includes('private readonly draws: Draw[]'), 'vendored instances: the lists in use are found where PropDraws replaces it');
 });
 
