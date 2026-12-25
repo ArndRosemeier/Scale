@@ -8,6 +8,7 @@ import { GpuInstanceDraws, gpuInstancesSupported } from './gpu';
 import type { DrawKind, DrawOptions, InstanceDraws } from './types';
 
 export * from './select';
+export * from './cells';
 export * from './geometry';
 export * from './types';
 export { CpuInstanceDraws } from './cpu';

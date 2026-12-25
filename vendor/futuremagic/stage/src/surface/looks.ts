@@ -2,9 +2,10 @@
  * Looks as data: every solid thing is drawn by one shader, the surface (material.ts), and what it looks like is a row of numbers in the look table, a data texture the shader reads by
  * the look's number. A new look is a new row, never a new shader.
  *
- * A row: colour, roughness, metal, clear coat, sheen, emissive, wind sway, an alpha cut, a layer of the albedo array and up to
- * PATTERNS pattern layers (an opcode and its numbers: what AssetGenerator's specs call `pattern`), which the shader
- * runs in a loop.
+ * A row: colour, roughness, metal, clear coat, sheen, emissive, wind sway, an alpha cut, a layer of the albedo array,
+ * translucency, flutter and up to PATTERNS pattern layers (an opcode and its numbers: what AssetGenerator's specs call
+ * `pattern`), which the shader runs in a loop. Texels: 0 colour and roughness; 1 metal, clear coat, sheen, alpha cut;
+ * 2 emissive and sway; 3 albedo layer, its repeat, translucency, flutter; then two per pattern layer.
  */
 import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three/webgpu';
 
@@ -47,15 +48,24 @@ export interface Look {
   readonly emissive?: string;
   /**
    * How much the wind sways it (0: still), times each vertex's own weight (mesh.ts `sway`: 0 at a trunk's foot, 1 at a
-   * twig's tip): the surface moves a swaying vertex sideways, more the higher it is over its thing's origin, in a
-   * breeze that differs from thing to thing.
+   * twig's tip): the surface sways it in the wind (`SurfaceOptions.wind`; by default sideways, more the higher it is
+   * over its thing's origin), in a breeze that differs from thing to thing.
    */
   readonly sway?: number;
-  /** Fragments with the albedo layer's alpha below this are cut away (leaves, hair cards); 0: never. */
+  /**
+   * Fragments with the albedo layer's alpha below this are cut away (leaves, hair cards); 0: never. A picture's alpha
+   * is kept up in its smaller mips (thin leaves would vanish far off) and lowered where a card is seen edge-on (it
+   * would read as a streak). A look with no picture and an alpha cut has a ragged rim instead: its alpha falls where
+   * the surface turns edge-on, broken by noise (a crown far off, drawn as one hull, ends in a fringe of leaves).
+   */
   readonly alphaCut?: number;
-  /** The layer of the albedo array (textures.ts) this look reads, and how often it repeats per uv unit. */
+  /** The layer of the albedo array (tables.ts) this look reads, and how often it repeats per uv unit. */
   readonly albedo?: number;
   readonly uvScale?: number;
+  /** Light through it, seen against the sun and wrapped round its back (leaves 0.85, needles 0.35); 0: none. */
+  readonly translucency?: number;
+  /** How much its cards flutter about their normals in the wind, on top of its sway (leaves: 1). */
+  readonly flutter?: number;
   readonly patterns?: readonly Pattern[];
 }
 
@@ -109,7 +119,7 @@ export class LookTable {
     put(0, [...srgbToLinear(l.color), l.roughness]);
     put(1, [l.metal ?? 0, l.clearcoat ?? 0, l.sheen ?? 0, l.alphaCut ?? 0]);
     put(2, [...srgbToLinear(l.emissive ?? '#000000'), l.sway ?? 0]);
-    put(3, [l.albedo ?? -1, l.uvScale ?? 1, 0, 0]);
+    put(3, [l.albedo ?? -1, l.uvScale ?? 1, l.translucency ?? 0, l.flutter ?? 0]);
     (l.patterns ?? []).forEach((p, k) => {
       put(4 + 2 * k, [OP[p.op], p.scale, p.strength, p.rough ?? -1]);
       put(5 + 2 * k, [...srgbToLinear(p.color), 0]);

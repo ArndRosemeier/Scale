@@ -195,6 +195,16 @@ export function writeScaled(d: Float32Array, i: number, x: number, z: number, s:
 }
 
 /**
+ * Instance `i`'s range: drawn from `near` to `far` metres from the eye (`Surface.eye`). A thing drawn in levels (a
+ * tree in full near the eye, as a hull beyond) gives its levels ranges that meet: they cross over there (material.ts
+ * `RANGE_FADE`).
+ */
+export function writeRange(d: Float32Array, i: number, near: number, far: number): void {
+  const o = i * INSTANCE_STRIDE + AT.range;
+  d[o] = near; d[o + 1] = far;
+}
+
+/**
  * Instance `i`'s poses: pose A is frames `a0` and `a1` of the pose atlas with `aShare` of the second, pose B (fading
  * out, weight `bWeight`) frames `b0` and `b1` with `bShare`.
  */

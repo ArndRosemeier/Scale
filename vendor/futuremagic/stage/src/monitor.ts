@@ -16,7 +16,7 @@ export interface Repeat { what: string; times: number; after: number; ms: number
 
 /** A hash of shader code (FNV-1a, 32 bit): equal code, equal hash. */
 export function codeHash(...parts: (string | null | undefined)[]): number {
-  let h = 0x811c9dc5;
+  let h = 0x811c9dc5; // seam-ok: the stage depends on no other package
   for (const part of parts) {
     if (!part) continue;
     for (let i = 0; i < part.length; i++) { h ^= part.charCodeAt(i); h = Math.imul(h, 0x01000193); }

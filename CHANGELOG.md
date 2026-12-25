@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.341 — 2026-12-25
+
+- **Latest character and city libraries.** People now come from Actors 0.56.3: a download that fails while a person's clothes, body or face pictures load is tried again instead of leaving that person unfinished for the rest of the session. The shared city libraries (instancing, look, surface) are on their newest version; trees and street furniture look and cull the same as before.
+
 ## 0.340 — 2026-12-16
 
 - **Your hero is ready sooner on a fresh start.** The hero is built from the first moment of loading and its shaders are prepared while the city is made, instead of after it.

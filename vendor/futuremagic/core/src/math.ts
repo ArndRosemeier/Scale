@@ -22,9 +22,13 @@ export function remap(v: number, a0: number, a1: number, b0: number, b1: number)
   return lerp(b0, b1, invLerp(a0, a1, v));
 }
 
-export function smoothstep(e0: number, e1: number, x: number): number {
-  const t = saturate((x - e0) / (e1 - e0));
+/** The smooth S over `t` in 0..1 (what `smoothstep` runs between its edges). */
+export function ease(t: number): number {
   return t * t * (3 - 2 * t);
+}
+
+export function smoothstep(e0: number, e1: number, x: number): number {
+  return ease(saturate((x - e0) / (e1 - e0)));
 }
 
 export function smootherstep(e0: number, e1: number, x: number): number {
@@ -94,7 +98,7 @@ export function v3add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 }
 
-export function v3sub(a: Vec3, b: Vec3): Vec3 {
+export function v3sub(a: ArrayLike<number>, b: ArrayLike<number>): Vec3 {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
 
@@ -107,11 +111,11 @@ export function v3madd(a: Vec3, b: Vec3, k: number): Vec3 {
   return [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 }
 
-export function v3dot(a: Vec3, b: Vec3): number {
+export function v3dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-export function v3cross(a: Vec3, b: Vec3): Vec3 {
+export function v3cross(a: ArrayLike<number>, b: ArrayLike<number>): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
