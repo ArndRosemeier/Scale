@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.342 — 2026-12-25
+
+- **Less flicker on landmarks.** Surfaces that lay exactly on top of each other and flickered against one another are fixed: floors against the outer walls and their foundations on every walk-in landmark (most visible where the ground falls away, and at cathedral and other doorways), the band under the airport terminal's roof, the ledges on the twisted tower and its walk-in storeys, the shafts beside the cathedral's crossing piers, the castle keep's doorway, the top entrance step where a floor reaches over it, and the town hall's door frame.
+
 ## 0.341 — 2026-12-25
 
 - **Latest character and city libraries.** People now come from Actors 0.56.3: a download that fails while a person's clothes, body or face pictures load is tried again instead of leaving that person unfinished for the rest of the session. The shared city libraries (instancing, look, surface) are on their newest version; trees and street furniture look and cull the same as before.

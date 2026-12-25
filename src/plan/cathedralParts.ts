@@ -186,6 +186,7 @@ export function cathedral(k: Kit, lm: Landmark, r0: Rng): void {
   // ------------------------------------------------------------ the shell
 
   // Floors (with foundations: the ground may fall away) and the map's and the planner's outline.
+  // (Kit.box lets a floor reach 1 cm past the walls' outer faces.)
   const floor = (u: number, v: number, hu: number, hv: number) => k.box(u, v, hu, hv, B - 0.3, B, C.floorA, { foot: true, map: 0 });
   const outline = (p: LmPart) => { p.hidden = true; p.footprint = true; };
   floor(0, (front + back) / 2, nw, L / 2);
@@ -258,7 +259,8 @@ export function cathedral(k: Kit, lm: Landmark, r0: Rng): void {
       if (v0 === segs[0][0]) k.perch(s * (ao + 0.75), v0, Ha + 0.6, s * 0.8, -0.6);
       for (const v of vs) {
         k.box(s * (ao + 0.7), v, 0.7, 0.9, B, Ha + 0.6, plain, { detail: true, solid: false });
-        k.box(s * (nw - T - 0.15), v, 0.15, 0.3, apex, Sn, rib, D); // (shaft up to the vault)
+        // (Shaft up to the vault; none where a crossing pier stands, whose faces it would share.)
+        if (Math.abs(Math.abs(v - tv) - tdep) > 0.5) k.box(s * (nw - T - 0.15), v, 0.15, 0.3, apex, Sn, rib, D);
       }
     }
   }

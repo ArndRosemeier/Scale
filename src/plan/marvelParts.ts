@@ -407,8 +407,8 @@ function twist(k: Kit, lm: Landmark, r: Rng, L: Look): void {
   for (let i = m; i < n; i++) {
     const s = sz(i), y = B + i * dh;
     k.box(0, 0, P.side * s, P.side * s * P.aspect, y, y + dh, wall, { rot: tw(i), foot: i === 0 ? true : undefined, top: L.roof });
-    // Floor plate lips every other block (near only).
-    if (i % 2 === 1) k.box(0, 0, P.side * s + 0.6, P.side * s * P.aspect + 0.6, y + dh - 0.4, y + dh, L.hullPlain, { rot: tw(i), detail: true, solid: false });
+    // Floor plate lips every other block (near only), 1 cm under the block's roof (level with it they fought).
+    if (i % 2 === 1) k.box(0, 0, P.side * s + 0.6, P.side * s * P.aspect + 0.6, y + dh - 0.41, y + dh - 0.01, L.hullPlain, { rot: tw(i), detail: true, solid: false });
   }
   const tw1 = P.twist, s1 = P.taper;
   if (r.chance(0.5)) k.pyramid(0, 0, P.side * s1, P.side * s1 * P.aspect, B + H, B + H + P.side * s1 * r.range(1.5, 3), 0, L.accent, { rot: tw1 });
