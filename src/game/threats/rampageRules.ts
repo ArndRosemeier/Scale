@@ -18,7 +18,7 @@
  *    walking away — the army rings it, follows it, and wears a passive one down in a bounded time.
  */
 import { Rng } from '../../core/rng';
-import { ARMY, FORCE, levelSquads, regroup, stepForces, type ForceKind, type MonsterView, type PathView, type Squad, type ZoneView } from '../response/forces/BattleModel';
+import { FORCE, levelSquads, regroup, stepForces, type ForceKind, type MonsterView, type PathView, type Squad, type ZoneView } from '../response/forces/BattleModel';
 
 export const RAMPAGE = {
   /** A giant: the player at least this tall (m; THREATS_PLAN size tier T2 and up): the whole ladder. */

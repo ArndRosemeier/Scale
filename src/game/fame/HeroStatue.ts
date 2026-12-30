@@ -40,7 +40,6 @@ export class HeroStatue {
   private bronzed = false;
   private sprayed: THREE.Mesh | null = null;
   private readonly key: string;
-  private devDone = false;
   /** Unveiled / pulled down here and now (Fame: the crowd). */
   onSignal: ((s: StatueSignal) => void) | null = null;
 

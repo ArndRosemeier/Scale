@@ -15,7 +15,6 @@ import type { WorldIndex } from '../world/WorldIndex';
 import type { Input } from '../game/Input';
 import type { MoveState, PowerAnim } from '../shared/types';
 import { clamp, lerp, damp } from '../core/math';
-import type { HumanoidAppearance } from '../humanoid/types';
 import type { Collision, ObstacleProvider } from '../world/Collision';
 import { ImportedAvatar, type LoadedModel } from '../avatar/ImportedAvatar';
 import { lookFromAppearance, type CharacterLook } from '../avatar/look';
@@ -59,7 +58,6 @@ export class Player {
   /** Animation clock (runs at 1/√k). */
   private animTime = 0;
   private rigBaseHeight = 1.75;
-  private lastPhase = 0;
   private stepPhase = 0;
   private bank = 0;
   private bodyPitch = 0;
@@ -708,29 +706,4 @@ export class Player {
     if (this.flightBlend > 0.5) return out.set(this.pos.x, this.pos.y + h * 0.55, this.pos.z);
     return out.set(this.pos.x, this.pos.y + h * 0.82, this.pos.z);
   }
-}
-
-/** Push a circle (x,z,r) out of a polygon; returns [x, z, nx, nz] or null. */
-export function pushOutOfPoly(poly: number[], x: number, z: number, r: number): [number, number, number, number] | null {
-  const n = poly.length >> 1;
-  let inside = false;
-  let best = Infinity, bx = 0, bz = 0;
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const ax = poly[j * 2], az = poly[j * 2 + 1], cx = poly[i * 2], cz = poly[i * 2 + 1];
-    if ((az > z) !== (cz > z) && x < ((cx - ax) * (z - az)) / (cz - az) + ax) inside = !inside;
-    const dx = cx - ax, dz = cz - az;
-    const l2 = dx * dx + dz * dz;
-    let t = l2 > 0 ? ((x - ax) * dx + (z - az) * dz) / l2 : 0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const qx = ax + dx * t, qz = az + dz * t;
-    const d = (qx - x) * (qx - x) + (qz - z) * (qz - z);
-    if (d < best) { best = d; bx = qx; bz = qz; }
-  }
-  const d = Math.sqrt(best);
-  if (!inside && d >= r) return null;
-  let nx = x - bx, nz = z - bz;
-  const l = Math.hypot(nx, nz) || 1;
-  nx /= l; nz /= l;
-  if (inside) { nx = -nx; nz = -nz; }
-  return [bx + nx * r, bz + nz * r, nx, nz];
 }

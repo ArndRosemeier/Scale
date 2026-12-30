@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { SlimeBatch } from '../slimeLook';
 import type { DeepField } from './field';
-import type { DeepPlan, NavNode } from './plan';
+import type { DeepPlan } from './plan';
 import { LUMEN_COL, MURK_COL } from './mesher';
 import type { DamageResult, DamageSource, ThreatActor, ThreatZone } from '../../game/threats/ThreatEvent';
 import { dealtBy } from '../../shared/status';

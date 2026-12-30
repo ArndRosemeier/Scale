@@ -132,7 +132,6 @@ export class Roc implements ThreatEvent, ThreatActor {
   private usedPerch = new Set<BuildingRef>();
   private prey: Vehicle | null = null;
   private air: AirTarget | null = null;
-  private aim = new THREE.Vector3();
   private carryDir = 0;
   private cool = { screech: 3, gust: 4, peck: 2, swoop: 20 };
   private screechT = 0;
@@ -774,7 +773,7 @@ export class Roc implements ThreatEvent, ThreatActor {
   // ---------------------------------------------------------------- what it does to things
 
   private screech(dt: number): void {
-    const R = this.rig, g = this.g;
+    const R = this.rig;
     if (this.defeated) { R.eyes += (0 - R.eyes) * Math.min(1, dt * 2); return; }
     if (this.screechT > 0) {
       this.screechT -= dt;

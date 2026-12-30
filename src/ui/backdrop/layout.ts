@@ -20,8 +20,6 @@ export const LIGHT_FLOATS = 8;
 /** Light kinds, as the light shader reads them. */
 export const enum LightKind { Car = 0, Beacon = 1, Plane = 2, Hero = 3 }
 
-/** Building styles, as the building shader reads them (the last one is a park). */
-export const STYLES = 7;
 const PARK = 6;
 
 export interface Skyline {

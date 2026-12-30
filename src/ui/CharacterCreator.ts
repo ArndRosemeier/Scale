@@ -116,8 +116,6 @@ export class CharacterCreator {
   private tabs: HTMLDivElement;
   private studio: Studio | null = null;
   private mh: MetaHuman | null = null;
-  /** The look as edited (spec, outfit, colours). */
-  private spec: MetaHumanSpec = {};
   private outfit: string[] = [];
   private colors: Record<string, string> = {};
   private initial: { spec: MetaHumanSpec; outfit: string[]; colors: Record<string, string> } | null = null;
@@ -297,7 +295,6 @@ export class CharacterCreator {
       await mh.wear(s.runtime, this.available(outfit));
       this.mh?.dispose();
       this.mh = mh;
-      this.spec = mh.spec;
       this.outfit = outfit;
       this.colors = colors;
       s.stage.scene.add(mh.object);
@@ -422,7 +419,6 @@ export class CharacterCreator {
             mh.setBody({ [name]: v });
             fitHeight(mh, keep);
           }
-          this.spec = mh.spec;
           this.frameBody();
         }));
       }
@@ -435,7 +431,6 @@ export class CharacterCreator {
         groups.set(sl.group, d);
         slider(d, sl.label, -1.5, 1.5, values[sl.name] ?? 0, 0.05, (v) => this.change(`face:${sl.name}`, () => {
           mh.setFace(s.set.withSimple(mh.face, { [sl.name]: v }));
-          this.spec = mh.spec;
         }));
       }
       const d = sec('Face');
@@ -443,7 +438,6 @@ export class CharacterCreator {
       b.type = 'button';
       b.onclick = () => this.change('face:new', () => {
         mh.setFace(s.set.attractiveFace(Math.random, faceMasculine(mh.body['Masculine/Feminine'] ?? 0)));
-        this.spec = mh.spec;
         this.render();
       });
       d.appendChild(b);
@@ -456,12 +450,12 @@ export class CharacterCreator {
         const b = h('button', `cc-swatch${Math.abs(t.tone - skin.tone) < 0.01 && Math.abs(t.undertone - skin.undertone) < 0.01 ? ' on' : ''}`);
         b.type = 'button';
         b.style.background = t.swatch;
-        b.onclick = () => this.change('skin', async () => { await mh.setSkin({ tone: t.tone, undertone: t.undertone }); this.spec = mh.spec; this.render(); });
+        b.onclick = () => this.change('skin', async () => { await mh.setSkin({ tone: t.tone, undertone: t.undertone }); this.render(); });
         tone.appendChild(b);
       }
       d.appendChild(tone);
-      slider(d, 'Light … dark', 0, 1, skin.tone, 0.01, (v) => this.change('skin', async () => { await mh.setSkin({ tone: v }); this.spec = mh.spec; }));
-      slider(d, 'Warm … rosy', 0, 1, skin.undertone, 0.01, (v) => this.change('skin', async () => { await mh.setSkin({ undertone: v }); this.spec = mh.spec; }));
+      slider(d, 'Light … dark', 0, 1, skin.tone, 0.01, (v) => this.change('skin', async () => { await mh.setSkin({ tone: v }); }));
+      slider(d, 'Warm … rosy', 0, 1, skin.undertone, 0.01, (v) => this.change('skin', async () => { await mh.setSkin({ undertone: v }); }));
       const t = sec('Skin detail (age, freckles, pores)');
       const lib = h('div', 'cc-swatches');
       for (const x of s.set.skinLibrary) {
@@ -471,7 +465,7 @@ export class CharacterCreator {
         b.title = `Skin ${x.id}${x.wrinkles !== undefined ? `, ${x.wrinkles < 0.3 ? 'young' : x.wrinkles < 0.6 ? 'middle-aged' : 'older'}` : ''}`;
         b.onclick = () => {
           for (const y of lib.children) y.classList.toggle('on', y === b);
-          this.change('skin:tex', async () => { await mh.setSkin({ texture: x.id }); this.spec = mh.spec; });
+          this.change('skin:tex', async () => { await mh.setSkin({ texture: x.id }); });
         };
         lib.appendChild(b);
       }
@@ -486,14 +480,12 @@ export class CharacterCreator {
           const cur = mh.hair[kind];
           if (cur) await mh.setHair(kind, groom(cur.groom, c, cur.white));
         }
-        this.spec = mh.spec;
       }));
       slider(d0, 'Grey', 0, 1, own?.white ?? 0, 0.05, (v) => this.change('hair:grey', async () => {
         for (const [kind] of HAIR_KINDS) {
           const cur = mh.hair[kind];
           if (cur) await mh.setHair(kind, { ...cur, white: v });
         }
-        this.spec = mh.spec;
       }));
       for (const [kind, label] of HAIR_KINDS) {
         const d = sec(label);
@@ -502,7 +494,6 @@ export class CharacterCreator {
         chips(d, items, mh.hair[kind]?.groom ?? '', (id) => this.change(`hair:${kind}`, async () => {
           const base = mh.hair.hair ?? mh.hair.eyebrows ?? mh.hair.beard;
           await mh.setHair(kind, id ? { ...(base ?? groom(id, '#3a2a1e')), groom: id } : null);
-          this.spec = mh.spec;
         }));
       }
     } else if (this.tab === 'Eyes') {
@@ -515,13 +506,13 @@ export class CharacterCreator {
         b.title = `Iris ${e.id}`;
         b.onclick = () => {
           for (const y of lib.children) y.classList.toggle('on', y === b);
-          this.change('eyes:iris', async () => { await mh.setEyes({ ...mh.eyes, iris: e.id }); this.spec = mh.spec; });
+          this.change('eyes:iris', async () => { await mh.setEyes({ ...mh.eyes, iris: e.id }); });
         };
         lib.appendChild(b);
       }
       d.appendChild(lib);
       const c = sec('Eye colour');
-      swatches(c, EYE_COLOURS, mh.eyes.colour, (col) => this.change('eyes:colour', async () => { await mh.setEyes({ ...mh.eyes, colour: col }); this.spec = mh.spec; }));
+      swatches(c, EYE_COLOURS, mh.eyes.colour, (col) => this.change('eyes:colour', async () => { await mh.setEyes({ ...mh.eyes, colour: col }); }));
     } else if (this.tab === 'Outfit') {
       this.renderOutfit(sec, chips, swatches);
     }

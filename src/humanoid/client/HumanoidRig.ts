@@ -66,7 +66,6 @@ export class HumanoidRig {
   private placeholder: THREE.Mesh | null = null;
   private pendingEq: EquipmentVisuals | undefined;
   private skyVis = 1;
-  private visible = true;
   private accum = 0;
   private frame = 0;
   private lastCombat = -100;
@@ -252,7 +251,6 @@ export class HumanoidRig {
   }
 
   setVisible(v: boolean) {
-    this.visible = v;
     this.object.visible = v;
   }
 

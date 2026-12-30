@@ -39,10 +39,3 @@ export function logMissed(p: Parse, who: string, answer: string): void {
 export function clearMissed(): void {
   try { localStorage.removeItem(KEY); } catch { /* storage unavailable */ }
 }
-
-/** The last lines as text ("text → guess (score)"). */
-export function missedReport(n = 40): string {
-  const list = readMissed().slice(-n);
-  if (!list.length) return '';
-  return list.map((m) => `${m.text} → ${m.guess} ${m.score} (${m.via}, ${m.who}): ${m.answer}`).join('\n');
-}

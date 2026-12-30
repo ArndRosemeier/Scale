@@ -24,7 +24,7 @@ import type { Game } from '../Game';
 import type { CellState } from '../../stream/CityStreamer';
 import type { BuildingRef } from '../../world/WorldIndex';
 import type { StaticProp } from './Aftermath';
-import { BAY, MAST, JIB } from '../../props/construction';
+import { BAY, MAST } from '../../props/construction';
 import { hash32 } from '../../core/rng';
 
 export const REBUILD = {

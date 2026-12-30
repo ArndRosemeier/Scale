@@ -354,7 +354,7 @@ export class Police {
   }
 
   private deploy(u: Unit): void {
-    const H = this.h, car = u.car;
+    const car = u.car;
     if (car.task) car.task.arrived = true;
     car.speed = 0;
     // Flashers stay on at the scene; the siren goes quiet.

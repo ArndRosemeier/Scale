@@ -88,7 +88,6 @@ let bindings: Bindings = load();
 /** Physical code -> game code (null: swallowed). Rebuilt on every change. */
 let route = new Map<string, string | null>();
 let version = 0;
-const listeners: (() => void)[] = [];
 
 function defaults(): Bindings {
   return Object.fromEntries(KEY_ACTIONS.map((a) => [a.id, [a.defaults[0] ?? null, a.defaults[1] ?? null]]));
@@ -124,7 +123,6 @@ function rebuild(): void {
   for (const a of KEY_ACTIONS) for (const c of a.defaults) route.set(c, null);
   for (const a of KEY_ACTIONS) for (const c of bindings[a.id]) if (c) route.set(c, a.defaults[0]);
   version++;
-  for (const l of listeners) l();
 }
 rebuild();
 
@@ -183,7 +181,6 @@ export function canBind(code: string): boolean { return !RESERVED.has(code); }
 
 /** Bumps on every change (for UI that caches labels). */
 export function keysVersion(): number { return version; }
-export function onKeysChange(f: () => void): void { listeners.push(f); }
 
 const NAMES: Record<string, string> = {
   Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl',

@@ -86,7 +86,6 @@ export const enum WallMat {
   WoodSiding = 14,
   BrickWhite = 15,
 }
-export const WALL_MAT_COUNT = 16;
 
 export const enum RoofMat {
   Tar = 0,

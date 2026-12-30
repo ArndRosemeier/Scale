@@ -8,7 +8,7 @@ import { minAreaRect, polyArea, pointInPoly, polyCentroid, type Poly, polyBounds
 import { hash32 } from '../core/rng';
 import { intersection } from '../core/clip';
 import type { BuildingDesc } from '../plan/building';
-import { WALLS, FABRIC, WOOD } from './fill/palette';
+import { WALLS, WOOD } from './fill/palette';
 import { roomArea, type EdgeKind } from './fill/area';
 import { Filler, type Item } from './fill/place';
 import { homeItems, homeProgram, type HomeRoom } from './fill/home';
@@ -413,7 +413,7 @@ export function planFloor(b: BuildingDesc, poly: Poly, floor: number, y: number,
   const split: Program | null = style === 'church' || use === 'industrial' || use === 'parking' || (ground && isArcade(b)) ? null
     : work ? workProgram(work, ground) : homeProgram(ground);
   // --- elevator core (multi-storey): shaft + landing at one end of the long axis
-  let coreU0 = hu, coreU1 = hu;
+  let coreU1 = hu;
   const serves = !!lift && liftRect(lift, 0.05).every((_, k, a) => k % 2 === 1 || pointInPoly(poly, a[k], a[k + 1]));
   if (multi && lift && serves) {
     plan.lift = lift;
@@ -437,7 +437,6 @@ export function planFloor(b: BuildingDesc, poly: Poly, floor: number, y: number,
     // Rooms start beyond the lobby (in this floor's frame).
     const e = L(front, 0);
     coreU1 = (e[0] - F.cx) * F.ux + (e[1] - F.cz) * F.uz;
-    coreU0 = -hu;
     if (Math.abs(lift.ux * F.ux + lift.uz * F.uz) < 0.95) coreU1 = -hu; // rotated frame (setback tier)
   }
   let u0 = plan.lift ? coreU1 : -hu;

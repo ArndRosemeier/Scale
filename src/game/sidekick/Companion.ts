@@ -127,7 +127,6 @@ export class Companion {
   trust: number = TRUST.start;
   away: Away = 'none';
   /** The power in hand (chosen per cast from the ones they have). */
-  private cur: MatePower = 'fireball';
   /** How much each power was used lately (fades with every cast). */
   private used = new Map<MatePower, number>();
   private shieldCd = 0;

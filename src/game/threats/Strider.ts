@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import type { Game } from '../Game';
 import { Rng } from '../../core/rng';
-import { PState, type PedAgent } from '../../sim/Pedestrians';
+import { PState } from '../../sim/Pedestrians';
 import { VState, type Vehicle } from '../../sim/Traffic';
 import { DKind } from '../../future/Drones';
 import { statusFor, dealtBy } from '../../shared/status';
@@ -375,7 +375,7 @@ export class Strider implements ThreatEvent, ThreatActor {
   update(dt: number): void {
     this.t += dt;
     if (this.mode === 'gone') return;
-    const g = this.g, rig = this.rig;
+    const rig = this.rig;
     // Decay: the aggro table, recent hits per zone.
     decayAggro(this.aggro, dt, 90);
     for (const Z of this.zones) Z.recent *= Math.exp(-dt / 4);
