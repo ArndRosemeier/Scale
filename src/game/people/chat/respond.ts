@@ -23,6 +23,7 @@ import { KIN_WORDS, type Ent } from './lexicon';
 import { THINGS, CATEGORY_WORDS, liking, favourite, stance, type Category } from './prefs';
 import { fallback } from './eliza';
 import { voiced } from './voice';
+import { hourOfDay } from '../../../core/clock';
 
 /** Someone (the one you talk to, or someone close to them). */
 export interface Who {
@@ -663,7 +664,7 @@ const HOUR_WORDS = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'sev
 
 /** "half past three", "quarter to five", "ten past eight in the evening". */
 export function clockWords(hour: number): string {
-  const h0 = ((hour % 24) + 24) % 24;
+  const h0 = hourOfDay(hour);
   let h = Math.floor(h0), m = Math.round((h0 - h) * 12) * 5;
   if (m === 60) { m = 0; h = (h + 1) % 24; }
   const name = (x: number) => HOUR_WORDS[x % 12];

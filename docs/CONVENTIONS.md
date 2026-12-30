@@ -62,6 +62,7 @@ Its open items are consolidated here one PR at a time.
 | Need | Use | Not |
 |---|---|---|
 | Do something in a few seconds (a delayed boom, a second burst, a bark) | `g.later.after(seconds, fn)` (`core/later.ts`, ticked with simulation time) | `setTimeout` in `src/game` (**guarded**; UI, loading, intro and autosave may) |
+| The hour of the day or the day of an absolute game hour (`sky.hoursAbs`); a clock label ("14:05", "Day 3, 14:05") | `core/clock.ts`: `hourOfDay`, `gameDay`, `clockHM`, `dayClock(day, hour)`, `dayClockAt(hoursAbs)` (days 0-based, shown from 1) | `((h % 24) + 24) % 24`, `Math.floor(now / 24)` or `String(hh).padStart(2, '0')` typed out (**guarded**; the weather report counted days from 0, saves from 1) |
 
 ## Crimes
 

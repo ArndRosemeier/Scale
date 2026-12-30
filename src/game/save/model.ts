@@ -368,11 +368,6 @@ export function metaOf(d: SaveData, city: string, thumb?: string, karma = 0): Sa
   };
 }
 
-/** "Day 3, 18:45" */
-export function gameTimeLabel(day: number, hour: number): string {
-  const h = Math.floor(hour), m = Math.floor((hour - h) * 60);
-  return `Day ${day + 1}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
 
 /** "1 h 05 min" / "12 min" / "40 s" */
 export function playTimeLabel(s: number): string {

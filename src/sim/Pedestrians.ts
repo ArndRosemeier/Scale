@@ -22,6 +22,7 @@ import { ACCIDENTS } from '../game/abilities/tuning';
 import { statusOf } from '../shared/status';
 import { type Actor, watchProgress } from './actors/Actor';
 import { gawkFor } from '../game/people/behaviour';
+import { gameDay } from '../core/clock';
 
 export const enum PState { Walk = 0, Wait = 1, Idle = 2, Gawk = 3, Flee = 4, Down = 5, Enter = 6, Film = 7, Sit = 8, Sleep = 9 }
 
@@ -232,7 +233,7 @@ export class Pedestrians {
     }
     // Budgeted per citizen (a tower can house hundreds), then spawning (path finding) per agent.
     const t0 = performance.now();
-    const day = Math.floor(hours / 24);
+    const day = gameDay(hours);
     while (performance.now() - t0 < 2.0) {
       if (!this.citQueue.length) {
         if (!this.scanQueue.length) break;

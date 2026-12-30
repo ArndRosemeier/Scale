@@ -15,6 +15,7 @@ import { pointInPoly, polyArea, polyBounds, polyCentroid, closestOnPolyline } fr
 import { clearOfWalk, frontDoor, streetBoxes } from '../../plan/terrace';
 import { RoadClass, type District } from '../../plan/types';
 import type { CellPlan } from '../../plan/cell';
+import { hourOfDay } from '../../core/clock';
 
 export type StreetKind =
   | 'preacher' | 'busker' | 'band' | 'statue' | 'mime' | 'juggler' | 'dancer' | 'mascot' | 'conspiracy'
@@ -68,7 +69,7 @@ const DISTRICT_OCC: Record<District, number> = { downtown: 1, commercial: 0.95, 
 
 /** Does a kind work at this hour of the day? */
 export function kindAt(k: StreetKind, hour: number): boolean {
-  const h = ((hour % 24) + 24) % 24;
+  const h = hourOfDay(hour);
   return STREET_KINDS[k].hours.some(([a, b]) => (h >= a && h < b) || (h + 24 >= a && h + 24 < b));
 }
 
@@ -82,7 +83,7 @@ export function streetCast(seed: number, site: { key: number; kind: SiteKind }, 
   const slot = Math.floor(hoursAbs / SLOT_H);
   const h = deriveSeed(seed, 'street', site.key, slot);
   const hour = (slot + 0.5) * SLOT_H;
-  const night = ((hour % 24) + 24) % 24 < 6;
+  const night = hourOfDay(hour) < 6;
   // Quieter at night (only the night people are about).
   const occ = SITE_OCC[site.kind] * (DISTRICT_OCC[district] ?? 0.5) * (night ? 0.6 : 1);
   if (hashToFloat(h) >= occ) return null;

@@ -34,6 +34,7 @@ import { HomeShopSearch, type CityCitizen, type HomeShop } from '../Citizens';
 import { MOOD, bakerDay, stepMood, nudge, moodWeight, moodWeather, moodWord, type MoodState, type BakerDay } from './mood';
 import { TROUBLES, JOYS, BUBBLE, STREET, GOSSIP, HELLO, CRYSTAL, CHEER, JOKES, THANKS, fill } from './lines';
 import { RainCloud } from './cloud';
+import { hourOfDay, gameDay } from '../../../core/clock';
 
 /** He is out within these game hours. */
 const OPEN = 6, CLOSE = 19;
@@ -133,7 +134,7 @@ export class Baker implements CityCitizen {
   }
 
   private get hours(): number { return this.g.sky.hoursAbs; }
-  private get atWork(): boolean { const h = ((this.hours % 24) + 24) % 24; return h >= OPEN && h < CLOSE; }
+  private get atWork(): boolean { const h = hourOfDay(this.hours); return h >= OPEN && h < CLOSE; }
 
   // ================================================================== per frame
 
@@ -148,7 +149,7 @@ export class Baker implements CityCitizen {
       if (!this.shop) return;
     }
     // His day and his mood.
-    const day = Math.floor(this.hours / 24);
+    const day = gameDay(this.hours);
     if (day !== this.dayN) {
       this.dayN = day;
       this.today = bakerDay(g.settings.seed, day, TROUBLES.length, JOYS.length);
@@ -322,7 +323,7 @@ export class Baker implements CityCitizen {
   private weather(t: WeatherParams): void {
     this.weight = 0;
     if (!this.shop || !this.enabled) return;
-    const h = ((this.hours % 24) + 24) % 24;
+    const h = hourOfDay(this.hours);
     // Out (or in the shop) in his hours; asleep at night, the sky is the city's. Fades in and out over half an hour.
     const awake = smoothstep(OPEN - 0.5, OPEN, h) * (1 - smoothstep(CLOSE, CLOSE + 0.5, h));
     if (awake <= 0) return;
