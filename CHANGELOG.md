@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.362 — 2026-12-30
+
+- **Behind the scenes: fewer copies of the same code.** Picking a door, choosing a stranger for a scene, drawing rounded boxes on the map and a few creature-building steps each live in one place now, and the game's checks refuse new copies. Nothing you can see changes.
+
 ## 0.361 — 2026-12-30
 
 - **A shrunk mech's cannon is gentler on cars.** When the mech has been shrunk, its cannon blasts now throw cars less far, like all its other blows. Behind the scenes, every big monster wrecks cars and swats drones out of the air with the same code.

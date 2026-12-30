@@ -9,6 +9,7 @@
  * (nearest first, counted from where the player was when the list was made). Places in blocks
  * that are not loaded yet (shops, arcades) are flown to first and entered once their block is in.
  */
+import { call } from './devCall';
 import type { Game } from '../game/Game';
 import { LANDMARK_KIND_NAME, siteToWorld, type Landmark } from '../plan/landmarks';
 import { landmarkInterior, type LmInterior } from '../plan/landmarkParts';
@@ -33,12 +34,6 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const round = (v: number) => Math.round(v);
 
 /** Calls a helper that may not exist (a system not built in this mode). */
-function call(dev: Dev, path: string, ...args: unknown[]): unknown {
-  let o: Dev | undefined = dev, parent: Dev | undefined;
-  for (const k of path.split('.')) { parent = o; o = o?.[k]; }
-  if (typeof o !== 'function') return `no dev.${path} here`;
-  return (o as (...a: unknown[]) => unknown).apply(parent, args);
-}
 
 /**
  * Cemeteries, arcades and clothes shops are only in the blocks' plans, and planning a whole big

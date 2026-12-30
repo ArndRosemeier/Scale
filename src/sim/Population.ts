@@ -124,6 +124,18 @@ export class Population {
     return this.makeCitizen(seed, { cell, b: -1, pick: r.nextU32(), kind: 'home' }, null);
   }
 
+  /**
+   * A grown-up stranger for a scene (a fan, a passer-by the giant greets): the first of 30 synthetic
+   * citizens drawn from `seed` and `salt` who is no child and not walking the streets already (`busy`).
+   */
+  stranger(seed: number, salt: number, busy: (id: number) => boolean): Citizen | null {
+    for (let k = 0; k < 30; k++) {
+      const c = this.synthetic(hash32(seed * 7919 + k * 104729 + salt) || 1);
+      if (c.role !== Role.Child && !busy(c.id)) return c;
+    }
+    return null;
+  }
+
   private makeCitizen(seed: number, home: PlaceRef, work: PlaceRef | null): Citizen {
     const r = new Rng(seed);
     let role: Role;
@@ -291,4 +303,18 @@ export function doorOf(desc: BuildingDesc): { x: number; z: number; nx: number; 
   const t = ((doorBay + 0.5) * bayW) / L;
   void polyCentroid;
   return { x: ax + (bx - ax) * t + nx * 0.8, z: az + (bz - az) * t + nz * 0.8, nx, nz };
+}
+
+/**
+ * A standing building's door between `r0` and `r1` metres from (x, z), picked by the hash `h` (the same
+ * hash, the same door), or null when there is none.
+ */
+export function pickDoor(world: { buildingsIn(x0: number, z0: number, x1: number, z1: number): readonly { alive: boolean; desc: BuildingDesc }[] }, x: number, z: number, r0: number, r1: number, h: number): { x: number; z: number } | null {
+  const out: { x: number; z: number }[] = [];
+  for (const r of world.buildingsIn(x - r1, z - r1, x + r1, z + r1)) {
+    if (!r.alive) continue;
+    const d = doorOf(r.desc), dd = Math.hypot(d.x - x, d.z - z);
+    if (dd >= r0 && dd <= r1) out.push(d);
+  }
+  return out.length ? out[hash32(h) % out.length] : null;
 }

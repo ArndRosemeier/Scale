@@ -21,9 +21,8 @@
 import * as THREE from 'three';
 import type { Game } from '../Game';
 import { PState, type PedAgent } from '../../sim/Pedestrians';
-import { Role, type Citizen } from '../../sim/Population';
+import type { Citizen } from '../../sim/Population';
 import { makeActor, attach, hold, play, goTo, stand, followRoute, release, FAME_OWNER, type Actor } from '../../sim/actors/Actor';
-import { hash32 } from '../../core/rng';
 import type { Stimulus } from '../Stimuli';
 import { FAME, FAME_LINES, pressCount, protestSize, remarkKind, tvCrew } from './fameRules';
 import { PLACARDS, FAN_SIGNS, FAN_SIGNS_FROM } from '../../humanoid/client/placards';
@@ -184,12 +183,7 @@ export class Fame {
 
   /** A grown-up passer-by to play the part (deterministic per seed). */
   private citizen(seed: number): Citizen | null {
-    const pop = this.g.population;
-    for (let k = 0; k < 30; k++) {
-      const c = pop.synthetic(hash32(seed * 7919 + k * 104729 + 17) || 1);
-      if (c.role !== Role.Child && !this.g.peds.agentOf(c.id)) return c;
-    }
-    return null;
+    return this.g.population.stranger(seed, 17, (id) => !!this.g.peds.agentOf(id));
   }
 
   /**
