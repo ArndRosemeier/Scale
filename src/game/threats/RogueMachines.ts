@@ -31,6 +31,7 @@ import type { Cause } from '../Stimuli';
 import { CURB_H } from '../../build/ground';
 import { statusOf, dealtBy } from '../../shared/status';
 import { DRONE_PLATING } from '../crime/Firearms';
+import { threatKnock } from './monsterBlows';
 
 export type RogueRole = 'hunter' | 'blocker' | 'rammer';
 type Tgt = { kind: 'ped'; a: PedAgent } | { kind: 'player' } | { kind: 'car'; v: Vehicle } | null;
@@ -583,13 +584,13 @@ export class RogueMachines implements MalfunctionCtl {
 
   private knockPerson(m: Rogue, a: PedAgent, fx: number, fz: number, power: number): void {
     const g = this.g;
-    g.reactions.knockDown(a, fx, fz, power * dealtBy(m.obj), 'threat');
-    g.consequences.record(m.kind, 'person', 'knockdown', a.x, a.z, a, 'threat');
+    // Done with this one either way (down already, or now).
+    if (m.tgt?.kind === 'ped' && m.tgt.a === a) m.tgt = null;
+    if (!threatKnock(g, m.kind, a, fx, fz, power * dealtBy(m.obj), a.y)) return;
     g.audio.play('punch_impact', a.x, a.y + 1, a.z, 0.7, 0.85, 5, g.renderer.camera.position);
     g.stimuli.emit('threat', a.x, a.y + 1, a.z, 3, 30, { cause: 'threat' });
     this.stats.knockdowns++;
     m.owner?.attacked(m, a.actor?.role === 'police' ? 'officer' : 'person', a.x, a.z);
-    if (m.tgt?.kind === 'ped' && m.tgt.a === a) m.tgt = null;
   }
 
   private reaches(p: PlayerProbe, x: number, y: number, z: number, r: number, dy: number): boolean {

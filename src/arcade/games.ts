@@ -15,8 +15,6 @@ export interface Pad {
   hit: Set<Btn>;
 }
 
-export const NO_PAD: Pad = { left: false, right: false, up: false, down: false, fire: false, hit: new Set() };
-
 /** A short tone: frequency (Hz), length (s), waveform. */
 export type Beep = (freq: number, dur: number, wave?: OscillatorType) => void;
 

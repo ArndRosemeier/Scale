@@ -641,7 +641,7 @@ export class OriginIntro {
 
   /** The shot camera at time t (`nominal`: for the warm-up, without the live player / star). */
   private camAt(t: number, nominal = false): CamPose {
-    const S = this.S, D = this.D, R = this.R, gS = this.gS;
+    const S = this.S, D = this.D, R = this.R;
     const P = this.g.player;
     const off = (o: THREE.Vector3, d: number, r: number, u: number) => o.clone().addScaledVector(D, d).addScaledVector(R, r).addScaledVector(UP, u);
     const shot = this.shotOf(t);

@@ -2,6 +2,14 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.351 — 2026-12-30
+
+- **Tidier code, nothing you can see.** About 260 lines that nothing used any more are gone (old helpers, values written but never read, leftovers from earlier versions), and the game now refuses to build when such leftovers creep back in. The game plays and looks exactly the same.
+
+## 0.350 — 2026-12-30
+
+- **Monsters keep to their side of the street.** A giant monster's stomp, slam or swoop on the street no longer knocks down people in the sewer or the metro right below it. The awakened tree now hits a giant or a shrunk hero as hard as the other big monsters do (a giant hero used to shrug its blows off almost completely, a shrunk one took far more). Robots that run amok stop knocking down someone who is already on the ground. Under the hood, all monsters now share one set of rules for this.
+
 ## 0.349 — 2026-12-25
 
 - **The hero's clothes and hair, finished.** Trouser legs fall over the shoes instead of sticking out of them in flaps. No skin shows at the sweater's neckline any more. Hair and beards are duller and catch less sky with the default renderer, so the light flecks in them should be gone.

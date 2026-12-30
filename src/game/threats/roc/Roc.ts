@@ -24,7 +24,6 @@ import type { Game } from '../../Game';
 import { Rng } from '../../../core/rng';
 import { clamp, angleDiff } from '../../../core/math';
 import { pointInPoly } from '../../../core/geom2';
-import { PState, type PedAgent } from '../../../sim/Pedestrians';
 import { VState, type Vehicle } from '../../../sim/Traffic';
 import { DKind } from '../../../future/Drones';
 import { dealtBy } from '../../../shared/status';
@@ -35,12 +34,16 @@ import type { Cause } from '../../Stimuli';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
 import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { monsterKnock, monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
 import { playerPath, playerSpawn } from '../rampageRules';
 import { bodyMass, stepEnergy } from '../../GiantBody';
 import { RocRig, PERCH_HEIGHT, ROC } from './rocRig';
 import type { RocMesh } from './RocMesh';
 import { pickPerch, entryPoint, pickPrey, type Perch } from './rocPlan';
 import type { BuildingRef } from '../../../world/WorldIndex';
+
+/** A blow on the hero: down 1.2 s when thrown, shake 0.3. */
+const ROC_BLOW: HeroBlowFeel = { down: 1.2, shake: 0.3 };
 
 export const ROC_T = {
   hp: 1800,
@@ -129,7 +132,6 @@ export class Roc implements ThreatEvent, ThreatActor {
   private usedPerch = new Set<BuildingRef>();
   private prey: Vehicle | null = null;
   private air: AirTarget | null = null;
-  private aim = new THREE.Vector3();
   private carryDir = 0;
   private cool = { screech: 3, gust: 4, peck: 2, swoop: 20 };
   private screechT = 0;
@@ -502,7 +504,7 @@ export class Roc implements ThreatEvent, ThreatActor {
       const P = this.perchAt;
       g.dust.burst(P.x, P.y + 0.5, P.z, 20, 8, 7, 3, 3, DUST, 0.2, 0.5);
       g.audio.play('roc_flap', P.x, P.y, P.z, 1, 0.8, 90, g.renderer.camera.position);
-      this.knockAround(P.x, P.y, P.z, 18, 5);
+      monsterKnockAround(this.g, this, 'roc', P.x, P.y, P.z, 18, 5, 4);
     }
     this.perchAt = null;
   }
@@ -561,7 +563,7 @@ export class Roc implements ThreatEvent, ThreatActor {
     this.carryDir = this.rig.yaw + this.rng.range(-1, 1);
     g.audio.play('car_crash', v.x, v.y, v.z, 0.8, 1.1, 30, g.renderer.camera.position);
     g.stimuli.emit('roar', v.x, v.y, v.z, 7, 260, { cause: 'threat', size: this.height });
-    for (const a of g.peds.neighbours(v.x, v.z, 8, [])) this.knock(a, v.x, v.z, 4);
+    monsterKnockAround(g, this, 'roc', v.x, v.y, v.z, 8, 4);
     g.consequences.record('roc', 'car', 'wreck', v.x, v.z, v, 'threat');
     this.stats.wrecked++;
     g.future.drones.incident(DKind.News, v.x, v.z, g.player.pos.x, g.player.pos.z);
@@ -628,8 +630,8 @@ export class Roc implements ThreatEvent, ThreatActor {
       R.look = foe;
       if (d < 4) {
         this.stats.swoops++;
-        this.hurtPlayerNear(foe.x, foe.y, foe.z, 6, 40, 16);
-        for (const a of this.g.peds.neighbours(foe.x, foe.z, 7, [])) this.knock(a, R.x, R.z, 6);
+        monsterHitsHeroNear(this.g, this, foe.x, foe.y, foe.z, 6, 40, 16, ROC_BLOW);
+        for (const a of this.g.peds.neighbours(foe.x, foe.z, 7, [])) monsterKnock(this.g, this, 'roc', a, R.x, R.z, 6, foe.y);
         this.onBlow?.('swipe', foe.x, foe.y, foe.z, 7);
         this.g.audio.play('roc_screech', R.x, R.y, R.z, 0.9, 1.05, 160, this.g.renderer.camera.position);
         this.startTakeoff();
@@ -656,7 +658,7 @@ export class Roc implements ThreatEvent, ThreatActor {
         this.sub = 1; this.actT = 0;
         const y = this.floor(R.x, R.z);
         g.interactions.steps.land(R.x, y, R.z, stepEnergy(bodyMass(ROC_T.height, 0.6), ROC_T.height) * 3 * dealtBy(this), ROC_T.height, { cause: 'threat', own: false, sound: 'step_giant', ref: 90, maxR: 400, foot: 7 });
-        this.knockAround(R.x, y, R.z, 14, 6);
+        monsterKnockAround(this.g, this, 'roc', R.x, y, R.z, 14, 6, 4);
       }
       return;
     }
@@ -746,7 +748,7 @@ export class Roc implements ThreatEvent, ThreatActor {
     if (this.tumble(dt)) {
       const y = this.floor(R.x, R.z);
       g.interactions.steps.land(R.x, y, R.z, stepEnergy(bodyMass(ROC_T.height, 0.6), ROC_T.height) * 4, ROC_T.height, { cause: 'threat', own: false, sound: 'step_giant', ref: 110, maxR: 600, foot: 8 });
-      this.knockAround(R.x, y, R.z, 16, 7);
+      monsterKnockAround(this.g, this, 'roc', R.x, y, R.z, 16, 7, 4);
       for (let i = 0; i < 12; i++) g.dust.burst(R.x + this.rng.range(-12, 12), y + 1, R.z + this.rng.range(-8, 8), 6, 2, 2, 1.2, 4, FEATHER, 0.05, 0.6);
       g.stimuli.emit('collapse', R.x, y, R.z, 8, 600, { cause: 'threat', size: this.height });
       this.onBlow?.('fall', R.x, y, R.z, 14);
@@ -771,7 +773,7 @@ export class Roc implements ThreatEvent, ThreatActor {
   // ---------------------------------------------------------------- what it does to things
 
   private screech(dt: number): void {
-    const R = this.rig, g = this.g;
+    const R = this.rig;
     if (this.defeated) { R.eyes += (0 - R.eyes) * Math.min(1, dt * 2); return; }
     if (this.screechT > 0) {
       this.screechT -= dt;
@@ -813,10 +815,10 @@ export class Roc implements ThreatEvent, ThreatActor {
       g.debris.vortex(px, py, pz, R * 0.6, 2, 6);
       g.props.hit(px, py + 1, pz, R * 0.5, f.x * 2.5e4, 1e4, f.z * 2.5e4);
     }
-    this.knockAround(x, y, z, R * 0.6, 5);
-    this.knockAround(gx, gy, gz, R, 4);
-    this.hurtPlayerNear(gx, gy, gz, R, 8, 14);
-    this.hurtPlayerNear(x, y, z, R * 0.6, 8, 14);
+    monsterKnockAround(this.g, this, 'roc', x, y, z, R * 0.6, 5, 4);
+    monsterKnockAround(this.g, this, 'roc', gx, gy, gz, R, 4, 4);
+    monsterHitsHeroNear(this.g, this, gx, gy, gz, R, 8, 14, ROC_BLOW);
+    monsterHitsHeroNear(this.g, this, x, y, z, R * 0.6, 8, 14, ROC_BLOW);
     const d = Math.hypot(g.player.pos.x - x, g.player.pos.z - z);
     if (d < 90) g.camRig.addShake(0.15 * (1 - d / 90));
   }
@@ -825,39 +827,10 @@ export class Roc implements ThreatEvent, ThreatActor {
   private peck(foe: { x: number; y: number; z: number }): void {
     this.cool.peck = this.rng.range(2.5, 4);
     this.stats.pecks++;
-    this.hurtPlayerNear(foe.x, foe.y, foe.z, 4, 35, 10);
-    for (const a of this.g.peds.neighbours(foe.x, foe.z, 4, [])) this.knock(a, this.x, this.z, 5);
+    monsterHitsHeroNear(this.g, this, foe.x, foe.y, foe.z, 4, 35, 10, ROC_BLOW);
+    for (const a of this.g.peds.neighbours(foe.x, foe.z, 4, [])) monsterKnock(this.g, this, 'roc', a, this.x, this.z, 5, foe.y);
     this.onBlow?.('swipe', foe.x, foe.y, foe.z, 5);
     this.g.audio.play('punch_impact', foe.x, foe.y, foe.z, 0.9, 0.6, 30, this.g.renderer.camera.position);
-  }
-
-  private knockAround(x: number, y: number, z: number, r: number, power: number): void {
-    for (const a of this.g.peds.neighbours(x, z, r, [])) if (Math.abs(a.y - y) < 4) this.knock(a, x, z, power);
-  }
-
-  private knock(a: PedAgent, fx: number, fz: number, power: number): void {
-    if (a.inside || a.state === PState.Down) return;
-    this.g.reactions.knockDown(a, fx, fz, power * dealtBy(this), 'threat');
-    this.g.consequences.record('roc', 'person', 'knockdown', a.x, a.z, a, 'threat');
-    this.hurt++;
-    this.stats.knocked++;
-  }
-
-  private hurtPlayerNear(x: number, y: number, z: number, r: number, dmg: number, fling: number): void {
-    const g = this.g, p = g.player;
-    const d = Math.hypot(p.pos.x - x, p.pos.z - z);
-    if (d > r + p.radius || Math.abs(p.pos.y + p.height * 0.4 - y) > r + p.height) return;
-    const k3 = p.k ** 3, rel = Math.min(1, Math.pow(this.height / Math.max(1, p.height), 0.8));
-    const dealt = g.crime.health.damage(dmg * (1 - (d / (r + p.radius + 1)) * 0.5) * k3 * Math.max(0.15, rel) * dealtBy(this), 'monster', x, z, y);
-    this.stats.playerHits++;
-    if (dealt <= 0 && !g.crime.health.invulnerable) return;
-    const dx = p.pos.x - x, dz = p.pos.z - z, l = Math.hypot(dx, dz) || 1, f = fling * rel;
-    if (f > 2 && !p.flying) {
-      p.vel.x += (dx / l) * f; p.vel.z += (dz / l) * f; p.vel.y = Math.max(p.vel.y, f * 0.45);
-      p.grounded = false;
-      if (rel > 0.5) p.downT = Math.max(p.downT, 1.2);
-    }
-    g.camRig.addShake(0.3);
   }
 
   // ---------------------------------------------------------------- finding things

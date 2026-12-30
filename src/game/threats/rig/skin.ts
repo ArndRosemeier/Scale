@@ -20,7 +20,7 @@
  * eye mask) and uv (square scales: around a tube a fixed number of tiles, along it by girth).
  */
 import type { RigDef } from './CreatureRig';
-import { lerp, saturate as clamp01, smoothstep as sstep, v3norm as norm, v3add as add, v3sub as sub, v3scale as mul, v3dot as dot, v3cross as cross, v3len as len, v3madd as madd, v3lerp as lerp3 } from '../../../core/math';
+import { lerp, smoothstep as sstep, v3norm as norm, v3add as add, v3sub as sub, v3scale as mul, v3dot as dot, v3cross as cross, v3len as len, v3madd as madd, v3lerp as lerp3 } from '../../../core/math';
 
 export type V3 = [number, number, number];
 

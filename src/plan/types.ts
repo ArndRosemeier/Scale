@@ -24,8 +24,6 @@ export type District =
   | 'park'
   | 'water';
 
-export const DISTRICTS: District[] = ['downtown', 'commercial', 'oldtown', 'apartments', 'rowhouses', 'suburban', 'industrial', 'port', 'park', 'water'];
-
 export interface Centre {
   x: number;
   z: number;

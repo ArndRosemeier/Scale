@@ -181,6 +181,3 @@ export const INTENTS: readonly IntentDef[] = [
   { id: 'repeat', re: R(/^(what|pardon|come again|say again|sorry what|huh|eh|excuse me what|what did you say|say that again|repeat that)$/),
     ex: ['what did you say', 'pardon?', 'come again?', 'can you repeat that', 'huh?', 'say that again'] },
 ];
-
-/** Intents by id. */
-export const INTENT: ReadonlyMap<Intent, IntentDef> = new Map(INTENTS.map((d) => [d.id, d]));

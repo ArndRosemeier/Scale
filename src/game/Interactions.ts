@@ -11,7 +11,6 @@ import type { Debris } from '../destruction/Debris';
 import type { CameraRig } from '../player/CameraRig';
 import type { Input } from './Input';
 import type { WorldIndex } from '../world/WorldIndex';
-import type { Collision } from '../world/Collision';
 import { Stimuli, noticeRadius } from './Stimuli';
 import { GiantSteps } from './GiantBody';
 import { pointInPoly, polyArea } from '../core/geom2';
@@ -50,7 +49,6 @@ export class Interactions {
     private cam: THREE.PerspectiveCamera,
     private camRig: CameraRig,
     private world: WorldIndex,
-    private collision: Collision,
     readonly stimuli: Stimuli,
   ) {
     this.steps = new GiantSteps({ camera: cam, camRig, dust, destruction, stimuli, playerPos: player.pos });
