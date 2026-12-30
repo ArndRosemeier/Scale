@@ -9,6 +9,7 @@
  *   (dx, dz) set `object.rotation.y = atan2(dx, dz)` (see `faceTowards`).
  * - Presses come from the PanelManager (crosshair ray, within reach).
  */
+import { roundRect } from '../ui/canvas';
 import * as THREE from 'three';
 
 export interface PanelButton {
@@ -162,12 +163,3 @@ function plateMaterial(): THREE.Material {
   return plate ??= new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.85, roughness: 0.35 });
 }
 
-function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  c.beginPath();
-  c.moveTo(x + r, y);
-  c.arcTo(x + w, y, x + w, y + h, r);
-  c.arcTo(x + w, y + h, x, y + h, r);
-  c.arcTo(x, y + h, x, y, r);
-  c.arcTo(x, y, x + w, y, r);
-  c.closePath();
-}

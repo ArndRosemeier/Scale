@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { PState, canGawk, type PedAgent } from '../../../sim/Pedestrians';
-import { Role, doorOf, type Citizen } from '../../../sim/Population';
+import { Role, pickDoor, type Citizen } from '../../../sim/Population';
 import { makeActor, attach, play, hold, stand, goTo, followRoute, lookAt, tickActor, FLOATER_OWNER } from '../../../sim/actors/Actor';
 import { VState, type Vehicle } from '../../../sim/Traffic';
 import { Rng, deriveSeed, hash32 } from '../../../core/rng';
@@ -746,7 +746,7 @@ export class Floater {
     this.leaveSpeed = hurry ? 2.6 : 1.05;
     if (this.holder?.kind !== 'kid' && mia) this.holder = { kind: 'kid', a: mia };
     if (!hurry) this.say(this.leo, 'home', 5);
-    const door = this.pickDoor(this.home.x, this.home.z, 10, 200, deriveSeed(g.settings.seed, 'floater-door'));
+    const door = pickDoor(this.g.world, this.home.x, this.home.z, 10, 200, deriveSeed(g.settings.seed, 'floater-door'));
     if (mia?.actor && door) { const r = g.peds.buildRoute(mia.x, mia.z, door.x, door.z); mia.actor.route = r && r.length >= 6 ? r : null; mia.actor.wp = 1; }
     if (this.engine) this.packUp(this.engine, true);
     this.flight = null; this.roof = null;
@@ -764,15 +764,6 @@ export class Floater {
     if ((!going && !g.crime.visible(mia.x, mia.y + 1, mia.z)) || (dp > 70 && !g.crime.visible(mia.x, mia.y + 1, mia.z)) || (!going && dp > 30)) this.despawn();
   }
 
-  private pickDoor(x: number, z: number, r0: number, r1: number, h: number): { x: number; z: number } | null {
-    const out: { x: number; z: number }[] = [];
-    for (const r of this.g.world.buildingsIn(x - r1, z - r1, x + r1, z + r1)) {
-      if (!r.alive) continue;
-      const d = doorOf(r.desc), dd = Math.hypot(d.x - x, d.z - z);
-      if (dd >= r0 && dd <= r1) out.push(d);
-    }
-    return out.length ? out[hash32(h) % out.length] : null;
-  }
 
   // ================================================================== talk, waves, cameras
 
