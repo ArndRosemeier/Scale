@@ -5396,6 +5396,7 @@ section('monster blows: one home', async () => {
       // it also sets how badly each car is hurt and counts into its own tally). Drones are swatted via droneTarget.
       if (full.includes('game/threats/') && !full.endsWith('AwakenedTree.ts') && /makeWreck\(v, v\.x, v\.y[^;]*(\* k\b|dealtBy)[^;]*\);[\s\S]{0,200}'car', 'wreck'/.test(txt)) hand.push(`${full} (car wreck)`);
       if (/drones\.knock\(d, jx, jy, jz\)/.test(txt)) hand.push(`${full} (drone swat)`);
+      if (!full.endsWith('forces/battery.ts') && /\/ l\) \* 3200, z: /.test(txt)) hand.push(`${full} (battery spot: batteryPast)`);
     }
   };
   walkB('src');

@@ -19,6 +19,7 @@
  * A ThreatActor (1800 points; zones head, body, wings, legs) always in reach of what can reach it,
  * and an ArmyFoe that goes where it likes (`chased`, like a rampaging giant: the army rings it).
  */
+import { batteryPast } from '../../response/forces/battery';
 import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { Rng } from '../../../core/rng';
@@ -253,8 +254,7 @@ export class Roc implements ThreatEvent, ThreatActor {
   }
 
   batteryAt(): { x: number; z: number } {
-    const R = this.route, dx = R.end.x - R.start.x, dz = R.end.z - R.start.z, l = Math.hypot(dx, dz) || 1;
-    return { x: R.end.x + (dx / l) * 3200, z: R.end.z + (dz / l) * 3200 };
+    return batteryPast(this.route.start, this.route.end);
   }
 
   snapshot(): Record<string, unknown> {
