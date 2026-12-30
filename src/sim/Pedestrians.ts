@@ -195,6 +195,10 @@ export class Pedestrians {
   private forgetT = 0;
   private scanQueue: BuildingRef[] = [];
   private lastScan = -100;
+  /** Where and how long ago (s) the buildings around were last looked up with nothing left to scan. */
+  private idleScanX = Infinity;
+  private idleScanZ = Infinity;
+  private idleScanT = 0;
   private head = new Int32Array(HASH).fill(-1);
   private nextIdx = new Int32Array(4096);
   private frame = 0;
@@ -219,7 +223,13 @@ export class Pedestrians {
   update(dt: number, hours: number, px: number, pz: number, gameDt: number): void {
     this.hours = hours;
     // ---- scanning buildings (nearest first, budgeted)
-    if (hours - this.lastScan > 0.02 || this.scanQueue.length === 0) {
+    // (With nothing left to scan, the houses around were looked up again every frame: about 2% of a
+    // frame for the same answer. Now once the hero has moved 20 m or half a second has passed, so
+    // newly loaded blocks are still picked up at once.)
+    this.idleScanT += dt;
+    const idle = this.scanQueue.length === 0 && (this.idleScanT > 0.5 || Math.hypot(px - this.idleScanX, pz - this.idleScanZ) > 20);
+    if (hours - this.lastScan > 0.02 || idle) {
+      if (this.scanQueue.length === 0) { this.idleScanT = 0; this.idleScanX = px; this.idleScanZ = pz; }
       this.lastScan = hours;
       const refs = this.world.buildingsIn(px - SCAN_R, pz - SCAN_R, px + SCAN_R, pz + SCAN_R);
       this.scanQueue = refs.filter((r) => (this.scanned.get(r) ?? -Infinity) - hours < 0.25);
