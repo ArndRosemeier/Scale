@@ -2,6 +2,18 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.363 — 2026-12-30
+
+- **Smoother frames in calm streets.** Once everyone nearby had been worked out, the game still looked up every house within half a kilometre each frame to see whether anybody new was due to set out. It now looks again only after you've moved 20 m or half a second has passed, and the police, hospital and fire station markers take one look-up instead of three. In a test the people's share of each frame roughly halved. Everyone keeps their routine.
+
+## 0.362 — 2026-12-30
+
+- **Behind the scenes: fewer copies of the same code.** Picking a door, choosing a stranger for a scene, drawing rounded boxes on the map and a few creature-building steps each live in one place now, and the game's checks refuse new copies. Nothing you can see changes.
+
+## 0.361 — 2026-12-30
+
+- **A shrunk mech's cannon is gentler on cars.** When the mech has been shrunk, its cannon blasts now throw cars less far, like all its other blows. Behind the scenes, every big monster wrecks cars and swats drones out of the air with the same code.
+
 ## 0.360 — 2026-12-30
 
 - **The game stays lighter on long flights and runs.** While you travelled, the ground and forest pieces the game had built along the way were all kept, and ground pieces you had already passed were still built after you were gone, holding up the ones in front of you. Pieces nobody can see are now let go and no longer built for nothing. Everything you see looks exactly the same.

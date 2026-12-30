@@ -44,6 +44,7 @@ import { attach, goTo, lookAt, makeActor, play, setState, stand } from '../../..
 import { G } from '../../../render/materials/globals';
 import type { MapMarker } from '../../../ui/map/GameMap';
 import type { EquipmentVisuals } from '../../../items/types';
+import { batteryPast } from './battery';
 import { Strider, STRIDER, STRIDER_ZONES, type AirProvider, type StriderBlow } from '../../threats/Strider';
 import { PlayerRampage } from '../../threats/PlayerRampage';
 import { Burrower } from '../../threats/burrower/Burrower';
@@ -227,9 +228,8 @@ export class Forces {
     }
     // The battery beyond the city edge, further on past downtown.
     if (s.batteryAt) { this.battery = s.batteryAt(); return; }
-    const R = s.route, e = pathAt(R, R.length, _o);
-    const dx = R.end.x - R.start.x, dz = R.end.z - R.start.z, l = Math.hypot(dx, dz) || 1;
-    this.battery = { x: e.x + (dx / l) * 3200, z: e.z + (dz / l) * 3200 };
+    const R = s.route;
+    this.battery = batteryPast(R.start, R.end, pathAt(R, R.length, _o));
   }
 
   /** The last resort (level 5): everyone pulls out of the strike zone — convoys leaving; no more fire. */

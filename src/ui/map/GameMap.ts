@@ -11,6 +11,7 @@
  * While the map is open it owns the keyboard (capture listener) and the
  * mouse (the overlay covers the game canvas); the game keeps simulating.
  */
+import { roundRect } from '../canvas';
 import * as THREE from 'three';
 import type { Game } from '../../game/Game';
 import { MapWorld, MapTiles, MAP_COLORS, hexColor, boxOf, crimeColor, type MapLayers, type MapEntrance } from './MapTiles';
@@ -1099,15 +1100,6 @@ function polyDist(pts: ArrayLike<number>, o: number, n: number, x: number, z: nu
   return best;
 }
 
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
 
 function drawPin(g: CanvasRenderingContext2D, x: number, y: number): void {
   g.save();

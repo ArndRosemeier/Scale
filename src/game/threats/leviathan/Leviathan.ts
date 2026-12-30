@@ -28,7 +28,6 @@ import type { Game } from '../../Game';
 import { Rng } from '../../../core/rng';
 import { VState, type Vehicle } from '../../../sim/Traffic';
 import { DKind } from '../../../future/Drones';
-import { dealtBy } from '../../../shared/status';
 import { DecalKind } from '../../powers/ElementFx';
 import { rayCapsule, capsuleDist, type Capsule } from '../rig/CreatureRig';
 import type { ThreatActor, ThreatEvent, ThreatOutcome, ThreatTarget, ThreatZone, DamageSource, DamageResult } from '../ThreatEvent';
@@ -37,7 +36,7 @@ import type { Cause } from '../../Stimuli';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
 import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
-import { monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
+import { monsterKnockAround, monsterHitsHeroNear, airNear, monsterWreck, type HeroBlowFeel } from '../monsterBlows';
 import { WormRig, WORM } from '../burrower/wormRig';
 import type { WormMesh } from '../burrower/WormMesh';
 import { routeAt, nearestS } from '../StriderRoute';
@@ -538,7 +537,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
     if (this.cool.snap > 0) return;
     this.cool.snap = this.rng.range(3, 6);
     const B = this.body, R = LEVIATHAN.headReach + 6;
-    const air = this.airNear(B.head.x, B.head.y, B.head.z, 30);
+    const air = airNear(this.g, this.airTargets, B.head.x, B.head.y, B.head.z, 30);
     if (air) { this.headTarget.set(air.x, air.y, air.z); this.headAct = 'snap'; this.headT = 1.4; this.snapped = false; this.snapAir = air; return; }
     const hostile = this.hostileTarget(R);
     if (hostile) { this.headTarget.set(hostile.x, hostile.y, hostile.z); this.headAct = 'snap'; this.headT = 1.4; this.snapped = false; this.snapAir = null; }
@@ -597,7 +596,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
     const r = this.root(t), R = LEVIATHAN.reach * (LEVIATHAN.tentScale / 0.27);
     // (Each tentacle works its own side: targets nearer its root than the others'.)
     const mine = (x: number, z: number) => { const a = Math.atan2(z - this.cz, x - this.cx); const d = Math.abs(((a - t.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return d < Math.PI / 2.2; };
-    const air = this.airNear(r.x, r.y + 12, r.z, R + 4);
+    const air = airNear(this.g, this.airTargets, r.x, r.y + 12, r.z, R + 4);
     if (air && mine(air.x, air.z)) { t.air = air; t.target.set(air.x, air.y, air.z); this.tentAct(t, 'swat', 1.1); t.air = air; return; }
     const hostile = this.hostileTarget(R, r.x, r.z);
     if (hostile && this.rng.chance(0.6)) { t.target.set(hostile.x, hostile.y, hostile.z); this.tentAct(t, 'smash', 1.5); t.edge = -1; return; }
@@ -805,15 +804,6 @@ export class Leviathan implements ThreatEvent, ThreatActor {
     return best;
   }
 
-  private airNear(x: number, y: number, z: number, r: number): AirTarget | null {
-    const g = this.g;
-    for (const d of g.future.drones.list) {
-      if (!d.alive || d.state !== 0) continue;
-      if (Math.hypot(d.x - x, d.y - y, d.z - z) < r) return { x: d.x, y: d.y, z: d.z, swat: (jx, jy, jz) => g.future.drones.knock(d, jx, jy, jz) };
-    }
-    for (const prov of this.airTargets) { const a = prov(x, y, z, r); if (a.length) return a[0]; }
-    return null;
-  }
 
   private groundAt(x: number, z: number): number {
     const g = this.g, deck = g.world.bridgeDeck(x, z);
@@ -905,11 +895,9 @@ export class Leviathan implements ThreatEvent, ThreatActor {
   }
 
   private flingCar(v: Vehicle, jx: number, jy: number, jz: number): void {
-    const g = this.g, k = dealtBy(this);
-    g.vehicles.makeWreck(v, v.x, v.y, v.z, jx * k, jy * k, jz * k);
-    g.consequences.record('leviathan', 'car', 'wreck', v.x, v.z, v, 'threat');
+    const g = this.g;
+    monsterWreck(g, this, 'leviathan', v, 0, jx, jy, jz);
     g.audio.play('car_crash', v.x, v.y, v.z, 1, 0.8, 18, g.renderer.camera.position);
-    this.stats.wrecked++;
   }
 
   private updateZones(): void {

@@ -13,6 +13,8 @@ selftest guard exists (`npm test`), it fails on a stray copy. Which test command
 To look for new copies, use the two finders from Arnd's Toolbox. Both write reading lists, not verdicts.
 `npm run dup` lists functions that share a name (`reports/duplicate-candidates.md`). `npm run repeated` lists
 the same body under different names and inline snippets pasted into several files (`reports/repeated-code.md`).
+A whole function copied into another file fails the selftest section 'copied functions: none new' (**guarded**):
+import the first one, or add the copy to its list with the reason it must differ.
 
 The audit that started this list (v0.130) is in the project files, `code-audit/findings.md`.
 Its open items are consolidated here one PR at a time.
@@ -103,6 +105,7 @@ Its open items are consolidated here one PR at a time.
 | Damage through a zone's armour and weak spot | `zoneDealt(amount, armour, weak, weakMul, weakArmour?)` | `amount * (1 - armour) * (weak ? …)` by hand (**guarded**) |
 | A creature's skinned body (build, pose, cull, warm-up speck, a pool of bodies); a rigid rig's bone frames; the nearest hit capsule | `game/threats/rig/skinnedBody.ts` (`SkinnedPool`, `skinnedBody`, `poseBones`, `capsuleBounds`, `warmBody`), `rig/frames.ts` (`poseBone`, `framePoint`, `frameJoint`), `capsuleDist` / `nearestCapsule` in `rig/CreatureRig.ts` | A new `THREE.SkinnedMesh` set up by hand in a creature, or a capsule-distance loop (**guarded**; the mech, roc, worm and gargoyle meshes were copies of each other) |
 | A threat knocks a person down; a big monster hurts or throws the hero | `game/threats/monsterBlows.ts`: `threatKnock` (ledger entry, nobody indoors, down already or across the street), `monsterKnock` / `monsterKnockAround` for the big six (shrink-scaled, counted as hurt), `monsterHitsHero` / `monsterHitsHeroNear` (damage as for a 1.8 m body, a giant hero only staggers) | `reactions.knockDown` + `consequences.record(…'knockdown'…'threat')` by hand, or a private `hurtPlayer` with its own size maths (**guarded**; the tree forgot the size rule, and no copy kept sewer people safe from street stomps) |
+| A big monster wrecks a car or swats something flying | `game/threats/monsterBlows.ts`: `monsterWreck` (off the road, shrink-scaled fling, ledger, `wrecked` tally), `airNear` (drones on patrol, then the army's aircraft) and `droneTarget`; the army's artillery spot is `batteryPast` in `response/forces/battery.ts` | `traffic.wreckIt` + `makeWreck(… * k)` + `consequences.record(…'car', 'wreck'…)` by hand, or a private `airNear` (**guarded**; four monsters had the same `airNear`, the mech's cannon forgot to fling softer when shrunk) |
 
 ## Small helpers
 
@@ -112,6 +115,8 @@ Its open items are consolidated here one PR at a time.
 | An sRGB colour as linear | `srgbColor([r, g, b])` from `render/color.ts` (a `THREE.Color`), or `srgbToLinear(c)` from `core/math.ts` for one channel | A local `lin` / `srgbToLin`, or the 0.04045 curve typed out (**guarded**; GLSL/TSL shaders keep their own) |
 | Random numbers in game code | `Rng` from `core/rng.ts` (`new Rng(seed)`, `Rng.from(...)`, `deriveSeed`); saved state rolls from a seed, never `Math.random` | A hand-rolled `seed * 1103515245` LCG (the float product loses bits and the sequence decays; **guarded**) |
 | The hero's size against a 1.8 m body | `player.k` (`Player.ts`, `BASE_HEIGHT`) | `player.height / 1.8` typed out (**guarded**) |
+| A door near a spot; a grown-up stranger for a scene | `pickDoor(world, …)` in `sim/Population.ts`; `population.stranger(seed, salt, busy)` | A private `pickDoor` / `citizen` loop (street life, Leo Lightly, fame crowd, gentle giant each had one) |
+| A rounded box on a 2D canvas | `roundRect` from `ui/canvas.ts` | A local copy (map and in-world panels) |
 | Text into HTML | `esc` from `ui/esc.ts` (escapes `& < > " '`) | A local `esc` (the six old copies escaped different sets; **guarded**) |
 | Polygon or polyline maths (area, bounds, point in polygon, distance to the outline, length, reverse, rectangularity) | `core/geom2.ts`: `polyArea`, `polyBounds`, `pointInPoly`, `distPointPolyEdge`, `polylineLength` (`stride` 3 for x,z,extra routes), `reversePoly`, `rectangularity` | A local `polyBox`, `routeLength`, `reversed`, … (**guarded by body, not name**) |
 | Angle difference, turning toward an angle, 3D vector basics | `core/math.ts`: `angleDiff(from, to)` (= to − from, wrapped to ±π), `lerpAngle`, `v3add`, `v3sub`, `v3scale`, `v3madd`, `v3dot`, `v3cross`, `v3len`, `v3norm`, `v3lerp` (alias them to short names if you like) | A local `angDiff` / `turn` / `norm` / `cross` (**guarded by body**; a typed-out cross product is **guarded** too) |
