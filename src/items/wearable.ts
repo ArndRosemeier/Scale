@@ -11,7 +11,6 @@
  * meshes built by the items module and attached to a bone socket.
  */
 import type * as THREE from 'three';
-import type { ItemVisual } from './types';
 
 /** Abstract body regions (the humanoid module maps them to skin weights / bones). */
 export type BodyRegion =
@@ -103,6 +102,3 @@ export interface WearableSpec {
    *  cowl's eye holes. */
   eyeMask?: { color: [number, number, number]; under?: boolean };
 }
-
-/** Implemented by the items module. */
-export type WearableResolver = (defId: string, visual: ItemVisual) => WearableSpec | null;

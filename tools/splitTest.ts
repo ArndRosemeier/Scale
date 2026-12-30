@@ -140,7 +140,6 @@ export function splitChecks(check: Check): void {
         // (The same storey twice more, the fastest counts: other test workers share the CPU.)
         if (work) for (let k = 0; k < 2; k++) { const t1 = performance.now(); run(); ms = Math.min(ms, performance.now() - t1); }
         R.ms += ms;
-        const ov0 = R.overlap, lost0 = R.lost;
         judge(R, poly, plan.rooms.map((r: Room) => ({ type: r.type, poly: r.poly, hub: HUBS.has(r.type) })), plan.walls);
         if (work) { R.workStoreys++; R.workMs += ms; }
         const inRoom = (r: Room) => plan.furniture.filter((f) => pointInPoly(r.poly, f.x, f.z));

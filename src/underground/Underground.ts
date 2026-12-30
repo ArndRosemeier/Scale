@@ -73,6 +73,8 @@ export class Underground {
   readonly group = new THREE.Group();
   readonly tubes: Tube[] = [];
   readonly boxes: Box[] = [];
+  /** The station halls among the boxes (looked for every frame; nearly all boxes are side rooms). */
+  private readonly halls: Box[];
   readonly entrances = new Map<string, Entrance>();
   private built = new Map<string, THREE.Object3D>();
   /** Departure boards of the built station halls (one canvas per platform side, see updateBoards). */
@@ -166,6 +168,7 @@ export class Underground {
       }
       this.deep = this.deeps[0] ?? null;
     } catch (err) { console.warn('[deep]', err); }
+    this.halls = this.boxes.filter((b) => b.kind === 'station');
     const atlas = roomAtlas();
     this.mats = {
       lit: this.mat,
@@ -776,7 +779,7 @@ export class Underground {
       this.pumpBuilds(cam.position.x, cam.position.z);
     }
     // Headlamp underground (sewers are dark).
-    const inStation = under && this.boxes.some((b) => b.kind === 'station' && boxAt(b, player.x, player.y + 0.5, player.z, 2));
+    const inStation = under && this.halls.some((b) => boxAt(b, player.x, player.y + 0.5, player.z, 2));
     // Side rooms: animation, sounds; the slimes.
     const day = 1 - G.uNight.value;
     for (const br of this.builtRooms.values()) br.tick?.(time, day);
@@ -806,8 +809,7 @@ export class Underground {
     }
     // Station pool lights: the nearest station within reach gets both.
     let near: Box | null = null, nd = 160;
-    for (const b of this.boxes) {
-      if (b.kind !== 'station') continue;
+    for (const b of this.halls) {
       const d = Math.hypot(b.cx - cam.position.x, b.cz - cam.position.z);
       if (d < nd) { nd = d; near = b; }
     }

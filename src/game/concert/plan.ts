@@ -18,6 +18,7 @@
 import { Rng, deriveSeed } from '../../core/rng';
 import { siteToWorld, worldToSite, type Landmark } from '../../plan/landmarks';
 import { stadiumBowl } from '../../plan/landmarkParts';
+import { gameDay } from '../../core/clock';
 
 /** Game hours of the evening (of every day): doors, show, last song, crowd gone. */
 export const DOORS = 18, SHOW = 19, SHOW_END = 23, OUT = 23.75;
@@ -26,7 +27,7 @@ export type ConcertPhase = 'none' | 'doors' | 'show' | 'out';
 
 /** Where in the evening a moment is (hoursAbs: game hours since day 0, 00:00). */
 export function concertAt(hoursAbs: number): { phase: ConcertPhase; day: number; t: number } {
-  const day = Math.floor(hoursAbs / 24), h = hoursAbs - day * 24;
+  const day = gameDay(hoursAbs), h = hoursAbs - day * 24;
   if (h < DOORS || h >= OUT) return { phase: 'none', day, t: 0 };
   if (h < SHOW) return { phase: 'doors', day, t: (h - DOORS) / (SHOW - DOORS) };
   if (h < SHOW_END) return { phase: 'show', day, t: (h - SHOW) / (SHOW_END - SHOW) };

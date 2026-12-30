@@ -1,3 +1,4 @@
+import { dayClockAt } from '../../core/clock';
 /**
  * What the hero knows (GAME_MASTER_PLAN §3): story threads (a villain group, a threat, a favour,
  * the sidekick), each a short list of clues the hero saw or heard, newest last. The tracker shows
@@ -178,8 +179,7 @@ function cleanClue(c: Clue): Clue {
 
 /** "Day 3, 14:05" for a clue's time. */
 export function clueTime(at: number): string {
-  const day = Math.floor(at / 24), h = ((at % 24) + 24) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-  return `Day ${day + 1}, ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  return dayClockAt(at);
 }
 
 /** HTML of a toast or bubble line made plain for a clue ("<b>…</b>" and entities out). */

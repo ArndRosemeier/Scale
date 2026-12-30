@@ -14,6 +14,7 @@ import { isArcade, isClothesShop } from '../../../interior/InteriorGen';
 import type { CellPlan } from '../../../plan/cell';
 import type { BuildingDesc } from '../../../plan/building';
 import type { MacroPlan } from '../../../plan/types';
+import { hourOfDay } from '../../../core/clock';
 
 /** Her height (m), and her pigeon's body length (m: a big, well-fed one). */
 export const FLORIST_H = 0.15;
@@ -132,7 +133,7 @@ export function gardensFor(plan: CellPlan, home: Pick<FloristHome, 'stand' | 'b'
 export type FloristDay = 'asleep' | 'open' | 'evening';
 
 export function floristDay(hour: number): FloristDay {
-  const h = ((hour % 24) + 24) % 24;
+  const h = hourOfDay(hour);
   if (h < 6.5 || h >= 21.5) return 'asleep';
   if (h >= 19) return 'evening';
   return 'open';

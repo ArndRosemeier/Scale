@@ -66,7 +66,6 @@ export class ManholeClimb {
   /** The scene in progress (null: none). */
   /** The manhole being climbed (null: none). */
   spot: ManholeSpot | null = null;
-  private dir: 'down' | 'up' = 'down';
   private segs: Segment[] = [];
   private seg = 0;
   private segT = 0;
@@ -113,7 +112,6 @@ export class ManholeClimb {
   start(spot: ManholeSpot, dir: 'down' | 'up'): void {
     const P = this.h.player;
     this.spot = spot;
-    this.dir = dir;
     this.G = this.h.underground.groundAt(spot.x, spot.z) - spot.floor;
     this.k = P.height / 1.8;
     this.ik = P.height >= 1.2;

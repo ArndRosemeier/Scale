@@ -69,16 +69,3 @@ export function patchSkyOcclusion(material: THREE.Material, mode: SkyVisMode, in
   material.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|sky:' + mode;
   return patch;
 }
-
-/**
- * CPU estimate of sky visibility for a dynamic object at (x,y,z): 1 above the
- * 2D surface, fading to 0 a few meters below it, and 0 in the underworld.
- * `surfaceY` should come from WorldGenerator.heightAt.
- */
-export function estimateSkyVis(y: number, surfaceY: number, openAbove = false): number {
-  if (openAbove) return 1;
-  const depth = surfaceY - y;
-  if (depth < 1.5) return 1;
-  const t = Math.min(1, (depth - 1.5) / 10);
-  return 1 - t * t * (3 - 2 * t);
-}

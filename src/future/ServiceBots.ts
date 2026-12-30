@@ -27,6 +27,7 @@ import { gawkAt } from './attention';
 import type { LocalGround } from './ground';
 import { statusOf } from '../shared/status';
 import { malLed, MAL_KEEP_R, ROGUE_RED, type Malfunction, type MalfunctionCtl } from './malfunction';
+import { hourOfDay } from '../core/clock';
 const _sm = new THREE.Matrix4();
 
 const enum Role { Director = 0, Greeter = 1 }
@@ -114,7 +115,7 @@ export class ServiceBots {
   update(dt: number, hours: number, px: number, pz: number, player: PlayerProbe, cam: THREE.Camera): void {
     this.t += dt;
     if (this.t - this.scanT > 4) { this.scanT = this.t; this.scan(px, pz); }
-    const h = ((hours % 24) + 24) % 24;
+    const h = hourOfDay(hours);
     // Posts: staffed by day (traffic duty 7-21, greeters 8-21); spawn / leave out of sight.
     for (const p of this.posts) {
       const on = p.role === Role.Director ? h >= 7 && h < 21 : h >= 8 && h < 21;

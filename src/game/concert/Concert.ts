@@ -456,7 +456,7 @@ export class Concert {
   // ================================================================== the pit
 
   private stepFans(dt: number, at: { phase: ConcertPhase; t: number }, d: number, song: boolean): void {
-    const P = this.plan!, g = this.g, S = this.show;
+    const P = this.plan!, S = this.show;
     // Those gone, hit, knocked down or taken over: not ours any more.
     for (const f of [...this.fans]) {
       const a = f.a, act = a.actor;
@@ -569,7 +569,7 @@ export class Concert {
   // ================================================================== the band
 
   private stepBand(dt: number, at: { phase: ConcertPhase; t: number }, d: number, song: Extract<Item, { kind: 'song' }> | null): void {
-    const P = this.plan!, g = this.g, S = this.show;
+    const P = this.plan!, S = this.show;
     for (const b of [...this.band]) {
       if (!b.a.alive || b.a.actor?.owner !== CONCERT_OWNER || b.a.actor.hitByPlayer || b.a.state === PState.Down) {
         if (b.a.actor?.owner === CONCERT_OWNER) { b.a.actor = undefined; b.a.floorAt = undefined; }

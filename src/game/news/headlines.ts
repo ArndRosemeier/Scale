@@ -7,6 +7,7 @@
  */
 import type { CrimeKind } from '../crime/Crime';
 import type { Safety } from './pulse';
+import { gameDay } from '../../core/clock';
 
 /** shard: the glowing stone found in the city (game/sidekick); swarm / walker / stare: the Wardens (game/aliens). */
 /** freed: a block of the lawless district taken back (end 'hero': the last one, the district is free). */
@@ -102,7 +103,7 @@ export function whenWord(t: number, now: number): string {
   const ago = now - t;
   if (ago < 0.75) return 'just now';
   if (ago < 3) return 'earlier today';
-  const day = Math.floor(t / 24), today = Math.floor(now / 24), h = t - day * 24;
+  const day = gameDay(t), today = gameDay(now), h = t - day * 24;
   const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
   if (day === today) return part === 'night' ? 'last night' : `this ${part}`;
   if (day === today - 1) return part === 'night' || part === 'evening' ? 'last night' : 'yesterday';

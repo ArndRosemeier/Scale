@@ -17,6 +17,7 @@ import { clamp, lerp, smoothstep } from '../core/math';
 import { hash32, hashToFloat } from '../core/rng';
 import { heldItem } from '../humanoid/client/wardrobe';
 import { PState, type PedAgent } from '../sim/Pedestrians';
+import { dayClockAt } from '../core/clock';
 
 const KEY = 'scale.weather';
 /** Rain streaks at full intensity (2 vertices each). */
@@ -108,7 +109,7 @@ export class Weather {
     return {
       kind: this.kind, setting: this.setting, wet: r2(this.wet),
       ...Object.fromEntries(Object.entries(this.p).map(([k, v]) => [k, r2(v)])),
-      next: `${n.kind} at ${fmtH(n.start)}`, strikes: this.stats.strikes, sheltering: this.shelters.size, umbrellas: this.stats.umbrellas,
+      next: `${n.kind} at ${dayClockAt(n.start)}`, strikes: this.stats.strikes, sheltering: this.shelters.size, umbrellas: this.stats.umbrellas,
     };
   }
 
@@ -117,7 +118,7 @@ export class Weather {
     const h = this.g.sky.hoursAbs + this.skipH;
     const out: string[] = [];
     let i = this.schedule.indexAt(h);
-    for (let k = 0; k < n; k++, i++) { const s = this.schedule.segAt(i); out.push(`${fmtH(s.start)} ${s.kind}`); }
+    for (let k = 0; k < n; k++, i++) { const s = this.schedule.segAt(i); out.push(`${dayClockAt(s.start)} ${s.kind}`); }
     return out;
   }
 
@@ -402,10 +403,6 @@ void main() { gl_FragColor = vec4(uCol, vA * uAlpha); }`,
 
 const _fwd = new THREE.Vector3();
 
-function fmtH(h: number): string {
-  const d = Math.floor(h / 24), hr = ((h % 24) + 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
-  return `day ${d} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-}
 
 function loadSetting(): WeatherKind | null {
   try {

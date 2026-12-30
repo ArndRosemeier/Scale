@@ -5156,11 +5156,14 @@ section('car damage: one helper', async () => {
       const full = `${dir}/${f}`;
       if (statSync(full).isDirectory()) { walkC(full); continue; }
       if (!/\.ts$/.test(f) || full.endsWith('sim/Traffic.ts')) continue;
-      if (/\.damage\s*=\s*Math\.min\(/.test(readFileSync(full, 'utf8'))) hand.push(full);
+      const txt = readFileSync(full, 'utf8');
+      if (/\.damage\s*=\s*Math\.min\(/.test(txt)) hand.push(full);
+      // Scaring off drivers near something: Traffic.scare.
+      if (/for \(const v of [\w.]*traffic\.vehicles\)[^;]*\.fear = Math\.max\(/.test(txt)) hand.push(`${full} (scare)`);
     }
   };
   walkC('src');
-  check(hand.length === 0, `cars: every dent goes through dentCar (${hand.join(', ') || 'no hand-written copies'})`);
+  check(hand.length === 0, `cars: every dent goes through dentCar, every scare through Traffic.scare (${hand.join(', ') || 'no hand-written copies'})`);
 });
 
 // Small helpers have one home: scalar maths in src/core/math.ts, HTML escaping in src/ui/esc.ts.
@@ -5209,6 +5212,29 @@ section('game-time timers', async () => {
   };
   walkT('src/game');
   check(timers.length === 0, `later: no wall-clock timers in gameplay (${timers.join(', ') || 'none'})`);
+});
+
+// Game clock arithmetic and labels have one home (core/clock.ts): the hour of the day, the day of an
+// absolute hour, "14:05" and "Day 3, 14:05" (the weather report used to say "day 0", saves "Day 1").
+section('game clock: one home', async () => {
+  const { hourOfDay, gameDay, clockHM, dayClock, dayClockAt } = await import('../src/core/clock');
+  check(hourOfDay(-1) === 23 && hourOfDay(50) === 2 && gameDay(47.9) === 1 && gameDay(-0.5) === -1, 'clock: hour of the day and day of an absolute hour, also before the start');
+  check(clockHM(13.9999) === '13:59' && clockHM(7.5, '-') === '07-30', `clock: minutes are cut, never rounded up (${clockHM(13.9999)})`);
+  check(dayClockAt(2 * 24 + 14 + 5 / 60 + 1e-9) === 'Day 3, 14:05' && dayClock(0, 18.75, ' ') === 'Day 1 18:45', `clock: days shown from 1 (${dayClockAt(2 * 24 + 14 + 5 / 60 + 1e-9)})`);
+  const hand: string[] = [];
+  const walkK = (dir: string): void => {
+    for (const f of readdirSync(dir)) {
+      const full = `${dir}/${f}`;
+      if (statSync(full).isDirectory()) { walkK(full); continue; }
+      if (!f.endsWith('.ts') || full.endsWith('core/clock.ts')) continue;
+      const txt = readFileSync(full, 'utf8');
+      if (/% 24\) \+ 24\) % 24/.test(txt)) hand.push(`${full} (hour of day)`);
+      if (/String\([a-z]{1,2}\)\.padStart\(2, '0'\)\}[:-]\$\{String\(/.test(txt)) hand.push(`${full} (HH:MM)`);
+      if (/Math\.floor\(\s*[\w.]*(?:hoursAbs|hours|now)\s*\/\s*24\)/.test(txt)) hand.push(`${full} (day of)`);
+    }
+  };
+  walkK('src');
+  check(hand.length === 0, `clock: hours, days and clock labels through core/clock.ts (${hand.join(', ') || 'none'})`);
 });
 
 // Bodies are underground by Underground.feetUnder (feet height), not a hand-written isUnder(x, y + 0.5, z).
@@ -5291,16 +5317,71 @@ section('rewards: one path', async () => {
 
 // A monster's anger, armour and credit go through game/threats/aggro.ts, so they agree on who earned a win.
 section('threat aggro: one home', async () => {
+  const { hitZone, bookHit } = await import('../src/game/threats/aggro');
+  const Zs = { back: { id: 'back' }, head: { id: 'head' } };
+  const M = { zone: (id: string) => Zs[id as 'back'] ?? Zs.back, zoneAt: (_x: number, y: number) => (y > 5 ? { zone: Zs.head } : null) };
+  check(hitZone(M, 'head', { cause: 'player' } as never, 'back', 0, 0) === Zs.head && hitZone(M, Zs.back, {}, 'back', 0, 0) === Zs.back
+    && hitZone(M, null, { x: 0, y: 9, z: 0 }, 'back', 0, 0) === Zs.head && hitZone(M, null, { x: 0, z: 0 }, 'back', 9, 0) === Zs.head
+    && hitZone(M, null, {}, 'back', 9, 0) === Zs.back, 'threats: a hit lands on the named zone, the given one, the one nearest its source, else the fallback');
+  const A = new Map<string, number>();
+  const k = bookHit(A, { cause: 'police', key: 'squad1', aggro: 3 }, 10, 100);
+  bookHit(A, { cause: 'player' }, 0, 50);
+  check(k === 'squad1' && A.get('squad1') === 15 && A.get('player') === 1, `threats: anger = what got through + 2 % of what was thrown + any extra (${[...A].join(' ')})`);
   const hand: string[] = [];
   const walkA = (dir: string): void => {
     for (const f of readdirSync(dir)) {
       const full = `${dir}/${f}`;
       if (statSync(full).isDirectory()) { walkA(full); continue; }
-      if (f.endsWith('.ts') && !full.endsWith('threats/aggro.ts') && /aggro\.(set|delete)\(|armour\)\)? \* \(weak \?/.test(readFileSync(full, 'utf8'))) hand.push(full);
+      if (f.endsWith('.ts') && !full.endsWith('threats/aggro.ts') && /aggro\.(set|delete)\(|armour\)\)? \* \(weak \?|amount \* 0\.02|\?\.zone : null\) \?\? this\.zone\(/.test(readFileSync(full, 'utf8'))) hand.push(full);
     }
   };
   walkA('src');
-  check(hand.length === 0, `threats: aggro and armour through threats/aggro.ts (${hand.join(', ') || 'none'})`);
+  check(hand.length === 0, `threats: aggro, armour, hit zone and hit anger through threats/aggro.ts (${hand.join(', ') || 'none'})`);
+});
+
+// A threat knocking someone down, and a big monster hurting the hero, go through game/threats/monsterBlows.ts:
+// the six big monsters each had their own copies (no same-side rule; the tree forgot the size rule).
+section('monster blows: one home', async () => {
+  const { threatKnock, monsterKnockAround, monsterHitsHero } = await import('../src/game/threats/monsterBlows');
+  const { PlayerHealth } = await import('../src/game/PlayerHealth');
+  const knocked: string[] = [], booked: string[] = [];
+  const person = (id: string, y: number, inside = false) => ({ id, x: 0, y, z: 0, inside, state: 0 });
+  const crowd = [person('street', 0), person('sewer', -6), person('indoors', 0, true)];
+  const fakeG = (k: number) => {
+    const player = { k, height: 1.8 * k, radius: 0.4, flying: false, grounded: true, downT: 0, pos: { x: 3, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 } };
+    return {
+      underground: { sameSide: (_ax: number, ay: number, _az: number, _bx: number, by: number) => (ay < -2) === (by < -2) },
+      reactions: { knockDown: (a: { id: string }) => knocked.push(a.id) },
+      consequences: { record: (power: string, _t: string, _e: string, _x: number, _z: number, a: { id: string }) => booked.push(`${power}:${a.id}`) },
+      peds: { neighbours: () => crowd },
+      camRig: { addShake: () => {} },
+      player,
+      crime: { health: new PlayerHealth(player as never, false) },
+    };
+  };
+  const g = fakeG(1);
+  const m = { height: 40, hurt: 0, stats: { knocked: 0, playerHits: 0 } };
+  monsterKnockAround(g as never, m, 'strider', 0, 0, 0, 5, 6);
+  check(knocked.join() === 'street' && booked.join() === 'strider:street' && m.hurt === 1 && m.stats.knocked === 1,
+    `monsters: a street stomp floors the passer-by, not the sewer worker below or anyone indoors, and books it (${knocked.join()} / ${booked.join()})`);
+  check(!threatKnock(g as never, 'brood', crowd[0] as never, 0, 0, 3, -6), 'monsters: a blow down in the sewer does not reach the street');
+  // Damage as for a 1.8 m body: PlayerHealth divides by k³, the monster multiplies it back (the tree used to forget).
+  const lost = (k: number) => { const G = fakeG(k), H = G.crime.health, hp0 = H.hp; monsterHitsHero(G as never, { height: 40, hurt: 0, stats: { knocked: 0, playerHits: 0 } }, 30, 0, 0, 0, 0, { down: 1.2, shake: 0.3 }); return hp0 - H.hp; };
+  const a = lost(1), b = lost(1.5);
+  check(a > 0 && Math.abs(a - b) < 1e-6, `monsters: a monster towering over the hero hurts a bigger hero just as much (${a.toFixed(1)} vs ${b.toFixed(1)})`);
+  const hand: string[] = [];
+  const walkB = (dir: string): void => {
+    for (const f of readdirSync(dir)) {
+      const full = `${dir}/${f}`;
+      if (statSync(full).isDirectory()) { walkB(full); continue; }
+      if (!f.endsWith('.ts') || full.endsWith('threats/monsterBlows.ts')) continue;
+      const txt = readFileSync(full, 'utf8');
+      if (/consequences\.record\([^;]*'person', 'knockdown'[^;]*'threat'\)/.test(txt)) hand.push(`${full} (knock)`);
+      if (full.includes('game/threats/') && !full.endsWith('PlayerRampage.ts') && /\.k \*\* 3/.test(txt)) hand.push(`${full} (hero blow)`);
+    }
+  };
+  walkB('src');
+  check(hand.length === 0, `monsters: knocks and blows on the hero through threats/monsterBlows.ts (${hand.join(', ') || 'none'})`);
 });
 
 // "Can I see / hit that target" goes through game.sight.clear (Targeting.sees): the Tab list, the click pick and the

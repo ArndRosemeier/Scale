@@ -78,7 +78,7 @@ export class Interiors {
     private world: WorldIndex,
     private destruction: Destruction,
     private streamer: CityStreamer,
-    private collision: Collision,
+    collision: Collision,
     private pop: Population,
     private peds: Pedestrians,
   ) {

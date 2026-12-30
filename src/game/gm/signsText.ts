@@ -4,6 +4,7 @@
  * the hero was elsewhere. Pure (selftest "game master").
  */
 import type { BossOpKind } from '../crime/Crime';
+import { gameDay } from '../../core/clock';
 
 /** Seen: members casing the site ("{group}" "{where}" filled in). */
 export const CASING_SEEN: Record<BossOpKind, string> = {
@@ -54,7 +55,7 @@ const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (
 /** When a planned job is, as people say it ("within the hour", "around 22:00", "tomorrow around 9:00"). */
 export function whenSaid(at: number, now: number): string {
   if (at - now < 1) return 'within the hour';
-  const h = Math.round(at) % 24, day = Math.floor(Math.round(at) / 24) - Math.floor(now / 24);
+  const h = Math.round(at) % 24, day = gameDay(Math.round(at)) - gameDay(now);
   return `${day >= 1 ? 'tomorrow ' : h >= 18 ? 'tonight ' : ''}around ${h}:00`;
 }
 

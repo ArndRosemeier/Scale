@@ -10,7 +10,7 @@
 import { Rng, deriveSeed } from '../core/rng';
 import type { Landmark } from './landmarks';
 import {
-  Kit, mat, wallRun, entranceSteps, type Opt, type PartMat, type RGB,
+  Kit, mat, wallRun, entranceSteps, type Opt, type RGB,
   WIN, CURTAIN, ROOF, GLOW, LIT, PLASTER, PANEL, METAL, GLASS, GRANITE, GRAVEL, WHITE, LIME,
 } from './landmarkParts';
 import { emptyDesign, type Design, type P2 } from '../interior/design/types';

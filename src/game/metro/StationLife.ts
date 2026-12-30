@@ -20,7 +20,7 @@ import type { MetroLine } from '../../plan/types';
 import type { Citizen } from '../../sim/Population';
 import { PState, type PedAgent } from '../../sim/Pedestrians';
 import { makeActor, attach, METRO_OWNER } from '../../sim/actors/Actor';
-import { PLATFORM_H, PLATFORM_EDGE, PLATFORM_W, CAR_W, CAR_L, CAR_FLOOR, DOOR_U, DOOR_CLOSE, TRAIN_SEATS, seatYaw, platformSeats } from '../../underground/layout';
+import { CARS, PLATFORM_H, PLATFORM_EDGE, PLATFORM_W, CAR_W, CAR_L, CAR_FLOOR, DOOR_U, DOOR_CLOSE, TRAIN_SEATS, seatYaw, platformSeats } from '../../underground/layout';
 
 /** A car of a train as the metro reports it (see Underground.cars). */
 export interface MetroCar {
@@ -81,7 +81,7 @@ interface Commuter {
   /** Waiting: where (and facing), seated on a platform bench or not. */
   spot: { x: number; z: number; yaw: number; sit: boolean } | null;
   /** Boarding / riding / alighting: the car (key) and the place in it (car-local u, v), seated. */
-  car: string;
+  car: number;
   at: [number, number];
   seated: boolean;
   /** Seconds in the mode; the walk's no-progress watch. */
@@ -91,16 +91,22 @@ interface Commuter {
   downed?: boolean;
 }
 
-const carKey = (c: MetroCar) => `${c.line}:${c.k}:${c.slot}`;
+/**
+ * A car's key: line, train and slot packed into one number (-1: none). (Every car of every line
+ * is looked at every frame: string keys and a map of them cost most of station life's time.)
+ */
+const carKey = (c: MetroCar) => (c.line * 4096 + c.k) * (2 * CARS + 1) + Math.round(c.slot * 2) + CARS;
+/** A stop of a car (its key and the station index of the stop) for `stopped`. */
+const stopKey = (key: number, next: number) => key * 1024 + next + 1;
 
 export class StationLife {
   private people: Commuter[] = [];
   private active = new Set<number>();
   private nextArrival = new Map<number, number>();
   /** Cars that got their riders on this approach. */
-  private populated = new Set<string>();
+  private populated = new Set<number>();
   /** Stops already handled (car key and stop: doors opened, alighting chosen). */
-  private stopped = new Set<string>();
+  private stopped = new Set<number>();
   private serial = 1;
   private time = 0;
   readonly stats = { spawned: 0, boarded: 0, alighted: 0, left: 0, stuck: 0, crossed: 0 };
@@ -114,14 +120,18 @@ export class StationLife {
 
   update(dt: number, px: number, py: number, pz: number): void {
     this.time += dt;
-    const cars = new Map<string, MetroCar>();
-    for (const c of this.m.cars) cars.set(carKey(c), c);
+    // The cars by key, made only once someone is on (or getting on or off) a train.
+    let byKey: Map<number, MetroCar> | null = null;
+    const cars = (key: number): MetroCar | undefined => {
+      if (!byKey) { byKey = new Map(); for (const c of this.m.cars) byKey.set(carKey(c), c); }
+      return byKey.get(key);
+    };
     // Gone (despawned, taken over): forget. (Knocked down: still theirs; they get up again, and one
     // knocked off the platform and forgotten got up on the track bed with nobody to see to them.)
     this.people = this.people.filter((q) => q.a.alive && q.a.actor?.owner === METRO_OWNER);
     // Halls around the player.
-    this.m.boxes.forEach((b, bi) => {
-      if (b.kind !== 'station') return;
+    for (const bi of this.halls()) {
+      const b = this.m.boxes[bi];
       const d = Math.hypot(b.cx - px, b.cz - pz) - b.hu, deep = Math.abs(py - b.y0) < 90;
       const on = deep && d < METRO_LIFE.activeR, off = !deep || d > METRO_LIFE.activeR + 40;
       if (on && !this.active.has(bi)) { this.active.add(bi); this.populate(bi); }
@@ -129,7 +139,7 @@ export class StationLife {
         this.active.delete(bi);
         for (const q of this.people) if (q.hall === bi && q.mode !== 'ride') this.drop(q);
       }
-    });
+    }
     // People coming down the stairs.
     for (const bi of this.active) {
       const t = this.nextArrival.get(bi) ?? this.time + this.rand(bi * 7 + 1) * METRO_LIFE.arriveEvery[1];
@@ -140,7 +150,8 @@ export class StationLife {
       } else this.nextArrival.set(bi, t);
     }
     // Trains: riders in the cars near the player, doors opening at a lived-in station.
-    for (const [key, c] of cars) {
+    for (const c of this.m.cars) {
+      const key = carKey(c);
       const d = Math.hypot(c.x - px, c.z - pz);
       if (d < METRO_LIFE.carR && !this.populated.has(key)) { this.populated.add(key); this.fillCar(c); }
       else if (d > METRO_LIFE.carR + 40 && this.populated.has(key)) {
@@ -149,9 +160,9 @@ export class StationLife {
       }
       if (c.open) {
         const bi = this.hallAt(c);
-        const sk = `${key}:${c.next}`;
+        const sk = stopKey(key, c.next);
         if (bi >= 0 && this.active.has(bi) && !this.stopped.has(sk)) { this.stopped.add(sk); this.doorsOpen(c, bi); }
-      } else if (!c.dwell && this.stopped.size) for (const s of [`${key}:${c.next - 1}`, `${key}:${c.next + 1}`]) this.stopped.delete(s);
+      } else if (!c.dwell && this.stopped.size) { this.stopped.delete(stopKey(key, c.next - 1)); this.stopped.delete(stopKey(key, c.next + 1)); }
     }
     for (const q of this.people) this.step(q, dt, cars);
     this.people = this.people.filter((q) => q.a.alive);
@@ -162,7 +173,21 @@ export class StationLife {
     if (!c.dwell) return -1;
     const line = this.lines[c.line];
     const st = line?.stations[c.next];
-    return this.m.boxes.findIndex((b) => b.kind === 'station' && b.line === c.line && b.station === st);
+    for (const bi of this.halls()) { const b = this.m.boxes[bi]; if (b.line === c.line && b.station === st) return bi; }
+    return -1;
+  }
+
+  private hallList: number[] | null = null;
+  private hallsOf = -1;
+  /** Indices of the station halls among the metro's boxes (most boxes are sewer rooms). */
+  private halls(): number[] {
+    const B = this.m.boxes;
+    if (!this.hallList || this.hallsOf !== B.length) {
+      this.hallList = [];
+      B.forEach((b, bi) => { if (b.kind === 'station') this.hallList!.push(bi); });
+      this.hallsOf = B.length;
+    }
+    return this.hallList;
   }
 
   // ------------------------------------------------------------ spawning
@@ -178,7 +203,7 @@ export class StationLife {
     a.y = y;
     a.pref = METRO_LIFE.walk * (0.85 + 0.3 * hashToFloat(seed));
     attach(a, makeActor('bystander', METRO_OWNER));
-    const q: Commuter = { a, mode, hall, side, path: [], wp: 0, then: 'wait', spot: null, car: '', at: [0, 0], seated: false, t: 0, best: Infinity, stall: 0 };
+    const q: Commuter = { a, mode, hall, side, path: [], wp: 0, then: 'wait', spot: null, car: -1, at: [0, 0], seated: false, t: 0, best: Infinity, stall: 0 };
     this.people.push(q);
     this.stats.spawned++;
     return q;
@@ -336,17 +361,17 @@ export class StationLife {
     }
   }
 
-  private taken(key: string): [number, number][] {
+  private taken(key: number): [number, number][] {
     return this.people.filter((q) => q.car === key && (q.mode === 'ride' || q.mode === 'board')).map((q) => q.at);
   }
 
-  private freeSeat(key: string): [number, number] | null {
+  private freeSeat(key: number): [number, number] | null {
     const used = this.taken(key);
     const free = TRAIN_SEATS.filter(([u, v]) => !used.some(([a, b]) => Math.abs(a - u) < 0.3 && Math.abs(b - v) < 0.3));
     return free.length ? free[Math.floor(this.rnd() * free.length)] : null;
   }
 
-  private standPlace(key: string): [number, number] | null {
+  private standPlace(key: number): [number, number] | null {
     const used = this.taken(key);
     const spots: [number, number][] = [];
     for (const d of DOOR_U) for (const du of [-0.45, 0.45]) for (const v of [-0.55, 0.55]) spots.push([d + du, v]);
@@ -391,7 +416,7 @@ export class StationLife {
     a.heading = s.yaw;
   }
 
-  private step(q: Commuter, dt: number, cars: Map<string, MetroCar>): void {
+  private step(q: Commuter, dt: number, cars: (key: number) => MetroCar | undefined): void {
     const a = q.a, act = a.actor!;
     q.t += dt;
     act.move = null;
@@ -403,7 +428,7 @@ export class StationLife {
       q.downed = false;
       const bi = this.hallOf(q);
       if (bi < 0) { this.drop(q); return; }
-      q.hall = bi; q.car = ''; q.seated = false;
+      q.hall = bi; q.car = -1; q.seated = false;
       q.side = Math.sign(this.boxV(this.m.boxes[bi], a.x, a.z)) || q.side || 1;
       q.spot = this.pickSpot(bi, q.side);
       this.walk(q, [q.spot.x, q.spot.z], 'wait');
@@ -424,7 +449,7 @@ export class StationLife {
         break;
       }
       case 'board': {
-        const c = cars.get(q.car);
+        const c = cars(q.car);
         if (!c) { this.drop(q); break; }
         if (!c.open) {
           // The doors shut on the way: in the car already → ride along; else back to waiting (never
@@ -441,7 +466,7 @@ export class StationLife {
         break;
       }
       case 'ride': {
-        const c = cars.get(q.car);
+        const c = cars(q.car);
         if (!c) { this.drop(q); break; }
         const [x, z] = this.m.carWorld(c, q.at[0], q.at[1]);
         a.x = x; a.z = z; a.y = c.y + CAR_FLOOR;
@@ -451,7 +476,7 @@ export class StationLife {
         break;
       }
       case 'alight': {
-        const c = cars.get(q.car);
+        const c = cars(q.car);
         if (!c || (!c.open && (q.wp < 2 || this.inCar(c, a)))) {
           // The doors shut before they were out: ride on (on their place in the car).
           if (c) { q.mode = 'ride'; q.hall = -1; } else this.drop(q);
@@ -459,7 +484,7 @@ export class StationLife {
         }
         if (!this.follow(q, dt, a.pref)) break;
         this.stats.alighted++;
-        q.car = '';
+        q.car = -1;
         const path = this.exitPath(q.hall, q.side, a.x, a.z);
         if (path) this.walk(q, path, 'gone');
         else { q.spot = this.pickSpot(q.hall, q.side); this.walk(q, [q.spot.x, q.spot.z], 'wait'); }
@@ -502,7 +527,7 @@ export class StationLife {
   }
 
   private backToWaiting(q: Commuter): void {
-    q.car = '';
+    q.car = -1;
     const b = this.m.boxes[q.hall];
     if (!b) { this.drop(q); return; }
     q.spot = this.pickSpot(q.hall, q.side);

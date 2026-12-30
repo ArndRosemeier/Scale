@@ -14,6 +14,7 @@ import type { MacroPlan } from '../plan/types';
 import type { BuildingDesc } from '../plan/building';
 import { polyCentroid, polyArea } from '../core/geom2';
 import { doorBayOf } from '../build/buildingLayout';
+import { gameDay } from '../core/clock';
 
 export const enum Role { Child = 0, Adult = 1, Senior = 2, Worker = 3 }
 export const enum Mode { Walk = 0, Car = 1, Metro = 2 }
@@ -242,7 +243,7 @@ export class Population {
    * or travelling (trip + progress 0..1 by time).
    */
   stateAt(c: Citizen, h: number): { stay: Stay | null; trip: Trip | null; tripEnd: number } {
-    const day = Math.floor(h / 24);
+    const day = gameDay(h);
     for (const d of [day, day - 1]) {
       const p = this.dayPlan(c, d);
       for (let i = 0; i < p.trips.length; i++) {

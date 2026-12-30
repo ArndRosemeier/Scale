@@ -32,7 +32,6 @@
 import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { Rng } from '../../../core/rng';
-import { PState, type PedAgent } from '../../../sim/Pedestrians';
 import { VState, type Vehicle } from '../../../sim/Traffic';
 import { DKind } from '../../../future/Drones';
 import { dealtBy } from '../../../shared/status';
@@ -45,13 +44,17 @@ import type { Cause } from '../../Stimuli';
 import type { BuildingRef } from '../../../world/WorldIndex';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
+import { monsterKnockAround, monsterHitsHero, nearFalloff, type HeroBlowFeel } from '../monsterBlows';
 import { WormRig, WORM, wormRadius } from './wormRig';
 import type { WormMesh } from './WormMesh';
 import { planBurrowerRoute, type BurrowRoute } from './burrowerRoute';
 import { routeAt, nearestS } from '../StriderRoute';
 import { closestOnPoly } from '../../../core/geom2';
 import { SINK, type Sinkholes } from './Sinkholes';
+
+/** A blow on the hero: down 1.4 s when thrown, a strong shake. */
+const WORM_BLOW: HeroBlowFeel = { down: 1.4, shake: 0.4 };
 
 export const BURROWER = {
   hp: 2600,
@@ -254,10 +257,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (this.defeated || this.mode === 'gone' || amount <= 0 || !this.surfaced) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('body');
+    const Z = hitZone<ThreatZone>(this, zone, src, 'body', this.y, this.z);
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, BURROWER.weakMul);
     this.hp = Math.max(0, this.hp - dealt);
@@ -265,7 +265,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    bookAggro(this.aggro, src.key ?? src.cause, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(BURROWER.karma.weak, 'hit the worm where it hurts');
     this.react(dealt, weak, src);
     return { dealt, zone: Z, weak };
@@ -701,7 +701,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
       case 'slam': {
         const y = this.ground(T.x, T.z);
         this.stats.broken += g.interactions.steps.land(T.x, y, T.z, E, BURROWER.height, { cause: 'threat', own: false, sound: 'burrower_slam', ref: 90, maxR: 500, foot: 6 * sc });
-        for (const a of g.peds.neighbours(T.x, T.z, 9 * sc, [])) this.knock(a, T.x, T.z, 8);
+        monsterKnockAround(g, this, 'burrower', T.x, y, T.z, 9 * sc, 8);
         for (const v of [...g.traffic.vehicles, ...g.parkedCars]) if (v.state !== VState.Crushed && Math.hypot(v.x - T.x, v.z - T.z) < 5 * sc) { g.traffic.crush(v); this.stats.wrecked++; }
         g.props.hit(T.x, y + 1, T.z, 6 * sc, 0, -2e4, 0);
         this.hurtPlayerNear(T.x, T.z, 8, 40, 12);
@@ -721,7 +721,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
           const y = this.ground(T.x, T.z);
           g.interactions.steps.land(T.x, y, T.z, E * 0.5, BURROWER.height, { cause: 'threat', own: false, sound: 'burrower_slam', ref: 70, maxR: 400, foot: 4 * sc });
         }
-        for (const a of g.peds.neighbours(T.x, T.z, 6 * sc, [])) this.knock(a, T.x, T.z, 6);
+        monsterKnockAround(g, this, 'burrower', T.x, this.ground(T.x, T.z), T.z, 6 * sc, 6);
         this.hurtPlayerNear(T.x, T.z, 6, 30, 10);
         this.onBlow?.('swipe', T.x, T.y, T.z, 6 * sc);
         break;
@@ -976,7 +976,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
         const mx = (c.ax + c.bx) / 2, my = (c.ay + c.by) / 2, mz = (c.az + c.bz) / 2;
         if (my < this.ground(mx, mz) - 2) continue;
         for (const v of [...g.traffic.vehicles, ...g.parkedCars]) if (v.state !== VState.Crushed && Math.hypot(v.x - mx, v.z - mz) < c.r + 1.5) { g.traffic.crush(v); this.stats.wrecked++; }
-        for (const a of g.peds.neighbours(mx, mz, c.r + 2, [])) this.knock(a, mx, mz, 5);
+        monsterKnockAround(g, this, 'burrower', mx, this.ground(mx, mz), mz, c.r + 2, 5);
         g.props.crush(mx, mz, c.r);
         if (i % 4 === 0) {
           this.stats.broken += g.interactions.steps.land(mx, this.ground(mx, mz), mz, stepEnergy(bodyMass(BURROWER.height, 1.3), BURROWER.height) * 3, BURROWER.height, { cause: 'threat', own: false, sound: 'burrower_slam', ref: 110, maxR: 600, foot: c.r });
@@ -1065,18 +1065,10 @@ export class Burrower implements ThreatEvent, ThreatActor {
       if (under) g.stimuli.emit('tremor', h.x, sy, h.z, 5, 260, { cause: 'threat', size: this.height });
       else g.stimuli.emit('threat', this.x, sy + 10, this.z, 6, 160, { cause: 'threat' });
       g.physics.prefetchGround(h.x + this.heading.x * 40, h.z + this.heading.z * 40, 60);
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - h.x, v.z - h.z) < (under ? 50 : 140)) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(h.x, h.z, under ? 50 : 140);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && !under && !this.defeated) { this.newsT = 35; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }
-  }
-
-  private knock(a: PedAgent, fx: number, fz: number, power: number): void {
-    if (a.inside || a.state === PState.Down) return;
-    this.g.reactions.knockDown(a, fx, fz, power * dealtBy(this), 'threat');
-    this.g.consequences.record('burrower', 'person', 'knockdown', a.x, a.z, a, 'threat');
-    this.hurt++;
-    this.stats.knocked++;
   }
 
   private wreckCar(v: Vehicle, jx: number, jy: number, jz: number): void {
@@ -1093,23 +1085,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
     const d = Math.hypot(p.pos.x - x, p.pos.z - z);
     const gy = this.ground(x, z);
     if (d > r + p.radius || p.pos.y > gy + 6) return;
-    this.hurtPlayer(dmg * (1 - (d / (r + p.radius + 1)) * 0.5), x, z, gy, fling);
-  }
-
-  private hurtPlayer(dmg: number, fromX: number, fromZ: number, fromY: number, fling: number): void {
-    const g = this.g, p = g.player;
-    const k3 = p.k ** 3, rel = Math.min(1, Math.pow(this.height / Math.max(1, p.height), 0.8));
-    const d = g.crime.health.damage(dmg * k3 * Math.max(0.15, rel) * dealtBy(this), 'monster', fromX, fromZ, fromY);
-    this.stats.playerHits++;
-    if (d <= 0 && !g.crime.health.invulnerable) return;
-    const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1;
-    const f = fling * rel;
-    if (f > 2 && !p.flying) {
-      p.vel.x += (dx / l) * f; p.vel.z += (dz / l) * f; p.vel.y = Math.max(p.vel.y, f * 0.45);
-      p.grounded = false;
-      if (rel > 0.5) p.downT = Math.max(p.downT, 1.4);
-    }
-    g.camRig.addShake(0.4);
+    monsterHitsHero(this.g, this, dmg * nearFalloff(d, r, p.radius), x, z, gy, fling, WORM_BLOW);
   }
 
   private updateZones(): void {

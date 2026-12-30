@@ -10,8 +10,6 @@ export interface CitySettings {
   size: number;
 }
 
-export const DEFAULT_SETTINGS: CitySettings = { seed: 1, size: 0.35 };
-
 /** City radius in meters for a size setting (≈0.9 km town … ≈14 km metropolis). */
 export function cityRadius(size: number): number {
   return 900 * Math.pow(15.5, Math.min(1, Math.max(0, size)));

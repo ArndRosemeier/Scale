@@ -17,6 +17,7 @@ import { stadiumBowl } from '../../plan/landmarkParts';
 import { ROOTS } from '../../plan/names';
 import { standSeats, type Spot } from '../concert/plan';
 import { HALF, HALF_TIME, AFTER, PITCH, type Kit } from './match';
+import { gameDay } from '../../core/clock';
 
 /** Game hours: the first kick-off, and the last match is over by then. */
 export const FIRST = 10, LAST = 17.25;
@@ -27,7 +28,7 @@ export const CLUBS = 6;
 
 /** May a match kick off at this moment (hoursAbs, the clock's time scale: game s per real s)? */
 export function soccerAt(hoursAbs: number, timeScale: number): { open: boolean; day: number } {
-  const day = Math.floor(hoursAbs / 24), h = hoursAbs - day * 24;
+  const day = gameDay(hoursAbs), h = hoursAbs - day * 24;
   const len = (MATCH_S * Math.max(1, timeScale)) / 3600;
   return { open: h >= FIRST && h + len <= LAST, day };
 }

@@ -69,7 +69,6 @@ export class HospitalWard {
   private vitals: { mesh: THREE.Mesh; redraw: () => void };
   private sign: { mesh: THREE.Mesh; redraw: () => void };
   private vit = { hp: 0, bpm: 0, t: 0, state: 'STASIS' };
-  private ecg: number[] = [];
   private redrawT = 0;
   private t = 0;
   private scanK = 0;

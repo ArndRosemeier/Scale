@@ -26,6 +26,7 @@ import { bossLabel } from '../factions/Bosses';
 import { Grip, LAWLESS, TIP, growPick, hoodIndex, pickTip, pickZone, ringZone, rulerOf, ruleZone, seededHold, type Zone } from './zone';
 import { LawlessExtras, EXTRAS, type Repair } from './Extras';
 import { hash32 } from '../../core/rng';
+import { gameDay } from '../../core/clock';
 
 const COLOR = '#f87171';
 
@@ -412,7 +413,7 @@ export class Lawless {
       if (h - this.rumour.at >= TIP.rumourHours) this.tip(h);
       return;
     }
-    const day = Math.floor(h / 24);
+    const day = gameDay(h);
     if (this.day < 0) { this.day = day; return; }
     if (day === this.day) return;
     this.day = day;
@@ -593,7 +594,7 @@ export class Lawless {
       },
       /** As if the hero stopped a crime in this block (or the one given). */
       stop: (cell?: number) => {
-        const G = this.grip!, Z = this.zone!;
+        const G = this.grip!;
         const i = cell ?? here();
         const r = G.stopped(i);
         const c = this.g.macro.cells[i];

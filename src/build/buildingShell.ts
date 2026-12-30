@@ -6,7 +6,7 @@
  */
 import earcut from 'earcut';
 import { Rng, deriveSeed } from '../core/rng';
-import { type Poly, minAreaRect, polyArea, ensureCCW, polyCentroid, pointInPoly, distPointPolyEdge, splitPolyByLine, segIntersect } from '../core/geom2';
+import { type Poly, minAreaRect, polyArea, ensureCCW, pointInPoly, distPointPolyEdge, splitPolyByLine, segIntersect } from '../core/geom2';
 import { offset, shapesToPolys, intersection } from '../core/clip';
 import { gridPoint, type SlabGrid } from './buildingLayout';
 import type { Terrain } from '../world/terrain';
@@ -63,7 +63,6 @@ export interface BuildingGeomInfo {
   topY: number;
 }
 
-export { buildingBase, buildingHeight } from './buildingLayout';
 
 /** Simplified geometry (LOD1): no rooftop equipment or chimneys. */
 let SIMPLE = false;

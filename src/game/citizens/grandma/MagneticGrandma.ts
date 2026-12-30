@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { PState, canGawk, isBystander, type PedAgent } from '../../../sim/Pedestrians';
 import { Role, doorOf, type Citizen } from '../../../sim/Population';
-import { makeActor, attach, hold, play, goTo, stand, followRoute, GRANDMA_OWNER, type Actor } from '../../../sim/actors/Actor';
+import { makeActor, attach, hold, play, stand, followRoute, GRANDMA_OWNER, type Actor } from '../../../sim/actors/Actor';
 import { Rng, deriveSeed, hash32 } from '../../../core/rng';
 import { statusOf } from '../../../shared/status';
 import type { Stimulus } from '../../Stimuli';
@@ -30,7 +30,8 @@ import type { HumanoidRig } from '../../../humanoid/client/HumanoidRig';
 import type { Character } from '../../../humanoid/client/Character';
 import { JUNK, SMALL_JUNK, junkMesh, type JunkKind } from './junk';
 import { grandmaLine, WATCHER_LINES, type GrandmaTopic } from './lines';
-import { grandmaHome, grandmaOut, grandmaHoursText, grandmaName, grandmaTitle, dayOf, freeSpot, type FitLike, type GrandmaHome, type Spot } from './plan';
+import { grandmaHome, grandmaOut, grandmaHoursText, grandmaName, grandmaTitle, freeSpot, type FitLike, type GrandmaHome, type Spot } from './plan';
+import { gameDay } from '../../../core/clock';
 
 /** She is about while the player is this near her neighbourhood (m); she goes when farther and unseen. */
 const ACTIVE_R = 260;
@@ -162,7 +163,7 @@ export class MagneticGrandma {
       if (!out && h.phase !== 'home' && h.phase !== 'shake') this.goHome(h);
       return;
     }
-    if (!home || !this.enabled || !out || dayOf(g.sky.hoursAbs) === this.goneDay || g.camRig.underground) return;
+    if (!home || !this.enabled || !out || gameDay(g.sky.hoursAbs) === this.goneDay || g.camRig.underground) return;
     if (Math.hypot(home.x - f.x, home.z - f.z) > ACTIVE_R) return;
     // Still about from before (another system had her a while): she takes up her rounds where she is.
     const cit = this.citizen(), was = cit ? g.peds.agentOf(cit.id) : null;
@@ -704,7 +705,7 @@ export class MagneticGrandma {
     this.say(h, 'panic', 4);
     this.stats.panics++;
     this.dropAll(0.5);
-    this.goneDay = dayOf(this.g.sky.hoursAbs);
+    this.goneDay = gameDay(this.g.sky.hoursAbs);
     const o = h.a;
     o.actor = undefined;
     if (o.state !== PState.Down) {

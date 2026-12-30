@@ -41,7 +41,7 @@ import * as THREE from 'three';
 import type { Game } from '../Game';
 import type { PedAgent } from '../../sim/Pedestrians';
 import { PState } from '../../sim/Pedestrians';
-import { VState, type Vehicle } from '../../sim/Traffic';
+import type { Vehicle } from '../../sim/Traffic';
 import { DKind } from '../../future/Drones';
 import { ENTRANCE_L } from '../../plan/metroDims';
 import { play, goTo, stand, lookAt, setState, pursue, endPursuit, hold } from '../../sim/actors/Actor';
@@ -161,8 +161,6 @@ export interface Incident {
   /** Level 5: the evacuation reaches this far (m) round the incident (the strike zone and beyond). */
   evacR?: number;
 }
-
-let INC = 1;
 
 export class ResponseDirector {
   readonly incidents: Incident[] = [];
@@ -762,10 +760,7 @@ export class ResponseDirector {
     this.carT -= dt;
     if (this.carT <= 0) {
       this.carT = 1;
-      for (const v of g.traffic.vehicles) {
-        if (v.state !== VState.Drive || v.task || v.siren || v.kind === 'police' || v.kind === 'swat' || v.kind === 'bus' || v.kind === 'ambulance' || v.kind === 'firetruck') continue;
-        if (Math.hypot(v.x - ev.x, v.z - ev.z) < R.cordonR * 0.9) v.fear = Math.max(v.fear, 0.95);
-      }
+      g.traffic.scare(ev.x, ev.z, R.cordonR * 0.9, 0.95, (v) => !v.siren && v.kind !== 'police' && v.kind !== 'swat' && v.kind !== 'bus' && v.kind !== 'ambulance' && v.kind !== 'firetruck');
     }
   }
 

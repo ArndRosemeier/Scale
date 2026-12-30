@@ -11,6 +11,7 @@
  */
 import { clamp, lerp, smoothstep } from '../core/math';
 import { Rng, deriveSeed, hash32, hashToFloat } from '../core/rng';
+import { hourOfDay } from '../core/clock';
 
 export type WeatherKind = 'clear' | 'fair' | 'cloudy' | 'overcast' | 'drizzle' | 'rain' | 'storm' | 'fog';
 export const WEATHER_KINDS: readonly WeatherKind[] = ['clear', 'fair', 'cloudy', 'overcast', 'drizzle', 'rain', 'storm', 'fog'];
@@ -79,15 +80,13 @@ const DUR: Record<WeatherKind, [number, number]> = {
 /** First segment starts this long before game time 0, so the start has a history. */
 const T0 = -48;
 
-const hourOf = (h: number) => ((h % 24) + 24) % 24;
-
 /**
  * Next state after `from`, for a change at hour `h` (absolute): transition weights by state,
  * modulated by the time of day (fog only before ~9 am, thunderstorms mostly 12–20 h) and the
  * climate.
  */
 function nextKind(from: WeatherKind, h: number, c: Climate, r: Rng): WeatherKind {
-  const hr = hourOf(h);
+  const hr = hourOfDay(h);
   const morning = hr >= 2.5 && hr < 8.5;
   const afternoon = hr >= 12 && hr < 19.5;
   const sea = c.coastal ? 1 : 0;
@@ -149,7 +148,7 @@ export class WeatherSchedule {
       let dur = r.range(...DUR[kind]);
       // Fog burns off by late morning.
       if (kind === 'fog') {
-        const hr = hourOf(prev.end);
+        const hr = hourOfDay(prev.end);
         dur = Math.max(0.8, Math.min(dur, 11 - hr));
       }
       const blend = Math.min(blendTime(prev.kind, kind), dur * 0.4);
@@ -228,7 +227,7 @@ export function vary(p: WeatherParams, h: number, seed: number): void {
   p.rain *= 0.7 + 0.3 * n1;
   p.cover = clamp(p.cover + (n2 - 0.5) * 0.12 * (1 - p.cover) * 2, 0, 1);
   p.wind = clamp(p.wind * (0.7 + 0.6 * n3), 0, 1);
-  const hr = hourOf(h);
+  const hr = hourOfDay(h);
   // Fog lifts towards noon (and the haze of rain stays).
   const lift = smoothstep(9, 12.5, hr) * (1 - smoothstep(19, 22, hr));
   p.fog = Math.max(p.fog * (1 - 0.75 * lift), Math.min(p.fog, p.rain * 0.45));
