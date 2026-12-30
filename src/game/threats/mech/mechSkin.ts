@@ -18,6 +18,7 @@
  * order, z throat, w eyes), uv (stretched far: the scale texture only weathers the paint),
  * four influences (all on one bone here).
  */
+import { faceOut } from '../rig/loft';
 import { Builder, type V3, type Glow, type SkinData } from '../rig/skin';
 import { v3sub, v3cross, v3norm, v3add, v3scale } from '../../../core/math';
 import { MECH, MECH_BONES, MECH_BIND } from './mechRig';
@@ -92,15 +93,6 @@ function cyl(B: Builder, name: string, a: V3, b: V3, r: number, bone: number, co
   B.end(name);
 }
 
-function partVolume(B: Builder, part: { i0: number; i1: number }): number {
-  const P = B.pos, I = B.idx;
-  let V = 0;
-  for (let t = part.i0; t < part.i1; t += 3) {
-    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
-    V += (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6;
-  }
-  return V;
-}
 
 /** Normals by vertex (no welding): flat blocks and caps, smooth cylinder sides. */
 function normals(B: Builder): Float32Array {
@@ -235,10 +227,7 @@ export function buildMechSkin(): SkinData {
   }
 
   // Every part outward (blocks and cylinders are wound so; a guard all the same).
-  for (const part of B.parts) {
-    if (partVolume(B, part) >= 0) continue;
-    for (let t = part.i0; t < part.i1; t += 3) { const a = B.idx[t + 1]; B.idx[t + 1] = B.idx[t + 2]; B.idx[t + 2] = a; }
-  }
+  faceOut(B);
   const normal = normals(B);
   return {
     position: Float32Array.from(B.pos), normal, uv: Float32Array.from(B.uv), color: Float32Array.from(B.col), glow: Float32Array.from(B.glow),

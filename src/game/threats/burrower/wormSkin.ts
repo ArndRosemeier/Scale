@@ -16,6 +16,7 @@
  * Vertex attributes as the creature material wants them (`CreatureMesh`): colour, glow (x pits, y
  * order tail → head, z unused, w gullet), uv (scales), four bone influences.
  */
+import { faceOut } from '../rig/loft';
 import { Builder, type V3, type Glow, type SkinData } from '../rig/skin';
 import { saturate, smoothstep, lerp, v3norm, v3cross, v3scale, v3add, v3sub, v3madd } from '../../../core/math';
 import { WORM, WORM_BONES, WORM_LENGTH, wormRadius } from './wormRig';
@@ -149,16 +150,6 @@ function shell(B: Builder, outer: { p: V3; n: V3 }[][], thick: number[], colOut:
   B.end(name);
 }
 
-/** Signed volume of a part (positive: closed and facing out). */
-function partVolume(B: Builder, part: { i0: number; i1: number }): number {
-  const P = B.pos, I = B.idx;
-  let V = 0;
-  for (let t = part.i0; t < part.i1; t += 3) {
-    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
-    V += (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6;
-  }
-  return V;
-}
 
 export function buildWormSkin(): SkinData {
   const B = new Builder();
@@ -262,10 +253,7 @@ export function buildWormSkin(): SkinData {
   }
 
   // Every part facing out (the winding of a fold or a shell depends on how it was laid out).
-  for (const part of B.parts) {
-    if (partVolume(B, part) >= 0) continue;
-    for (let t = part.i0; t < part.i1; t += 3) { const a = B.idx[t + 1]; B.idx[t + 1] = B.idx[t + 2]; B.idx[t + 2] = a; }
-  }
+  faceOut(B);
   const normal = B.normals();
   return {
     position: Float32Array.from(B.pos), normal, uv: Float32Array.from(B.uv), color: Float32Array.from(B.col), glow: Float32Array.from(B.glow),
