@@ -690,7 +690,7 @@ export class GhostGuide {
     this.anchor.x = this.pos.x; this.anchor.y = this.pos.y; this.anchor.z = this.pos.z;
     const act = this.action && this.time < this.action.t0 + this.action.dur ? this.action : undefined;
     const lookAt = this.look ?? this.lookAtGroup();
-    r.update({ pos: [this.pos.x, this.pos.y, this.pos.z], vel: [0, 0, 0], yaw: this.heading, anim: { move: 'idle', action: act, mood: 'happy', lookAt }, flags: 0 }, dt, this.time, cam);
+    r.update({ pos: [this.pos.x, this.pos.y, this.pos.z], vel: [0, 0, 0], yaw: this.heading, anim: { move: 'idle', action: act, mood: 'happy', lookAt } }, dt, this.time, cam);
   }
 
   private lookAtGroup(): [number, number, number] | undefined {

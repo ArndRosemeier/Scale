@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.353 — 2026-12-30
+
+- **Leftovers from an old role-playing template removed.** The code for people's animation still knew swords, bows, shields, staffs, sheathing weapons at the hip, fantasy races (elves, orcs, dwarves and more) and a whole loot and inventory model the game never used. About 800 lines are gone. Everyone in the city looks, moves and holds things exactly as before (checked pose by pose).
+
 ## 0.352 — 2026-12-30
 
 - **One clock for the whole game.** Every place that works out the time of day, the day number or writes a time like "Day 3, 14:05" now uses the same few helpers. Times and days read exactly as before; only the weather's admin-console report, which counted days from 0, now says "Day 1" like the rest of the game.
