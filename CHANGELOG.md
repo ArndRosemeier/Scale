@@ -2,6 +2,14 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.360 — 2026-12-30
+
+- **The game stays lighter on long flights and runs.** While you travelled, the ground and forest pieces the game had built along the way were all kept, and ground pieces you had already passed were still built after you were gone, holding up the ones in front of you. Pieces nobody can see are now let go and no longer built for nothing. Everything you see looks exactly the same.
+
+## 0.359 — 2026-12-30
+
+- **A little faster loading.** The height of every sewer's floor under the streets was worked out twice while the city loaded, once in the background and once more on the game's main thread. The game now keeps the first result (in a test about 2-3 seconds less work on the main thread; on a fast PC about a second). The sewers are exactly the same.
+
 ## 0.358 — 2026-12-30
 
 - **Behind the scenes: the big creatures share one body builder.** The mech, the roc, the giant worm, the gargoyle and the other creatures build and pose their bodies with the same code now. They look and move exactly as before.
