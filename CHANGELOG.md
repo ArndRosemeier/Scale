@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.354 — 2026-12-30
+
+- **Monsters agree on who angered them.** Every big monster now works out where a blow landed and how angry it makes it the same way. The awakened tree also notices blows its bark soaks up, like the others always did, so it turns on whoever keeps hammering it. Drivers near a monster, a surfacing leviathan or a police cordon are scared off by one shared rule; parked cars and cars on a job no longer pick up fear they could never act on.
+
 ## 0.353 — 2026-12-30
 
 - **Leftovers from an old role-playing template removed.** The code for people's animation still knew swords, bows, shields, staffs, sheathing weapons at the hip, fantasy races (elves, orcs, dwarves and more) and a whole loot and inventory model the game never used. About 800 lines are gone. Everyone in the city looks, moves and holds things exactly as before (checked pose by pose).
