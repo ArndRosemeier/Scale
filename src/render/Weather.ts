@@ -151,7 +151,7 @@ export class Weather {
     const cam = g.renderer.camera;
     const pl = g.player;
     this.ug = clamp(this.ug + (g.camRig?.underground ? dt : -dt) * 2.5, 0, 1);
-    const scale = g.freeCam ? clamp(Math.max(1.8, cam.position.y - g.terrain.height(cam.position.x, cam.position.z)) / 6, 0.3, 60) : clamp(pl.height / 1.8, 0.12, 60);
+    const scale = g.freeCam ? clamp(Math.max(1.8, cam.position.y - g.terrain.height(cam.position.x, cam.position.z)) / 6, 0.3, 60) : clamp(pl.k, 0.12, 60);
     const out = (1 - sky.indoor) * (1 - this.ug);
     this.rain.update(cam, scale, p.rain * out, p.wind, this.windDir, this.now, G.uDayLight.value, this.flash);
     this.city(dt);

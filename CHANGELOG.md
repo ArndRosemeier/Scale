@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.357 — 2026-12-30
+
+- **Behind the scenes: your hero's size is worked out in one place.** Nothing you can see changes; handcuffs, manhole climbs, rescues, weather and sounds all read the same size factor now.
+
 ## 0.356 — 2026-12-30
 
 - **People fill the streets sooner.** Working out where the city's people go during their day (lunch, errands, a night out) is about a third cheaper, so within the same small share of each frame the game finds and sends out more passers-by: after loading, and while you travel across town, the streets fill up faster. Everyone keeps exactly the same daily routine.

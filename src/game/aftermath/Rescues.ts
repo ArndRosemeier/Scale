@@ -388,7 +388,7 @@ export class Rescues {
     if (!I) return;
     const P = this.g.player, p = P.pos, a = I.a;
     if (!a.alive || !a.actor) { this.carrying = null; return; }
-    const h = P.height / 1.8;
+    const h = P.k;
     // Across the shoulders: lying, the hips on one shoulder, the body sideways to the player.
     const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
     a.x = p.x + rx * 0.05 * h; a.z = p.z + rz * 0.05 * h; a.y = p.y + 1.25 * h;

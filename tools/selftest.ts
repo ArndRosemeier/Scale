@@ -5193,6 +5193,20 @@ section('small helpers: one home', async () => {
   check(copies.length === 0, `helpers: no local copies of core/math, ui/esc, render/color or core/rng (${copies.join(', ') || 'none'})`);
 });
 
+// The hero's size against a 1.8 m body is Player.k (BASE_HEIGHT in one place), not height / 1.8 typed out.
+section('hero size: Player.k', async () => {
+  const hand: string[] = [];
+  const walkP = (dir: string): void => {
+    for (const f of readdirSync(dir)) {
+      const full = `${dir}/${f}`;
+      if (statSync(full).isDirectory()) { walkP(full); continue; }
+      if (f.endsWith('.ts') && !full.endsWith('player/Player.ts') && /\b(?:P|p|pl|player|this\.player|g\.player|this\.g\.player)\??\.height \/ 1\.8\b/.test(readFileSync(full, 'utf8'))) hand.push(full);
+    }
+  };
+  walkP('src');
+  check(hand.length === 0, `hero size: use player.k, not player.height / 1.8 (${hand.join(', ') || 'none'})`);
+});
+
 // Gameplay waits in game time (core/later): Game.later.after(s, fn), not setTimeout.
 section('game-time timers', async () => {
   const { Later } = await import('../src/core/later');

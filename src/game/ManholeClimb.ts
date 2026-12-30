@@ -113,7 +113,7 @@ export class ManholeClimb {
     const P = this.h.player;
     this.spot = spot;
     this.G = this.h.underground.groundAt(spot.x, spot.z) - spot.floor;
-    this.k = P.height / 1.8;
+    this.k = P.k;
     this.ik = P.height >= 1.2;
     this.hipW = P.rig.animator?.hipWorld() ?? 0.52 * P.height;
     this.lidOpened = this.h.underground.isOpen(spot);

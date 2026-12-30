@@ -548,7 +548,7 @@ export class Sidekick {
     }
     // Where things are: the hero's hand, their chest, a little in front of it.
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), h = P.height;
-    const hand = this.v.set(P.pos.x + fx * 0.38 * h / 1.8, P.pos.y + h * 0.6, P.pos.z + fz * 0.38 * h / 1.8);
+    const hand = this.v.set(P.pos.x + fx * 0.38 * P.k, P.pos.y + h * 0.6, P.pos.z + fz * 0.38 * P.k);
     const chest = this.w.set(a.x, a.y + (a.state === PState.Sit ? 0.85 : 1.25), a.z);
     const tx = P.pos.x - a.x, tz = P.pos.z - a.z, tl = Math.hypot(tx, tz) || 1;
     const front = { x: chest.x + (tx / tl) * 0.38, y: chest.y + 0.05, z: chest.z + (tz / tl) * 0.38 };
