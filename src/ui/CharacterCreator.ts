@@ -21,7 +21,7 @@ import { actors } from '../humanoid/actors/service';
 import { createMeta, faceMasculine, fitHeight, genderOf, groom, measuredHeight, metaHumanSet, randomMetaSpec, resolveMetaLook, wardrobeRuntime, wearingOrder } from '../humanoid/metahuman/hero';
 import { cityOutfit } from '../humanoid/client/wardrobe';
 import { dressPlan } from '../humanoid/actors/outfit';
-import { WEBGPU, WEBGPU_FORCE_GL } from '../render/gpuMode';
+import { WEBGPU } from '../render/gpuMode';
 
 const FIRST = ['Alex', 'Sam', 'Robin', 'Jamie', 'Charlie', 'Noa', 'Kim', 'Toni', 'Max', 'Lou', 'Mika', 'Jo', 'Ari', 'Remy', 'Sasha', 'Jules', 'Eli', 'Nico', 'Rio', 'Kai'];
 
@@ -50,7 +50,7 @@ function sharedStudio(): Promise<Studio> {
     // (Parked, hidden, until a dialog takes it: the stage sizes itself to its container.)
     host.style.cssText = 'position:absolute;inset:0;display:none';
     document.body.appendChild(host);
-    const stage = await CharacterStage.create(host, { renderer: WEBGPU ? (WEBGPU_FORCE_GL ? 'webgpu-gl' : 'webgpu') : 'webgl', background: 0x10161d });
+    const stage = await CharacterStage.create(host, { renderer: WEBGPU ? 'webgpu' : 'webgl', background: 0x10161d });
     // The dialog runs its own loop (paused while closed).
     stage.renderer.setAnimationLoop(null);
     const [set, runtime, catalog] = await Promise.all([metaHumanSet(), wardrobeRuntime(), actors.catalog()]);

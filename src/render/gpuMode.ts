@@ -1,14 +1,12 @@
 /**
  * Which renderer the game runs on. The game (index.html) runs on WebGPU wherever the browser
  * offers it, else on WebGL; `?gpu=webgl` or the pause menu's Renderer choice (remembered) runs
- * WebGL, `?gpu=webgpu` forces WebGPU, `?gpu=webgpu-gl` runs the node renderer on its WebGL 2
- * backend. The preview pages stay on WebGL unless asked. See docs/WEBGPU_PLAN.md.
+ * WebGL, `?gpu=webgpu` forces WebGPU. The preview pages stay on WebGL unless asked. See docs/WEBGPU_PLAN.md.
  */
 const param = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('gpu');
 
 /** Read at run time, not at import: the game settles it in `loadGpuKit` before anything is built. */
-export let WEBGPU = param === 'webgpu' || param === 'webgpu-gl';
-export const WEBGPU_FORCE_GL = param === 'webgpu-gl';
+export let WEBGPU = param === 'webgpu';
 
 const RENDERER_KEY = 'scale.renderer';
 export type RendererChoice = 'webgpu' | 'webgl';
@@ -45,7 +43,7 @@ export async function loadGpuKit(gameDefault = false): Promise<void> {
       rendererWhy = adapter ? 'default' : gpu ? 'no WebGPU adapter' : 'no WebGPU in this browser';
     }
   } else if (param === 'webgl') rendererWhy = '?gpu=webgl';
-  console.log(`[graphics] renderer: ${WEBGPU ? (WEBGPU_FORCE_GL ? 'WebGPU node renderer on WebGL 2' : 'WebGPU') : 'WebGL'} (${rendererWhy})`);
+  console.log(`[graphics] renderer: ${WEBGPU ? 'WebGPU' : 'WebGL'} (${rendererWhy})`);
   if (WEBGPU && !kit) kit = await import('./webgpu');
 }
 

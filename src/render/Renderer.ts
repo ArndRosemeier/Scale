@@ -8,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { WEBGPU, WEBGPU_FORCE_GL, gpuKit } from './gpuMode';
+import { WEBGPU, gpuKit } from './gpuMode';
 import { GRADED_AGX_GLSL, LOOK } from './look';
 import { shownInScene } from './zones';
 
@@ -32,7 +32,7 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement) {
     if (WEBGPU) {
-      this.gl = gpuKit().createRenderer(canvas, WEBGPU_FORCE_GL) as unknown as THREE.WebGLRenderer;
+      this.gl = gpuKit().createRenderer(canvas) as unknown as THREE.WebGLRenderer;
       this.reversed = true;
     } else {
       this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, stencil: false });
