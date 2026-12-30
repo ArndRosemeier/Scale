@@ -132,11 +132,7 @@ export class Countryside {
         if (L.size <= FOREST_DETAIL && L.d < DETAIL_R) { detail.push(t); this.showClumps(t, false); }
         else this.showClumps(t, true);
       }
-      for (const [key, t] of this.tiles) {
-        if (want.has(key)) continue;
-        this.showClumps(t, false);
-        if (this.t - t.used > 15 && t.status === 'ready') this.dropTile(t);
-      }
+      for (const [key, t] of this.tiles) if (!want.has(key)) this.showClumps(t, false);
       const dk = detail.map((t) => t.key).join(';');
       if (dk !== this.detailKey) {
         this.detailKey = dk || '-';
@@ -144,6 +140,13 @@ export class Countryside {
         this.nearKey = '';
         this.refreshNear(cp);
       }
+    }
+    // Drop tiles unused for a while, unless they still stand in for the new set (while the hero
+    // kept moving the new set was never complete, and every tile loaded on the way was kept).
+    for (const [key, t] of this.tiles) {
+      if (want.has(key) || this.t - t.used <= 15 || t.status !== 'ready') continue;
+      if (this.detail.includes(t) || t.clumps?.some((m) => m.visible)) continue;
+      this.dropTile(t);
     }
     let trees = 0, clumps = 0, bytes = 0;
     for (const t of this.tiles.values()) {
