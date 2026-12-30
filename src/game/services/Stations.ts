@@ -48,12 +48,14 @@ export class Stations {
     if (this.t > 0) return;
     this.t = STATIONS.every;
     const p = this.g.player.pos, R = STATIONS.r;
-    this.list = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R)
+    // (One look-up for all three kinds: it returns every loaded house within 1.5 km.)
+    const around = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R);
+    this.list = around
       .filter((b) => b.alive && b.desc.service === 'police')
       .map((ref) => ({ ref, ...stationDoor(ref) }))
       // A station in a block the lawless district holds stands empty until the block is free.
       .filter((s) => !this.g.city?.lawless.heldAt(s.x, s.z));
-    this.hospitals = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R)
+    this.hospitals = around
       .filter((b) => b.alive && b.desc.service === 'hospital')
       .map((ref) => ({ ref, ...stationDoor(ref) }));
     const hk = this.hospitals.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
@@ -62,7 +64,7 @@ export class Stations {
       const name = hospitalName(this.g.settings.seed);
       this.g.map.setMarkers('hospital', this.hospitals.map((s): MapMarker => ({ x: s.x, z: s.z, color: '#ff5a5f', kind: 'badge', glyph: 'H', place: true, title: `${name} — the injured can be carried to the door (E)` })));
     }
-    this.fire = this.g.world.buildingsIn(p.x - R, p.z - R, p.x + R, p.z + R)
+    this.fire = around
       .filter((b) => b.alive && b.desc.service === 'fire')
       .map((ref) => ({ ref, ...stationDoor(ref) }));
     const fk = this.fire.map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(';');
