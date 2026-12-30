@@ -489,6 +489,7 @@ export class CityStreamer {
     for (let x = -ext; x < ext; x += ROOT) for (let z = -ext; z < ext; z += ROOT) split(x, z, ROOT);
     const want = new Set<string>();
     let allReady = true;
+    const tileFailed = (e: Error): void => { if (e.message !== 'cancelled') console.error('[terrain]', e); };
     for (const L of leaves) {
       const key = `${L.x0},${L.z0},${L.size}`;
       want.add(key);
@@ -499,6 +500,7 @@ export class CityStreamer {
         const pri = 50 + Math.hypot(L.x0 + L.size / 2 - cam.x, L.z0 + L.size / 2 - cam.z) * 0.5;
         const tile = t;
         this.pool.run<Extract<FromWorker, { type: 'terrain' }>>({ type: 'terrain', job: 0, x0: L.x0, z0: L.z0, size: L.size, res: 40, skirt: Math.max(2, L.size / 40) }, pri).then((r) => hitch.measure('terrain:apply', () => {
+          if (this.tiles.get(key) !== tile) return; // cancelled meanwhile (its water job was)
           const mesh = new THREE.Mesh(toGeometry(r.mesh), this.terrainMat);
           mesh.position.set(...r.mesh.origin);
           mesh.receiveShadow = true;
@@ -508,11 +510,12 @@ export class CityStreamer {
           tile.status = 'ready';
           this.root.add(mesh);
           void this.prepare?.(mesh);
-        }));
+        }), tileFailed);
         // Water tile alongside (coarser tessellation, same key).
         const wt: Tile = { key, x0: L.x0, z0: L.z0, size: L.size, mesh: null, status: 'loading', used: this.t };
         this.waterTiles.set(key, wt);
         this.pool.run<Extract<FromWorker, { type: 'water' }>>({ type: 'water', job: 0, x0: L.x0, z0: L.z0, size: L.size }, pri + 1).then((r) => hitch.measure('water:apply', () => {
+          if (this.waterTiles.get(key) !== wt) return; // cancelled meanwhile (its terrain job was)
           wt.status = 'ready';
           if (!r.mesh) return;
           const mesh = new THREE.Mesh(toGeometry(r.mesh), this.waterMat);
@@ -523,11 +526,23 @@ export class CityStreamer {
           wt.mesh = mesh;
           this.root.add(mesh);
           void this.prepare?.(mesh);
-        }));
+        }), tileFailed);
       }
       t.used = this.t;
       if (t.status !== 'ready' || this.waterTiles.get(key)?.status !== 'ready') allReady = false;
     }
+    // Tiles nobody has wanted for a second (the camera moved on, none drawn) are not built for nothing: while
+    // the hero travelled, their jobs piled up in the pool (hundreds a minute) and were all built
+    // later. Both halves of a tile go (a half already built is removed); a job already running
+    // finds its entry gone and builds no mesh.
+    this.pool.reprioritise((m, cur) => {
+      if (m.type !== 'terrain' && m.type !== 'water') return cur;
+      const key = `${m.x0},${m.z0},${m.size}`;
+      const t = this.tiles.get(key);
+      if (want.has(key) || this.visibleTiles.has(key) || (t && this.t - t.used <= 1)) return cur;
+      this.dropTile(key);
+      return null;
+    });
     // Swap visible set only when the new set is complete (no holes).
     if (allReady || this.visibleTiles.size === 0) {
       for (const [key, t] of this.tiles) {
@@ -537,16 +552,20 @@ export class CityStreamer {
         if (w?.mesh) w.mesh.visible = vis;
       }
       this.visibleTiles = want;
-      // Drop tiles unused for a while.
-      for (const [key, t] of this.tiles) {
-        if (!want.has(key) && this.t - t.used > 20 && t.status === 'ready') {
-          if (t.mesh) { this.root.remove(t.mesh); t.mesh.geometry.dispose(); }
-          const w = this.waterTiles.get(key);
-          if (w?.mesh) { this.root.remove(w.mesh); w.mesh.geometry.dispose(); }
-          this.tiles.delete(key);
-          this.waterTiles.delete(key);
-        }
-      }
+    }
+    // Drop tiles unused for a while (not while they still fill in for the new set: while the hero
+    // kept moving the new set was never complete, and every tile built on the way was kept).
+    for (const [key, t] of this.tiles) {
+      if (!want.has(key) && !this.visibleTiles.has(key) && this.t - t.used > 20 && t.status === 'ready') this.dropTile(key);
+    }
+  }
+
+  /** A terrain tile and its water tile gone (meshes and entries). */
+  private dropTile(key: string): void {
+    for (const map of [this.tiles, this.waterTiles]) {
+      const t = map.get(key);
+      if (t?.mesh) { this.root.remove(t.mesh); t.mesh.geometry.dispose(); }
+      map.delete(key);
     }
   }
 }
