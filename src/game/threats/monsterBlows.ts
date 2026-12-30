@@ -7,6 +7,9 @@
 import type { Game } from '../Game';
 import { PState, type PedAgent } from '../../sim/Pedestrians';
 import { dealtBy } from '../../shared/status';
+import type { Vehicle } from '../../sim/Traffic';
+import type { Drone } from '../../future/Drones';
+import type { AirProvider, AirTarget } from './Strider';
 
 /** What a big monster keeps that its blows count into. */
 export interface BigMonster {
@@ -81,4 +84,35 @@ export function monsterHitsHeroNear(g: Game, m: BigMonster, x: number, y: number
   const d = Math.hypot(p.pos.x - x, p.pos.z - z);
   if (d > r + p.radius || Math.abs(p.pos.y + p.height * 0.4 - y) > r + p.height) return;
   monsterHitsHero(g, m, dmg * nearFalloff(d, r, p.radius), x, z, y, fling, feel);
+}
+
+/**
+ * A big monster wrecks a car: off the road, flung by `jx, jy, jz` (softer from a shrunk monster),
+ * booked on the ledger as the threat's (`power`) and counted in its `wrecked` tally. `lift`: how far
+ * above the car's position the wreck starts (it clears the road).
+ */
+export function monsterWreck(g: Game, m: { readonly stats: { wrecked: number } }, power: string, v: Vehicle, lift: number, jx: number, jy: number, jz: number): void {
+  const k = dealtBy(m);
+  g.traffic.wreckIt(v);
+  g.vehicles.makeWreck(v, v.x, v.y + lift, v.z, jx * k, jy * k, jz * k);
+  g.consequences.record(power, 'car', 'wreck', v.x, v.z, v, 'threat');
+  m.stats.wrecked++;
+}
+
+/** A police drone on patrol as something a monster can swat out of the air. */
+export function droneTarget(g: Game, d: Drone): AirTarget {
+  return { x: d.x, y: d.y, z: d.z, swat: (jx, jy, jz) => g.future.drones.knock(d, jx, jy, jz) };
+}
+
+/**
+ * The nearest flying thing within `r` of a point that a big monster can swat: drones on patrol first,
+ * then whatever its `providers` (the army's aircraft) offer.
+ */
+export function airNear(g: Game, providers: readonly AirProvider[], x: number, y: number, z: number, r: number): AirTarget | null {
+  for (const d of g.future.drones.list) {
+    if (!d.alive || d.state !== 0) continue;
+    if (Math.hypot(d.x - x, d.y - y, d.z - z) < r) return droneTarget(g, d);
+  }
+  for (const prov of providers) { const a = prov(x, y, z, r); if (a.length) return a[0]; }
+  return null;
 }

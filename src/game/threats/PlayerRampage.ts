@@ -19,6 +19,7 @@
  *
  * Not kept in saves (like the army): a resumed rampage starts again from the warnings.
  */
+import { batteryPast } from '../response/forces/battery';
 import type { Game } from '../Game';
 import type { DamageResult, DamageSource, ThreatActor, ThreatEvent, ThreatOutcome, ThreatTarget, ThreatZone } from './ThreatEvent';
 import type { AirProvider, StriderBlow } from './Strider';
@@ -189,8 +190,7 @@ export class PlayerRampage implements ThreatEvent, ArmyFoe {
 
   /** The artillery beyond the city edge: out past the player from the centre. */
   batteryAt(): { x: number; z: number } {
-    const R = this.route, dx = R.end.x - R.start.x, dz = R.end.z - R.start.z, l = Math.hypot(dx, dz) || 1;
-    return { x: R.end.x + (dx / l) * 3200, z: R.end.z + (dz / l) * 3200 };
+    return batteryPast(this.route.start, this.route.end);
   }
 
   private path(): void {

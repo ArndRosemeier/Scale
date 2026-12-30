@@ -39,7 +39,7 @@ import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
 import { routeAt, nearestS } from '../StriderRoute';
 import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
-import { monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
+import { monsterKnockAround, monsterHitsHeroNear, droneTarget, monsterWreck, type HeroBlowFeel } from '../monsterBlows';
 import { bodyMass, stepEnergy } from '../../GiantBody';
 import { planBurrowerRoute, type BurrowRoute } from '../burrower/burrowerRoute';
 import { MechRig, MECH, MECH_BONES } from './mechRig';
@@ -415,10 +415,8 @@ export class Mech implements ThreatEvent, ThreatActor {
     for (const v of g.traffic.vehicles) {
       if (v.state === VState.Wreck || Math.abs(v.x - x) > 4.5 * sc || Math.abs(v.z - z) > 4.5 * sc) continue;
       if (Math.hypot(v.x - x, v.z - z) > 3.6 * sc) continue;
-      g.traffic.wreckIt(v);
-      g.vehicles.makeWreck(v, v.x, v.y + 0.3, v.z, 0, -6000 * dealtBy(this), 0);
-      g.consequences.record('mech', 'car', 'wreck', v.x, v.z, v, 'threat');
-      this.stats.wrecked++; this.stats.crushed++;
+      monsterWreck(g, this, 'mech', v, 0.3, 0, -6000, 0);
+      this.stats.crushed++;
     }
     monsterKnockAround(this.g, this, 'mech', x, y, z, 5 * sc, 5, 4);
     monsterHitsHeroNear(this.g, this, x, y + 1, z, 3 * sc, 30, 10, MECH_BLOW);
@@ -564,11 +562,8 @@ export class Mech implements ThreatEvent, ThreatActor {
     g.props.hit(x, y, z, r, 0, 1.5e4, 0);
     for (const v of g.traffic.vehicles) {
       if (v.state === VState.Wreck || Math.hypot(v.x - x, v.z - z) > 4.5 || Math.abs(v.y - y) > 4) continue;
-      g.traffic.wreckIt(v);
       const dx = v.x - x, dz = v.z - z, l = Math.hypot(dx, dz) || 1;
-      g.vehicles.makeWreck(v, v.x, v.y + 0.5, v.z, (dx / l) * 5000, 9000, (dz / l) * 5000);
-      g.consequences.record('mech', 'car', 'wreck', v.x, v.z, v, 'threat');
-      this.stats.wrecked++;
+      monsterWreck(g, this, 'mech', v, 0.5, (dx / l) * 5000, 9000, (dz / l) * 5000);
     }
     monsterKnockAround(this.g, this, 'mech', x, y, z, r, 7, 4);
     monsterHitsHeroNear(this.g, this, x, y, z, r, 35, 12, MECH_BLOW);
@@ -799,7 +794,7 @@ export class Mech implements ThreatEvent, ThreatActor {
     for (const prov of this.airTargets) { const a = prov(x, y, z, r); if (a.length) return a[0]; }
     for (const d of g.future.drones.list) {
       if (!d.alive || d.state !== 0) continue;
-      if (Math.hypot(d.x - x, d.z - z) < r && d.y - g.world.groundHeight(d.x, d.z) > 12) return { x: d.x, y: d.y, z: d.z, swat: (jx, jy, jz) => g.future.drones.knock(d, jx, jy, jz) };
+      if (Math.hypot(d.x - x, d.z - z) < r && d.y - g.world.groundHeight(d.x, d.z) > 12) return droneTarget(g, d);
     }
     return null;
   }

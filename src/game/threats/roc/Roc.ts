@@ -19,6 +19,7 @@
  * A ThreatActor (1800 points; zones head, body, wings, legs) always in reach of what can reach it,
  * and an ArmyFoe that goes where it likes (`chased`, like a rampaging giant: the army rings it).
  */
+import { batteryPast } from '../../response/forces/battery';
 import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { Rng } from '../../../core/rng';
@@ -34,7 +35,7 @@ import type { Cause } from '../../Stimuli';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
 import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
-import { monsterKnock, monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
+import { monsterKnock, monsterKnockAround, monsterHitsHeroNear, airNear, type HeroBlowFeel } from '../monsterBlows';
 import { playerPath, playerSpawn } from '../rampageRules';
 import { bodyMass, stepEnergy } from '../../GiantBody';
 import { RocRig, PERCH_HEIGHT, ROC } from './rocRig';
@@ -253,8 +254,7 @@ export class Roc implements ThreatEvent, ThreatActor {
   }
 
   batteryAt(): { x: number; z: number } {
-    const R = this.route, dx = R.end.x - R.start.x, dz = R.end.z - R.start.z, l = Math.hypot(dx, dz) || 1;
-    return { x: R.end.x + (dx / l) * 3200, z: R.end.z + (dz / l) * 3200 };
+    return batteryPast(this.route.start, this.route.end);
   }
 
   snapshot(): Record<string, unknown> {
@@ -405,7 +405,7 @@ export class Roc implements ThreatEvent, ThreatActor {
   private decide(): void {
     if (this.mode === 'retreat') { this.startLeave(); return; }
     const g = this.g, p = g.player.pos;
-    const air = this.airNear(this.x, this.y, this.z, 320);
+    const air = airNear(this.g, this.airTargets, this.x, this.y, this.z, 320);
     if (air) { this.air = air; this.setAct('dive'); return; }
     const foe = this.hostileTarget(380);
     if (foe && this.cool.swoop <= 0 && this.rng.chance(0.6)) { this.cool.swoop = 25; this.setAct('swoop'); return; }
@@ -838,15 +838,6 @@ export class Roc implements ThreatEvent, ThreatActor {
     return angriestInReach(this.aggro, at, this.x, this.z, reach);
   }
 
-  private airNear(x: number, y: number, z: number, r: number): AirTarget | null {
-    const g = this.g;
-    for (const d of g.future.drones.list) {
-      if (!d.alive || d.state !== 0) continue;
-      if (Math.hypot(d.x - x, d.y - y, d.z - z) < r) return { x: d.x, y: d.y, z: d.z, swat: (jx, jy, jz) => g.future.drones.knock(d, jx, jy, jz) };
-    }
-    for (const prov of this.airTargets) { const a = prov(x, y, z, r); if (a.length) return a[0]; }
-    return null;
-  }
 
   // ---------------------------------------------------------------- around it
 
@@ -911,7 +902,7 @@ export class Roc implements ThreatEvent, ThreatActor {
   devPerch(): string { if (!this.targetable) return this.mode; if (!this.findPerch()) return 'no roof to perch on'; this.setAct('perch'); return `perching at ${Math.round(this.perchAt!.x)}, ${Math.round(this.perchAt!.z)} (${Math.round(this.perchAt!.y)} m up)`; }
   devSnatch(): string { if (!this.targetable) return this.mode; if (!this.findPrey()) return 'no car near'; this.setAct('snatch'); return `going for a ${this.prey!.kind}`; }
   devSwoop(): string { if (!this.targetable) return this.mode; bookAggro(this.aggro, 'player', Math.max(0, 500 - (this.aggro.get('player') ?? 0))); this.setAct('swoop'); return 'swooping at you'; }
-  devDive(): string { const a = this.airNear(this.x, this.y, this.z, 2000); if (!a) return 'nothing flying'; this.air = a; this.setAct('dive'); return 'diving'; }
+  devDive(): string { const a = airNear(this.g, this.airTargets, this.x, this.y, this.z, 2000); if (!a) return 'nothing flying'; this.air = a; this.setAct('dive'); return 'diving'; }
   devGround(): string { if (!this.flying) return 'not flying'; this.startGrounded(); return 'grounded'; }
   devLeave(): string { this.startLeaving(false); this.startLeave(); return this.mode; }
 }

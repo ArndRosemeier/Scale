@@ -5392,10 +5392,15 @@ section('monster blows: one home', async () => {
       const txt = readFileSync(full, 'utf8');
       if (/consequences\.record\([^;]*'person', 'knockdown'[^;]*'threat'\)/.test(txt)) hand.push(`${full} (knock)`);
       if (full.includes('game/threats/') && !full.endsWith('PlayerRampage.ts') && /\.k \*\* 3/.test(txt)) hand.push(`${full} (hero blow)`);
+      // A car a monster's blow wrecks (softer when shrunk) goes through monsterWreck (the tree keeps its own:
+      // it also sets how badly each car is hurt and counts into its own tally). Drones are swatted via droneTarget.
+      if (full.includes('game/threats/') && !full.endsWith('AwakenedTree.ts') && /makeWreck\(v, v\.x, v\.y[^;]*(\* k\b|dealtBy)[^;]*\);[\s\S]{0,200}'car', 'wreck'/.test(txt)) hand.push(`${full} (car wreck)`);
+      if (/drones\.knock\(d, jx, jy, jz\)/.test(txt)) hand.push(`${full} (drone swat)`);
+      if (!full.endsWith('forces/battery.ts') && /\/ l\) \* 3200, z: /.test(txt)) hand.push(`${full} (battery spot: batteryPast)`);
     }
   };
   walkB('src');
-  check(hand.length === 0, `monsters: knocks and blows on the hero through threats/monsterBlows.ts (${hand.join(', ') || 'none'})`);
+  check(hand.length === 0, `monsters: knocks, blows on the hero, car wrecks and drone swats through threats/monsterBlows.ts (${hand.join(', ') || 'none'})`);
 });
 
 // Creature bodies (segmented creatures, worm, leviathan, mech, roc, gargoyle) are built, posed and culled
