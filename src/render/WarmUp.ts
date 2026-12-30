@@ -22,8 +22,6 @@
  *     with every empty instanced batch (cars, crowds, FX with nothing to show yet) drawn once,
  *  6. draws the hidden stand-in people once into the shadow map (ShaderGate.primeShadows),
  *  7. waits for calm frames.
- *
- * `?warm=0` runs the previous warm-up instead (for A/B measurements).
  */
 import * as THREE from 'three';
 import type { Renderer } from './Renderer';
@@ -60,7 +58,6 @@ export interface WarmOpts {
 const WAIT_FOR_MS = 20000;
 
 export interface WarmReport {
-  legacy: boolean;
   textures: number;
   texMs: number;
   compileMs: number;
@@ -77,16 +74,10 @@ export interface WarmReport {
   nodeBuilds?: number[];
 }
 
-export const LEGACY_WARMUP = new URLSearchParams(location.search).get('warm') === '0';
-
 export async function warmUp(host: WarmHost, progress: (f: number) => void, opts: WarmOpts = {}): Promise<WarmReport> {
-  return LEGACY_WARMUP ? legacy(host, progress, opts) : current(host, progress, opts);
-}
-
-async function current(host: WarmHost, progress: (f: number) => void, opts: WarmOpts): Promise<WarmReport> {
   const R = host.renderer, gl = R.gl, scene = R.scene, cam = R.camera;
   const t0 = performance.now();
-  const rep: WarmReport = { legacy: false, textures: 0, texMs: 0, compileMs: 0, views: 0, viewsMs: 0, calmMs: 0, totalMs: 0, programs: 0, programsCompiled: 0, gateWaiting: [] };
+  const rep: WarmReport = { textures: 0, texMs: 0, compileMs: 0, views: 0, viewsMs: 0, calmMs: 0, totalMs: 0, programs: 0, programsCompiled: 0, gateWaiting: [] };
   // 1. Staging, in front of the camera (moved along into every view below).
   const stage = new THREE.Group();
   stage.name = 'warm-stage';
@@ -224,34 +215,6 @@ function compileParts(scene: THREE.Scene, n: number): THREE.Object3D[] {
     parts = parts.filter((o) => o !== open).concat(open.children.filter((c) => c.visible));
   }
   return parts;
-}
-
-/** The previous warm-up: frame loop first, compile the scene (staging out of view), calm frames. */
-async function legacy(host: WarmHost, progress: (f: number) => void, opts: WarmOpts): Promise<WarmReport> {
-  const R = host.renderer, scene = R.scene, cam = R.camera;
-  const t0 = performance.now();
-  const rep: WarmReport = { legacy: true, textures: 0, texMs: 0, compileMs: 0, views: 0, viewsMs: 0, calmMs: 0, totalMs: 0, programs: 0, programsCompiled: 0, gateWaiting: [] };
-  host.startLoop();
-  const warm = new THREE.Group();
-  for (const o of opts.staging ?? []) warm.add(o);
-  warm.position.copy(cam.position).y -= 50;
-  scene.add(warm);
-  const tc = performance.now();
-  await R.compileAsync(scene);
-  scene.remove(warm);
-  rep.compileMs = performance.now() - tc;
-  const tw = performance.now();
-  let calm = 0;
-  while (calm < 20 && performance.now() - tw < 8000) {
-    const f0 = performance.now();
-    await host.nextFrame();
-    calm = performance.now() - f0 < 45 ? calm + 1 : 0;
-    progress(Math.min(1, calm / 20));
-  }
-  rep.calmMs = performance.now() - tw;
-  rep.totalMs = performance.now() - t0;
-  rep.programs = (R.gl.info.programs ?? []).length;
-  return rep;
 }
 
 const _v = new THREE.Vector3();

@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.365 — 2026-12-30
+
+- **Behind the scenes: two old test switches are gone.** The address options that ran the previous version of the loading warm-up and an older WebGPU test mode have been removed. Nothing in the game changes.
+
 ## 0.364 — 2026-12-30
 
 - **Behind the scenes: the army forgets units that have left.** After every battle the game kept a few notes on each army vehicle and squad that had already driven off, for the rest of the session. They are now let go when the unit leaves. Nothing you can see changes.
