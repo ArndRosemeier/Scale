@@ -799,7 +799,7 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
     if (this.stimT > 0) return;
     this.stimT = 1.5;
     g.stimuli.emit('threat', this.x, this.y + this.height * 0.5, this.z, 5, 120, { cause: 'threat' });
-    for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - this.x, v.z - this.z) < 90) v.fear = Math.max(v.fear, 1);
+    g.traffic.scare(this.x, this.z, 90);
     // Leaves drifting off the crown as it moves.
     if (Math.hypot(g.renderer.camera.position.x - this.x, g.renderer.camera.position.z - this.z) < 300) {
       for (let i = 0; i < 6; i++) {

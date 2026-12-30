@@ -760,10 +760,7 @@ export class ResponseDirector {
     this.carT -= dt;
     if (this.carT <= 0) {
       this.carT = 1;
-      for (const v of g.traffic.vehicles) {
-        if (v.state !== VState.Drive || v.task || v.siren || v.kind === 'police' || v.kind === 'swat' || v.kind === 'bus' || v.kind === 'ambulance' || v.kind === 'firetruck') continue;
-        if (Math.hypot(v.x - ev.x, v.z - ev.z) < R.cordonR * 0.9) v.fear = Math.max(v.fear, 0.95);
-      }
+      g.traffic.scare(ev.x, ev.z, R.cordonR * 0.9, 0.95, (v) => !v.siren && v.kind !== 'police' && v.kind !== 'swat' && v.kind !== 'bus' && v.kind !== 'ambulance' && v.kind !== 'firetruck');
     }
   }
 

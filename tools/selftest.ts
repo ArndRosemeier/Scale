@@ -5156,11 +5156,14 @@ section('car damage: one helper', async () => {
       const full = `${dir}/${f}`;
       if (statSync(full).isDirectory()) { walkC(full); continue; }
       if (!/\.ts$/.test(f) || full.endsWith('sim/Traffic.ts')) continue;
-      if (/\.damage\s*=\s*Math\.min\(/.test(readFileSync(full, 'utf8'))) hand.push(full);
+      const txt = readFileSync(full, 'utf8');
+      if (/\.damage\s*=\s*Math\.min\(/.test(txt)) hand.push(full);
+      // Scaring off drivers near something: Traffic.scare.
+      if (/for \(const v of [\w.]*traffic\.vehicles\)[^;]*\.fear = Math\.max\(/.test(txt)) hand.push(`${full} (scare)`);
     }
   };
   walkC('src');
-  check(hand.length === 0, `cars: every dent goes through dentCar (${hand.join(', ') || 'no hand-written copies'})`);
+  check(hand.length === 0, `cars: every dent goes through dentCar, every scare through Traffic.scare (${hand.join(', ') || 'no hand-written copies'})`);
 });
 
 // Small helpers have one home: scalar maths in src/core/math.ts, HTML escaping in src/ui/esc.ts.

@@ -814,7 +814,7 @@ export class Mech implements ThreatEvent, ThreatActor {
       this.stimT = 1.4;
       g.physics.prefetchGround(this.x + this.rig.fwd.x * 40, this.z + this.rig.fwd.z * 40, 90);
       g.stimuli.emit('threat', this.x, this.groundUnder() + 10, this.z, 6, 170, { cause: 'threat' });
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - this.x, v.z - this.z) < 150) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(this.x, this.z, 150);
     }
     this.newsT -= dt;
     if (this.newsT <= 0) { this.newsT = 35; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }

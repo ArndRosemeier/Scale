@@ -859,7 +859,7 @@ export class Roc implements ThreatEvent, ThreatActor {
       const gy = g.world.groundHeight(this.x, this.z), low = this.y - gy < 45;
       g.stimuli.emit('threat', this.x, this.y, this.z, 6, low ? 160 : 90, { cause: 'threat' });
       // Drivers under a low pass or by its perch stop.
-      if (low) for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - this.x, v.z - this.z) < 70) v.fear = Math.max(v.fear, 1);
+      if (low) g.traffic.scare(this.x, this.z, 70);
     }
     this.newsT -= dt;
     if (this.newsT <= 0) { this.newsT = 40; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }

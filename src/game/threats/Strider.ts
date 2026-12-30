@@ -1113,7 +1113,7 @@ export class Strider implements ThreatEvent, ThreatActor {
       g.physics.prefetchGround(this.x + this.rig.fx * 40, this.z + this.rig.fz * 40, 90);
       g.stimuli.emit('threat', this.x, g.terrain.height(this.x, this.z) + 10, this.z, 6, 160, { cause: 'threat' });
       // Drivers near it turn round or leave their cars.
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - this.x, v.z - this.z) < 150) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(this.x, this.z, 150);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && this.mode !== 'dead' && this.mode !== 'emerge') { this.newsT = 35; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }

@@ -900,7 +900,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
       g.stimuli.emit('threat', this.cx, this.wl + 4, this.cz, 6, under ? 90 : 180, { cause: 'threat' });
       // Drivers on the bridge ahead (or the one it is at) stop and back off.
       const S = this.here;
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - (S?.tx ?? this.cx), v.z - (S?.tz ?? this.cz)) < (under ? 60 : 120) && Math.hypot(v.x - this.cx, v.z - this.cz) < 260) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(S?.tx ?? this.cx, S?.tz ?? this.cz, under ? 60 : 120, 1, (v) => Math.hypot(v.x - this.cx, v.z - this.cz) < 260);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && !under && !this.defeated) { this.newsT = 35; g.future.drones.incident(DKind.News, this.cx, this.cz, g.player.pos.x, g.player.pos.z); }

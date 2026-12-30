@@ -1065,7 +1065,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
       if (under) g.stimuli.emit('tremor', h.x, sy, h.z, 5, 260, { cause: 'threat', size: this.height });
       else g.stimuli.emit('threat', this.x, sy + 10, this.z, 6, 160, { cause: 'threat' });
       g.physics.prefetchGround(h.x + this.heading.x * 40, h.z + this.heading.z * 40, 60);
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - h.x, v.z - h.z) < (under ? 50 : 140)) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(h.x, h.z, under ? 50 : 140);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && !under && !this.defeated) { this.newsT = 35; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }
