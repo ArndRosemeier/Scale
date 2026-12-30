@@ -865,7 +865,7 @@ export class ThreatDirector {
         g.later.after(i * 0.25, () => g.dust.burst(S.x + Math.cos(a) * r, wl + 0.3, S.z + Math.sin(a) * r, 8, 3, 4, 3, 2.5, WAKE_A, -0.2, 0.6));
       }
       g.stimuli.emit('threat', S.x, wl, S.z, 5, 160, { cause: 'threat' });
-      for (const v of g.traffic.vehicles) if (Math.hypot(v.x - S.tx, v.z - S.tz) < 70) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(S.tx, S.tz, 70);
       return true;
     }
     // Wake: from the entry up towards the first stop.

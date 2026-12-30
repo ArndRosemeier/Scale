@@ -36,7 +36,7 @@ import { DAMAGE_PER_IMPULSE } from '../ThreatEvent';
 import type { Cause } from '../../Stimuli';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
 import { monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
 import { WormRig, WORM } from '../burrower/wormRig';
 import type { WormMesh } from '../burrower/WormMesh';
@@ -254,10 +254,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (!this.targetable || amount <= 0 || !this.surfaced) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('neck');
+    const Z = hitZone<ThreatZone>(this, zone, src, 'neck', this.y, this.z);
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, LEVIATHAN.weakMul);
     this.hp = Math.max(0, this.hp - dealt);
@@ -265,7 +262,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    bookAggro(this.aggro, src.key ?? src.cause, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(LEVIATHAN.karma.weak, 'hit the leviathan where it hurts');
     // A hard blow: the head recoils; a tentacle hit near its tip lets go.
     if (this.recentHit > 150 && this.headAct !== 'flinch') { this.recentHit *= 0.3; this.headAct = 'flinch'; this.headT = 1; }
@@ -903,7 +900,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
       g.stimuli.emit('threat', this.cx, this.wl + 4, this.cz, 6, under ? 90 : 180, { cause: 'threat' });
       // Drivers on the bridge ahead (or the one it is at) stop and back off.
       const S = this.here;
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - (S?.tx ?? this.cx), v.z - (S?.tz ?? this.cz)) < (under ? 60 : 120) && Math.hypot(v.x - this.cx, v.z - this.cz) < 260) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(S?.tx ?? this.cx, S?.tz ?? this.cz, under ? 60 : 120, 1, (v) => Math.hypot(v.x - this.cx, v.z - this.cz) < 260);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && !under && !this.defeated) { this.newsT = 35; g.future.drones.incident(DKind.News, this.cx, this.cz, g.player.pos.x, g.player.pos.z); }

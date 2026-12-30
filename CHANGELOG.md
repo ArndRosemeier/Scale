@@ -2,9 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
-## 0.354 — 2026-12-30
+## 0.355 — 2026-12-30
 
 - **Smoother frames around the metro.** Station life (the commuters on the platforms and in the trains) no longer goes through every train car and every underground room of the city each frame, and the train timetable is worked out once instead of for every train every frame. In a test city this cut the metro's share of each frame by about a third to two thirds; trains and commuters behave exactly the same.
+
+## 0.354 — 2026-12-30
+
+- **Monsters agree on who angered them.** Every big monster now works out where a blow landed and how angry it makes it the same way. The awakened tree also notices blows its bark soaks up, like the others always did, so it turns on whoever keeps hammering it. Drivers near a monster, a surfacing leviathan or a police cordon are scared off by one shared rule; parked cars and cars on a job no longer pick up fear they could never act on.
 
 ## 0.353 — 2026-12-30
 
