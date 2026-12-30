@@ -384,12 +384,7 @@ export class GentleGiant {
   }
 
   private citizen(seed: number): Citizen | null {
-    const pop = this.g.population;
-    for (let k = 0; k < 30; k++) {
-      const c = pop.synthetic(hash32(seed * 7919 + k * 104729 + 31) || 1);
-      if (c.role !== Role.Child && !this.g.peds.agentOf(c.id)) return c;
-    }
-    return null;
+    return this.g.population.stranger(seed, 31, (id) => !!this.g.peds.agentOf(id));
   }
 
   // ---- a lift for a photo

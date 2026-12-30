@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import type { Game } from '../Game';
 import { PState, canGawk, type PedAgent } from '../../sim/Pedestrians';
-import { Role, doorOf, type Citizen } from '../../sim/Population';
+import { Role, pickDoor, type Citizen } from '../../sim/Population';
 import { makeActor, attach, hold, play, goTo, stand, followRoute, STREET_OWNER, type Actor } from '../../sim/actors/Actor';
 import { Rng, deriveSeed, hash32 } from '../../core/rng';
 import { statusOf } from '../../shared/status';
@@ -228,7 +228,7 @@ export class StreetLife {
     const seen = walkIn && Math.hypot(site.x - f.x, site.z - f.z) < 95 && g.crime.visible(site.x, g.world.groundHeight(site.x, site.z) + 1, site.z);
     let route: Float32Array | null = null;
     if (seen) {
-      const door = this.pickDoor(site.x, site.z, 18, 50, seed);
+      const door = pickDoor(this.g.world, site.x, site.z, 18, 50, seed);
       route = door ? P.buildRoute(door.x, door.z, site.x, site.z) : null;
     }
     const x = route ? route[0] : site.x, z = route ? route[1] : site.z;
@@ -241,7 +241,7 @@ export class StreetLife {
     const ch: Char = {
       id: this.nextId++, kind, site, cast, district, a, act, crew: [], rng, phase: 'arrive', t: 0, life: 0,
       talkT: 2 + rng.float() * 4, playerT: 0, said: new Set(), gear: null, balls: [], coins: rng.int(1, 5),
-      place: this.placeFor(kind, site, rng), watchers: [], m: {}, mark: null, route: null, home: this.pickDoor(site.x, site.z, 40, 140, seed + 7),
+      place: this.placeFor(kind, site, rng), watchers: [], m: {}, mark: null, route: null, home: pickDoor(this.g.world, site.x, site.z, 40, 140, seed + 7),
     };
     if (route) { act.route = route; act.wp = 1; }
     this.chars.push(ch);
@@ -250,15 +250,6 @@ export class StreetLife {
   }
 
   /** The door of a building between r0 and r1 m away (deterministic pick), or null. */
-  private pickDoor(x: number, z: number, r0: number, r1: number, h: number): { x: number; z: number } | null {
-    const out: { x: number; z: number }[] = [];
-    for (const r of this.g.world.buildingsIn(x - r1, z - r1, x + r1, z + r1)) {
-      if (!r.alive) continue;
-      const d = doorOf(r.desc), dd = Math.hypot(d.x - x, d.z - z);
-      if (dd >= r0 && dd <= r1) out.push(d);
-    }
-    return out.length ? out[hash32(h) % out.length] : null;
-  }
 
   /** A name worth dropping near the site: a café down the street, a metro station, a district. */
   private placeFor(kind: StreetKind, site: StreetSite, rng: Rng): string {
@@ -417,7 +408,7 @@ export class StreetLife {
   private planLoop(c: Char): void {
     const a = c.a;
     const far = c.kind === 'jogger' ? [90, 170] : [35, 70];
-    const to = this.pickDoor(a.x, a.z, far[0], far[1], c.id * 13 + 1);
+    const to = pickDoor(this.g.world, a.x, a.z, far[0], far[1], c.id * 13 + 1);
     const r = to ? this.g.peds.buildRoute(a.x, a.z, to.x, to.z) : null;
     c.route = r;
     c.act.route = r ? Float32Array.from(r) : null;

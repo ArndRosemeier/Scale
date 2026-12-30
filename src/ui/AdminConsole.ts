@@ -8,6 +8,7 @@
  * Built on the console helpers (`window.dev`, installed by the systems themselves); a button
  * whose helper is missing just says so. While open, the game gets no keyboard input.
  */
+import { call } from '../debug/devCall';
 import type { Game } from '../game/Game';
 import { forceGc, memoryReport } from '../debug/memory';
 
@@ -154,12 +155,6 @@ function show(v: unknown): string {
 }
 
 /** Calls a helper that may not exist (a system not built in this mode / build). */
-function call(dev: Dev, path: string, ...args: unknown[]): unknown {
-  let o: Dev | undefined = dev, parent: Dev | undefined;
-  for (const k of path.split('.')) { parent = o; o = o?.[k]; }
-  if (typeof o !== 'function') return `no dev.${path} here`;
-  return (o as (...a: unknown[]) => unknown).apply(parent, args);
-}
 
 const SECTIONS: [string, Btn[]][] = [
   ['Memory', [

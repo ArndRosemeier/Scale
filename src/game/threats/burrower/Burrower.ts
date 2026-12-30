@@ -45,7 +45,7 @@ import type { BuildingRef } from '../../../world/WorldIndex';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
 import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
-import { monsterKnockAround, monsterHitsHero, nearFalloff, type HeroBlowFeel } from '../monsterBlows';
+import { monsterKnockAround, monsterHitsHero, nearFalloff, airNear, monsterWreck, type HeroBlowFeel } from '../monsterBlows';
 import { WormRig, WORM, wormRadius } from './wormRig';
 import type { WormMesh } from './WormMesh';
 import { planBurrowerRoute, type BurrowRoute } from './burrowerRoute';
@@ -652,7 +652,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
     const g = this.g, S = this.hole!, sc = this.rig.scale, R = BURROWER.reach * sc;
     if (this.cool.swat <= 0) {
       this.cool.swat = 0.6;
-      const h = this.rig.head, air = this.airNear(h.x, h.y, h.z, 30);
+      const h = this.rig.head, air = airNear(this.g, this.airTargets, h.x, h.y, h.z, 30);
       if (air) { this.swatT = air; this.begin('swat', 0.9); return; }
     }
     if (this.cool.roar <= 0) { this.startRoar(); return; }
@@ -883,15 +883,6 @@ export class Burrower implements ThreatEvent, ThreatActor {
     return null;
   }
 
-  private airNear(x: number, y: number, z: number, r: number): AirTarget | null {
-    const g = this.g;
-    for (const d of g.future.drones.list) {
-      if (!d.alive || d.state !== 0) continue;
-      if (Math.hypot(d.x - x, d.y - y, d.z - z) < r) return { x: d.x, y: d.y, z: d.z, swat: (jx, jy, jz) => g.future.drones.knock(d, jx, jy, jz) };
-    }
-    for (const prov of this.airTargets) { const a = prov(x, y, z, r); if (a.length) return a[0]; }
-    return null;
-  }
 
   /** Timers that run whatever it does: downtown's clock, the visit's end, badly hurt. */
   private watch(dt: number): void {
@@ -1072,12 +1063,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
   }
 
   private wreckCar(v: Vehicle, jx: number, jy: number, jz: number): void {
-    const g = this.g;
-    g.traffic.wreckIt(v);
-    const k = dealtBy(this);
-    g.vehicles.makeWreck(v, v.x, v.y + 1.5, v.z, jx * k, jy * k, jz * k);
-    g.consequences.record('burrower', 'car', 'wreck', v.x, v.z, v, 'threat');
-    this.stats.wrecked++;
+    monsterWreck(this.g, this, 'burrower', v, 1.5, jx, jy, jz);
   }
 
   private hurtPlayerNear(x: number, z: number, r: number, dmg: number, fling: number): void {

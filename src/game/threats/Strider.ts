@@ -45,7 +45,7 @@ import type { BuildingRef } from '../../world/WorldIndex';
 import { angriestInReach } from '../response/forces/BattleModel';
 import { boneLayout } from './rig/skin';
 import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from './aggro';
-import { monsterKnock, monsterKnockAround, monsterHitsHero, nearFalloff, type HeroBlowFeel } from './monsterBlows';
+import { monsterKnock, monsterKnockAround, monsterHitsHero, nearFalloff, airNear, monsterWreck, type HeroBlowFeel } from './monsterBlows';
 
 /** Its blows as the army's units feel them (response/forces): breath ticks, tail sweeps, footfalls, slams, roars, its fall. */
 export type StriderBlow = 'breath' | 'swipe' | 'step' | 'slam' | 'roar' | 'fall';
@@ -444,7 +444,7 @@ export class Strider implements ThreatEvent, ThreatActor {
     // Swat what flies near its head.
     if (this.cool.swat <= 0 && this.mode !== 'retreat') {
       this.cool.swat = 0.6;
-      const air = this.airNear(this.rig.headPos.x, this.rig.headPos.y, this.rig.headPos.z, 32);
+      const air = airNear(this.g, this.airTargets, this.rig.headPos.x, this.rig.headPos.y, this.rig.headPos.z, 32);
       if (air) { this.swatT = air; this.begin('swat', 0.9); return; }
     }
     const hostile = this.hostileTarget();
@@ -986,15 +986,6 @@ export class Strider implements ThreatEvent, ThreatActor {
     return r >= l ? 1 : -1;
   }
 
-  private airNear(x: number, y: number, z: number, r: number): AirTarget | null {
-    const g = this.g;
-    for (const d of g.future.drones.list) {
-      if (!d.alive || d.state !== 0) continue;
-      if (Math.hypot(d.x - x, d.y - y, d.z - z) < r) return { x: d.x, y: d.y, z: d.z, swat: (jx, jy, jz) => g.future.drones.knock(d, jx, jy, jz) };
-    }
-    for (const prov of this.airTargets) { const a = prov(x, y, z, r); if (a.length) return a[0]; }
-    return null;
-  }
 
   // ---------------------------------------------------------------- effects on the world
 
@@ -1120,12 +1111,7 @@ export class Strider implements ThreatEvent, ThreatActor {
   }
 
   private wreckCar(v: Vehicle, jx: number, jy: number, jz: number): void {
-    const g = this.g;
-    g.traffic.wreckIt(v);
-    const k = dealtBy(this);
-    g.vehicles.makeWreck(v, v.x, v.y + 0.8, v.z, jx * k, jy * k, jz * k);
-    g.consequences.record('strider', 'car', 'wreck', v.x, v.z, v, 'threat');
-    this.stats.wrecked++;
+    monsterWreck(this.g, this, 'strider', v, 0.8, jx, jy, jz);
   }
 
   /** The player close to a footfall / slam: knocked off their feet (sized by how big they are). */

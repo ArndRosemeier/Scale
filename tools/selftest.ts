@@ -5392,10 +5392,15 @@ section('monster blows: one home', async () => {
       const txt = readFileSync(full, 'utf8');
       if (/consequences\.record\([^;]*'person', 'knockdown'[^;]*'threat'\)/.test(txt)) hand.push(`${full} (knock)`);
       if (full.includes('game/threats/') && !full.endsWith('PlayerRampage.ts') && /\.k \*\* 3/.test(txt)) hand.push(`${full} (hero blow)`);
+      // A car a monster's blow wrecks (softer when shrunk) goes through monsterWreck (the tree keeps its own:
+      // it also sets how badly each car is hurt and counts into its own tally). Drones are swatted via droneTarget.
+      if (full.includes('game/threats/') && !full.endsWith('AwakenedTree.ts') && /makeWreck\(v, v\.x, v\.y[^;]*(\* k\b|dealtBy)[^;]*\);[\s\S]{0,200}'car', 'wreck'/.test(txt)) hand.push(`${full} (car wreck)`);
+      if (/drones\.knock\(d, jx, jy, jz\)/.test(txt)) hand.push(`${full} (drone swat)`);
+      if (!full.endsWith('forces/battery.ts') && /\/ l\) \* 3200, z: /.test(txt)) hand.push(`${full} (battery spot: batteryPast)`);
     }
   };
   walkB('src');
-  check(hand.length === 0, `monsters: knocks and blows on the hero through threats/monsterBlows.ts (${hand.join(', ') || 'none'})`);
+  check(hand.length === 0, `monsters: knocks, blows on the hero, car wrecks and drone swats through threats/monsterBlows.ts (${hand.join(', ') || 'none'})`);
 });
 
 // Creature bodies (segmented creatures, worm, leviathan, mech, roc, gargoyle) are built, posed and culled
@@ -5483,6 +5488,47 @@ section('geometry: one home', async () => {
   const CROSS = /(\w+)\[1\] \* (\w+)\[2\] - \1\[2\] \* \2\[1\]/;
   const crosses = (files as string[]).filter((f) => !f.endsWith('core/math.ts') && CROSS.test(readFileSync(f, 'utf8')));
   check(crosses.length === 0, `helpers: cross products use v3cross from core/math (${crosses.join(', ') || 'none'})`);
+});
+
+// A whole function copied into another file (same body, any name) is a rule with two homes that will drift.
+// The repeated-code finder lists them; the ones below were looked at and stay apart on purpose. A new copy
+// fails here: import the first one instead, or add it below with the reason it must differ.
+section('copied functions: none new', async () => {
+  const t0 = Date.now();
+  const dupPath = './duplicate-candidates/find-duplicate-candidates.mjs', repPath = './repeated-code/find-repeated-code.mjs';
+  const { listSourceFiles, extractFunctions } = await import(dupPath);
+  const { findBodyClones } = await import(repPath);
+  const { files, display } = listSourceFiles('src', { displayBase: '.' });
+  const fns: unknown[] = [];
+  for (const f of files as string[]) {
+    for (const fn of extractFunctions(readFileSync(f, 'utf8'))) {
+      fns.push({ name: fn.name, file: display(f), line: fn.line, endLine: fn.tokens.at(-1)?.line ?? fn.line, size: fn.tokens.length, tokens: fn.tokens });
+    }
+  }
+  const ACCEPTED: Record<string, string> = {
+    'src/render/texgen/facade.ts brownstone': 'stone recipes: the same steps with their own numbers (data)',
+    'src/render/texgen/facade.ts sandstone': 'stone recipes (data)',
+    'src/render/texgen/ground.ts plazaStone': 'stone recipes (data)',
+    'src/game/aliens/teenRules.ts teenLine': 'their own line split (0.6 vs 0.65) and texts',
+    'src/game/aliens/wardenRules.ts nannyLine': 'their own line split and texts',
+    'src/interior/fill/area.ts near': 'its own tolerance from plan/cell onOutline',
+    'src/plan/cell.ts onOutline': 'its own tolerance',
+    'src/game/threats/burrower/Burrower.ts carNear': 'its own nearest distance (6 m, the worm surfaces under it)',
+    'src/game/threats/leviathan/Leviathan.ts carNear': 'its own nearest distance (4 m)',
+    'src/game/threats/mech/Mech.ts blow': 'a few lines on its own rig and zones',
+    'src/game/threats/roc/Roc.ts blow': 'a few lines on its own rig and zones',
+    'src/game/threats/mech/Mech.ts ray': 'a few lines on its own rig and zones',
+    'src/game/threats/roc/Roc.ts ray': 'a few lines on its own rig and zones',
+    'src/game/threats/mech/Mech.ts hostileTarget': 'a few lines on its own aggro',
+    'src/game/threats/roc/Roc.ts hostileTarget': 'a few lines on its own aggro',
+    'src/game/threats/mech/mechRig.ts constructor': 'each rig sets up its own bones',
+    'src/game/threats/roc/rocRig.ts constructor': 'each rig sets up its own bones',
+  };
+  type Fn = { name: string; file: string; line: number };
+  const { clusters } = findBodyClones(fns, { minBody: 80, floor: 0.99 }) as { clusters: { fns: Fn[] }[] };
+  const fresh = clusters.filter((c) => new Set(c.fns.map((f) => f.file)).size > 1 && c.fns.some((f) => !ACCEPTED[`${f.file} ${f.name}`]))
+    .map((c) => c.fns.map((f) => `${f.file}:${f.line} ${f.name}`).join(' = '));
+  check(fresh.length === 0, `copies: no function body copied into another file (${fresh.join('; ') || 'none'}) in ${Date.now() - t0} ms`);
 });
 
 // A hero of about human size bumping into people (super speed, a super jump landing) only makes
