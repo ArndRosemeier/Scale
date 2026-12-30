@@ -114,20 +114,16 @@ export const DWELL = 22;
  * arrival track, then half on the departure track.
  */
 export function trainsOn(line: MetroLine, t: number): TrainState[] {
-  const v = TRAIN_V, dwell = DWELL;
+  const dwell = DWELL;
   const S = line.stationS;
   if (S.length < 2) return [];
-  const legs: { a: number; b: number; dur: number }[] = [];
-  for (let i = 0; i + 1 < S.length; i++) legs.push({ a: S[i], b: S[i + 1], dur: Math.abs(S[i + 1] - S[i]) / v });
-  const oneWay = legs.reduce((a, l) => a + l.dur, 0) + (S.length - 1) * dwell;
-  const cycle = oneWay * 2;
-  const n = Math.max(2, Math.round(Math.abs(S[S.length - 1] - S[0]) / 1400));
+  const { fwd, back, oneWay, cycle, n } = timetable(S);
   const out: TrainState[] = [];
   for (let k = 0; k < n; k++) {
     let tt = ((t + (cycle * k) / n) % cycle + cycle) % cycle;
     let dir = 1;
     if (tt >= oneWay) { tt -= oneWay; dir = -1; }
-    const L = dir > 0 ? legs : legs.slice().reverse().map((l) => ({ a: l.b, b: l.a, dur: l.dur }));
+    const L = dir > 0 ? fwd : back;
     const idxOf = (li: number) => (dir > 0 ? li : S.length - 1 - li);
     let st: TrainState | null = null;
     for (let li = 0; li < L.length; li++) {
@@ -146,6 +142,26 @@ export function trainsOn(line: MetroLine, t: number): TrainState[] {
     out.push(st);
   }
   return out;
+}
+
+interface Leg { a: number; b: number; dur: number }
+interface Timetable { len: number; fwd: Leg[]; back: Leg[]; oneWay: number; cycle: number; n: number }
+const timetables = new WeakMap<readonly number[], Timetable>();
+
+/**
+ * A line's legs both ways, run time and train count (trainsOn asks for them for every train of
+ * every line, every frame): worked out once per stop list.
+ */
+function timetable(S: readonly number[]): Timetable {
+  const had = timetables.get(S);
+  if (had && had.len === S.length) return had;
+  const fwd: Leg[] = [];
+  for (let i = 0; i + 1 < S.length; i++) fwd.push({ a: S[i], b: S[i + 1], dur: Math.abs(S[i + 1] - S[i]) / TRAIN_V });
+  const back = fwd.slice().reverse().map((l) => ({ a: l.b, b: l.a, dur: l.dur }));
+  const oneWay = fwd.reduce((a, l) => a + l.dur, 0) + (S.length - 1) * DWELL;
+  const tt: Timetable = { len: S.length, fwd, back, oneWay, cycle: oneWay * 2, n: Math.max(2, Math.round(Math.abs(S[S.length - 1] - S[0]) / 1400)) };
+  timetables.set(S, tt);
+  return tt;
 }
 
 /**
