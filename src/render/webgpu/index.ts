@@ -61,6 +61,7 @@ export async function createPreviewRenderer(canvas: HTMLCanvasElement, forceWebG
 export function afterInit(renderer: THREE.WebGPURenderer): void {
   flipPolygonOffsets(renderer);
   packBeforeRender(renderer);
+  reportUploads(renderer);
   watchVertexBuffers(renderer);
   countNodeBuilds(renderer);
   guardDraws(renderer);
@@ -618,6 +619,9 @@ function packGeometry(object: THREE.Object3D): void {
   const stride = pack.reduce((s, [, b]) => s + b.itemSize, 0);
   const data = new Float32Array(stride * n);
   const ib = new THREE.InterleavedBuffer(data, stride);
+  // (A geometry given to releaseAfterUpload frees its packed copy too, once on the GPU.)
+  const release = pack.find(([, b]) => Object.prototype.hasOwnProperty.call(b, 'onUploadCallback'))?.[1].onUploadCallback;
+  if (release) ib.onUpload(release);
   let off = 0;
   for (const [name, b] of pack) {
     const k = b.itemSize, src = b.array as Float32Array;
@@ -625,6 +629,30 @@ function packGeometry(object: THREE.Object3D): void {
     geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(ib, k, off));
     off += k;
   }
+}
+
+/**
+ * three's WebGL renderer calls a buffer's `onUploadCallback` once it is on the GPU; the WebGPU
+ * renderer never does. `releaseAfterUpload` (render/gpuOnly.ts) frees a city mesh's CPU copy from
+ * that callback, so under WebGPU every loaded cell kept its geometry twice, in the tab and on the
+ * GPU (cloud, seed 42 size 1, same spot: 816-844 MB held in streamed meshes against 218 MB on
+ * WebGL). Call it here the same way: after three created the GPU buffer (the first `update` of an
+ * attribute), on the buffer itself (`.data` of an interleaved attribute). three reads `.array`
+ * again only when the attribute's version goes up or its geometry is disposed and drawn again,
+ * which `releaseAfterUpload` already rules out for the geometries it is given.
+ */
+function reportUploads(renderer: THREE.WebGPURenderer): void {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const attributes = (renderer as any)._attributes;
+  if (!attributes?.update || !attributes.get) { console.warn('[webgpu] cannot report uploads: renderer internals changed'); return; }
+  const update = attributes.update.bind(attributes);
+  attributes.update = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, type: unknown) => {
+    const created = attributes.get(attribute).version === undefined;
+    update(attribute, type);
+    if (!created) return;
+    const buffer = (attribute as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (attribute as THREE.InterleavedBufferAttribute).data : attribute as THREE.BufferAttribute;
+    if (buffer.array?.length) buffer.onUploadCallback();
+  };
 }
 
 /** Packs every geometry once, before its first render object (and so its first pipeline) exists. */
