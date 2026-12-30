@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { PState, canGawk, type PedAgent } from '../../../sim/Pedestrians';
 import { Role, doorOf, type Citizen } from '../../../sim/Population';
-import { makeActor, attach, play, hold, stand, goTo, followRoute, lookAt, tickActor, FLOATER_OWNER, type Actor } from '../../../sim/actors/Actor';
+import { makeActor, attach, play, hold, stand, goTo, followRoute, lookAt, tickActor, FLOATER_OWNER } from '../../../sim/actors/Actor';
 import { VState, type Vehicle } from '../../../sim/Traffic';
 import { Rng, deriveSeed, hash32 } from '../../../core/rng';
 import { clamp, lerp, smoothstep, angleDiff } from '../../../core/math';
@@ -114,7 +114,6 @@ export class Floater {
   // ================================================================== per frame
 
   update(dt: number): void {
-    const g = this.g;
     if (!this.devDone) this.installDev();
     this.time += dt;
     this.calmT -= dt;
@@ -498,7 +497,7 @@ export class Floater {
   // ================================================================== stuck on a roof
 
   private stuck(dt: number): void {
-    const g = this.g, R = this.roof!, leo = this.leo!;
+    const R = this.roof!, leo = this.leo!;
     this.stuckT += dt;
     this.kidsTo(R.belowX, R.belowZ, dt, 2.4);
     const mia = this.mia;

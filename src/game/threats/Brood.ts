@@ -31,6 +31,7 @@ import type { Cause } from '../Stimuli';
 import type { ThreatEvent, ThreatOutcome, ThreatTarget } from './ThreatEvent';
 import { BroodSim, BROOD, BROOD_KINDS, CMode, type BroodWorld, type Critter, type HitEffect, type Prey } from './brood/BroodSim';
 import { CritterActor } from './brood/CritterActor';
+import { threatKnock } from './monsterBlows';
 
 export interface BroodOpts {
   /** Creatures (≤ 150) and how many of them are big ones. */
@@ -179,9 +180,7 @@ export class Brood implements ThreatEvent {
     switch (p.kind) {
       case 'person': {
         const a = p.ref as PedAgent;
-        if (a.state === PState.Down || !a.alive) return;
-        g.reactions.knockDown(a, c.x, c.z, big ? 4 : 2.2, 'threat');
-        g.consequences.record('brood', 'person', 'knockdown', a.x, a.z, a, 'threat');
+        if (!a.alive || !threatKnock(g, 'brood', a, c.x, c.z, big ? 4 : 2.2, c.y)) return;
         g.stimuli.emit('scream', a.x, a.y + 1.5, a.z, 3, 30, { cause: 'threat' });
         this.hurt++;
         break;

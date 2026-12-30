@@ -34,19 +34,6 @@ export function stationName(seed: number, id: number): string {
   return r.pick(ROOTS) + r.pick(STATION_SUFFIX);
 }
 
-const SHOP_KINDS = [
-  'Cafe', 'Bakery', 'Deli', 'Bistro', 'Pharmacy', 'Books', 'Florist', 'Tailor', 'Barber', 'Grocery', 'Wine', 'Hardware',
-  'Diner', 'Pizza', 'Noodles', 'Sushi', 'Tacos', 'Laundry', 'Optician', 'Jeweler', 'Shoes', 'Records', 'Toys', 'Bank',
-];
-export function shopName(seed: number, id: number): { name: string; kind: string } {
-  const r = new Rng(deriveSeed(seed, 'shop', id));
-  const kind = r.pick(SHOP_KINDS);
-  const owner = r.pick(ROOTS);
-  const fmt = r.int(0, 3);
-  const name = fmt === 0 ? `${owner}'s ${kind}` : fmt === 1 ? `${kind} ${owner}` : fmt === 2 ? `The ${owner} ${kind}` : `${owner} & Sons`;
-  return { name, kind };
-}
-
 export function districtName(seed: number, id: number): string {
   const r = new Rng(deriveSeed(seed, 'district', id));
   const root = r.pick(ROOTS);

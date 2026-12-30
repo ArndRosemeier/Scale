@@ -33,11 +33,6 @@ export function gridCells(g: WreckGrid): number {
   return g.nu * g.nv * g.ny;
 }
 
-/** Is a piece key window glass? */
-export function isPaneKey(g: WreckGrid, key: number): boolean {
-  return key >= gridCells(g);
-}
-
 export function wreckGrid(lm: Landmark, parts: LmPart[]): WreckGrid {
   let top = lm.base;
   for (const p of parts) {

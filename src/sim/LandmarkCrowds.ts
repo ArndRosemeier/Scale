@@ -32,6 +32,7 @@ import { hash32, hashCombine, hashToFloat } from '../core/rng';
 import { MinHeap } from '../core/heap';
 import type { EquipmentVisuals, ItemVisual } from '../items/types';
 import { cityOutfit } from '../humanoid/client/wardrobe';
+import { hourOfDay, gameDay } from '../core/clock';
 
 /** What someone in a landmark is there as. */
 export type HallRole = 'visitor' | 'faithful' | 'priest' | 'server' | 'clerk' | 'client' | 'mayor' | 'aide' | 'councillor' | 'registrar' | 'bride' | 'partner' | 'guest' | 'porter';
@@ -203,8 +204,8 @@ export class LandmarkCrowds {
   update(dt: number, hoursAbs: number, px: number, pz: number, py = 0): void {
     this.now += dt;
     this.py = py;
-    this.hour = ((hoursAbs % 24) + 24) % 24;
-    this.day = Math.floor(hoursAbs / 24);
+    this.hour = hourOfDay(hoursAbs);
+    this.day = gameDay(hoursAbs);
     this.checkT -= dt;
     if (this.checkT <= 0) {
       this.checkT = 0.5;

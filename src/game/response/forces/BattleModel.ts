@@ -23,7 +23,7 @@
  * seed; the army drives it off or brings it down in ARMY's tuned share of runs.
  */
 import { Rng } from '../../../core/rng';
-import { bookAggro, decayAggro, topAggro, zoneDealt } from '../../threats/aggro';
+import { bookAggro, decayAggro, topAggro, zoneDealt, HIT_CHIP_ANGER } from '../../threats/aggro';
 
 export type ForceKind = 'rifles' | 'truck' | 'apc' | 'tank' | 'heli' | 'jet' | 'artillery';
 export type ForceTask = 'inbound' | 'move' | 'hold' | 'fallback' | 'mount' | 'orbit' | 'leave' | 'dead';
@@ -426,7 +426,7 @@ export class SimMonster {
     this.recentHit += dealt;
     this.stats.dealt += dealt;
     if (weak) this.stats.weakHits++;
-    bookAggro(this.aggro, key, dealt + amount * 0.02);
+    bookAggro(this.aggro, key, dealt + amount * HIT_CHIP_ANGER);
     // The glowing throat hit hard: the breath is choked off; hard hits stagger it.
     if (weak && Z.id === 'throat' && (this.act === 'charge' || this.act === 'breath') && dealt > 60) { this.stats.chokes++; this.cool.breath = 12; this.stagger(); }
     else if ((Z.id.startsWith('fore') || Z.id.startsWith('hind')) && Z.recent > 240 && this.act !== 'stagger') { Z.recent *= 0.4; this.stagger(); }
@@ -494,7 +494,7 @@ export class SimMonster {
   }
 
   private decide(target: (key: string) => { x: number; z: number } | null, air: () => boolean, blow: (kind: 'breath' | 'swipe' | 'step' | 'roar' | 'swat', x: number, z: number, r: number) => void): void {
-    const S = this.spec, rng = this.rng;
+    const S = this.spec;
     if (this.cool.swat <= 0) {
       this.cool.swat = 0.6;
       if (air()) { this.act = 'swat'; this.actT = 0.9; this.stats.swats++; const h = this.head; blow('swat', h.x, h.z, ARMY.swatR); return; }

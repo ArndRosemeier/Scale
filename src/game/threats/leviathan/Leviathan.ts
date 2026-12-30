@@ -26,7 +26,6 @@
 import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { Rng } from '../../../core/rng';
-import { PState, type PedAgent } from '../../../sim/Pedestrians';
 import { VState, type Vehicle } from '../../../sim/Traffic';
 import { DKind } from '../../../future/Drones';
 import { dealtBy } from '../../../shared/status';
@@ -37,12 +36,16 @@ import { DAMAGE_PER_IMPULSE } from '../ThreatEvent';
 import type { Cause } from '../../Stimuli';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
+import { monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
 import { WormRig, WORM } from '../burrower/wormRig';
 import type { WormMesh } from '../burrower/WormMesh';
 import { routeAt, nearestS } from '../StriderRoute';
 import { planLeviathanRoute, type LeviRoute, type LeviStop } from './leviRoute';
 import type { BridgeBreaks } from './BridgeBreaks';
+
+/** A blow on the hero: down 1.2 s when thrown, shake 0.35. */
+const LEVIATHAN_BLOW: HeroBlowFeel = { down: 1.2, shake: 0.35 };
 
 export const LEVIATHAN = {
   hp: 2200,
@@ -251,10 +254,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (!this.targetable || amount <= 0 || !this.surfaced) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('neck');
+    const Z = hitZone<ThreatZone>(this, zone, src, 'neck', this.y, this.z);
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, LEVIATHAN.weakMul);
     this.hp = Math.max(0, this.hp - dealt);
@@ -262,7 +262,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    bookAggro(this.aggro, src.key ?? src.cause, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(LEVIATHAN.karma.weak, 'hit the leviathan where it hurts');
     // A hard blow: the head recoils; a tentacle hit near its tip lets go.
     if (this.recentHit > 150 && this.headAct !== 'flinch') { this.recentHit *= 0.3; this.headAct = 'flinch'; this.headT = 1; }
@@ -557,7 +557,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
       g.audio.play('punch_impact', a.x, a.y, a.z, 1, 0.45, 30, cam);
       return;
     }
-    this.hurtPlayerNear(T.x, T.y, T.z, 6, 35, 14);
+    monsterHitsHeroNear(this.g, this, T.x, T.y, T.z, 6, 35, 14, LEVIATHAN_BLOW);
     this.onBlow?.('swipe', T.x, T.y, T.z, 6);
     g.audio.play('leviathan_roar', T.x, T.y, T.z, 0.5, 1.4, 60, cam);
   }
@@ -596,7 +596,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
 
   /** A tentacle's next move at a stop: swat what flies, fend off whoever fights it, cars, the deck, the quay. */
   private tentDecide(t: Tentacle, S: LeviStop): void {
-    const g = this.g, r = this.root(t), R = LEVIATHAN.reach * (LEVIATHAN.tentScale / 0.27);
+    const r = this.root(t), R = LEVIATHAN.reach * (LEVIATHAN.tentScale / 0.27);
     // (Each tentacle works its own side: targets nearer its root than the others'.)
     const mine = (x: number, z: number) => { const a = Math.atan2(z - this.cz, x - this.cx); const d = Math.abs(((a - t.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return d < Math.PI / 2.2; };
     const air = this.airNear(r.x, r.y + 12, r.z, R + 4);
@@ -720,10 +720,10 @@ export class Leviathan implements ThreatEvent, ThreatActor {
     g.audio.play(wet ? 'splash_big' : 'leviathan_slap', T.x, T.y, T.z, 1, 0.9 + this.rng.range(0, 0.2), 70, cam);
     if (wet) g.dust.burst(T.x, this.wl + 0.4, T.z, 12, 3, 7, 3, 2.5, FOAM, -0.2, 0.7);
     else g.dust.burst(T.x, T.y + 0.5, T.z, 8, 2, 3, 2, 2.5, new THREE.Color(0.5, 0.48, 0.45), 0.2, 0.4);
-    for (const a of g.peds.neighbours(T.x, T.z, 5, [])) if (Math.abs(a.y - T.y) < 3) this.knock(a, T.x, T.z, 6);
+    monsterKnockAround(g, this, 'leviathan', T.x, T.y, T.z, 5, 6, 3);
     for (const v of [...g.traffic.vehicles, ...g.parkedCars]) if (v.state !== VState.Crushed && v.state !== VState.Wreck && Math.hypot(v.x - T.x, v.z - T.z) < 2.8 && Math.abs(v.y - T.y) < 3) { g.traffic.crush(v); this.stats.wrecked++; g.consequences.record('leviathan', 'car', 'wreck', v.x, v.z, v, 'threat'); }
     g.props.hit(T.x, T.y + 1, T.z, 3, 0, -1.5e4, 0);
-    this.hurtPlayerNear(T.x, T.y, T.z, 4.5, 30, 12);
+    monsterHitsHeroNear(this.g, this, T.x, T.y, T.z, 4.5, 30, 12, LEVIATHAN_BLOW);
     this.onBlow?.('slam', T.x, T.y, T.z, 5);
     if (t.act === 'smash') this.stats.smashes++; else this.stats.sweeps++;
     const d = Math.hypot(g.player.pos.x - T.x, g.player.pos.z - T.z);
@@ -752,7 +752,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
 
   /** A sweep sliding along the bank: people in its way are thrown down. */
   private sweepAlong(x: number, z: number, y: number): void {
-    for (const a of this.g.peds.neighbours(x, z, 3, [])) if (Math.abs(a.y - y) < 2.5) this.knock(a, x, z, 5);
+    monsterKnockAround(this.g, this, 'leviathan', x, y, z, 3, 5, 2.5);
   }
 
   // ---------------------------------------------------------------- finding things
@@ -900,18 +900,10 @@ export class Leviathan implements ThreatEvent, ThreatActor {
       g.stimuli.emit('threat', this.cx, this.wl + 4, this.cz, 6, under ? 90 : 180, { cause: 'threat' });
       // Drivers on the bridge ahead (or the one it is at) stop and back off.
       const S = this.here;
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - (S?.tx ?? this.cx), v.z - (S?.tz ?? this.cz)) < (under ? 60 : 120) && Math.hypot(v.x - this.cx, v.z - this.cz) < 260) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(S?.tx ?? this.cx, S?.tz ?? this.cz, under ? 60 : 120, 1, (v) => Math.hypot(v.x - this.cx, v.z - this.cz) < 260);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && !under && !this.defeated) { this.newsT = 35; g.future.drones.incident(DKind.News, this.cx, this.cz, g.player.pos.x, g.player.pos.z); }
-  }
-
-  private knock(a: PedAgent, fx: number, fz: number, power: number): void {
-    if (a.inside || a.state === PState.Down) return;
-    this.g.reactions.knockDown(a, fx, fz, power * dealtBy(this), 'threat');
-    this.g.consequences.record('leviathan', 'person', 'knockdown', a.x, a.z, a, 'threat');
-    this.hurt++;
-    this.stats.knocked++;
   }
 
   private flingCar(v: Vehicle, jx: number, jy: number, jz: number): void {
@@ -920,23 +912,6 @@ export class Leviathan implements ThreatEvent, ThreatActor {
     g.consequences.record('leviathan', 'car', 'wreck', v.x, v.z, v, 'threat');
     g.audio.play('car_crash', v.x, v.y, v.z, 1, 0.8, 18, g.renderer.camera.position);
     this.stats.wrecked++;
-  }
-
-  private hurtPlayerNear(x: number, y: number, z: number, r: number, dmg: number, fling: number): void {
-    const g = this.g, p = g.player;
-    const d = Math.hypot(p.pos.x - x, p.pos.z - z);
-    if (d > r + p.radius || Math.abs(p.pos.y + p.height * 0.4 - y) > r + p.height) return;
-    const k3 = p.k ** 3, rel = Math.min(1, Math.pow(this.height / Math.max(1, p.height), 0.8));
-    const dealt = g.crime.health.damage(dmg * (1 - (d / (r + p.radius + 1)) * 0.5) * k3 * Math.max(0.15, rel) * dealtBy(this), 'monster', x, z, y);
-    this.stats.playerHits++;
-    if (dealt <= 0 && !g.crime.health.invulnerable) return;
-    const dx = p.pos.x - x, dz = p.pos.z - z, l = Math.hypot(dx, dz) || 1, f = fling * rel;
-    if (f > 2 && !p.flying) {
-      p.vel.x += (dx / l) * f; p.vel.z += (dz / l) * f; p.vel.y = Math.max(p.vel.y, f * 0.45);
-      p.grounded = false;
-      if (rel > 0.5) p.downT = Math.max(p.downT, 1.2);
-    }
-    g.camRig.addShake(0.35);
   }
 
   private updateZones(): void {

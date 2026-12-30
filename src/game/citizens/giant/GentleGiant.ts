@@ -76,7 +76,6 @@ export class GentleGiant {
   private speed = 0;
   private queue: Step[] = [];
   private part: DayPart | null = null;
-  private stepT = 0;
   private animTime = 0;
   private stepPhase = 0;
   private action: ActionAnim | null = null;
@@ -661,7 +660,7 @@ export class GentleGiant {
     const action = this.action && this.animTime - this.action.t0 < this.action.dur ? this.action : undefined;
     if (!action) this.action = null;
     rig.update({
-      pos: [this.pos.x, this.pos.y, this.pos.z], vel: [fx * v, 0, fz * v], yaw: this.heading, scale, flags: 0,
+      pos: [this.pos.x, this.pos.y, this.pos.z], vel: [fx * v, 0, fz * v], yaw: this.heading, scale,
       anim: { move, floor: this.seat, action, mood: this.mood, lookAt: this.lookAtP ?? undefined },
     }, dt / sk, this.animTime, g.renderer.camera.position);
     // Footsteps on the gait's heel strikes (as Player.updateRig).

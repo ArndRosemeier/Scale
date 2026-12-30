@@ -27,6 +27,7 @@ import type { LocalGround } from './ground';
 import { GROUPS } from '../physics/Physics';
 import { statusOf } from '../shared/status';
 import { malLed, MAL_KEEP_R, ROGUE_RED, type Malfunction, type MalfunctionCtl } from './malfunction';
+import { hourOfDay } from '../core/clock';
 
 export const enum DKind { Delivery = 0, News = 1, Police = 2 }
 export const enum DState { Fly = 0, Fall = 1, Down = 2 }
@@ -133,7 +134,7 @@ export class Drones {
       const refs = this.ctx.world.buildingsIn(px - R, pz - R, px + R, pz + R).filter((r) => r.alive);
       this.dests = refs.filter((r) => r.desc.units > 0 || r.desc.shopfront || r.desc.use === 'office');
       const shops = refs.reduce((n, r) => n + (r.desc.shopfront ? 1 : 0), 0);
-      const h = ((hours % 24) + 24) % 24;
+      const h = hourOfDay(hours);
       const hourF = h >= 7 && h < 21 ? 1 : h >= 21 || h < 1 ? 0.6 : 0.3;
       // Busy downtown skies, a few over the suburbs.
       this.target = Math.min(MAX_DRONES, Math.round((3 + shops * 0.22 + this.dests.length * 0.02) * hourF));

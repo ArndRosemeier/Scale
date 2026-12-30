@@ -2,6 +2,30 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.355 — 2026-12-30
+
+- **Smoother frames around the metro.** Station life (the commuters on the platforms and in the trains) no longer goes through every train car and every underground room of the city each frame, and the train timetable is worked out once instead of for every train every frame. In a test city this cut the metro's share of each frame by about a third to two thirds; trains and commuters behave exactly the same.
+
+## 0.354 — 2026-12-30
+
+- **Monsters agree on who angered them.** Every big monster now works out where a blow landed and how angry it makes it the same way. The awakened tree also notices blows its bark soaks up, like the others always did, so it turns on whoever keeps hammering it. Drivers near a monster, a surfacing leviathan or a police cordon are scared off by one shared rule; parked cars and cars on a job no longer pick up fear they could never act on.
+
+## 0.353 — 2026-12-30
+
+- **Leftovers from an old role-playing template removed.** The code for people's animation still knew swords, bows, shields, staffs, sheathing weapons at the hip, fantasy races (elves, orcs, dwarves and more) and a whole loot and inventory model the game never used. About 800 lines are gone. Everyone in the city looks, moves and holds things exactly as before (checked pose by pose).
+
+## 0.352 — 2026-12-30
+
+- **One clock for the whole game.** Every place that works out the time of day, the day number or writes a time like "Day 3, 14:05" now uses the same few helpers. Times and days read exactly as before; only the weather's admin-console report, which counted days from 0, now says "Day 1" like the rest of the game.
+
+## 0.351 — 2026-12-30
+
+- **Tidier code, nothing you can see.** About 260 lines that nothing used any more are gone (old helpers, values written but never read, leftovers from earlier versions), and the game now refuses to build when such leftovers creep back in. The game plays and looks exactly the same.
+
+## 0.350 — 2026-12-30
+
+- **Monsters keep to their side of the street.** A giant monster's stomp, slam or swoop on the street no longer knocks down people in the sewer or the metro right below it. The awakened tree now hits a giant or a shrunk hero as hard as the other big monsters do (a giant hero used to shrug its blows off almost completely, a shrunk one took far more). Robots that run amok stop knocking down someone who is already on the ground. Under the hood, all monsters now share one set of rules for this.
+
 ## 0.349 — 2026-12-25
 
 - **The hero's clothes and hair, finished.** Trouser legs fall over the shoes instead of sticking out of them in flaps. No skin shows at the sweater's neckline any more. Hair and beards are duller and catch less sky with the default renderer, so the light flecks in them should be gone.

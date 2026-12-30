@@ -24,7 +24,7 @@ import { WordPiece } from '../src/game/people/chat/wordpiece';
 import { SentenceModel } from '../src/game/people/chat/embedCore';
 import { Understander, type Parse } from '../src/game/people/chat/understand';
 import { normalise } from '../src/game/people/chat/normalise';
-import { INTENTS, type Intent } from '../src/game/people/chat/intents';
+import { INTENTS } from '../src/game/people/chat/intents';
 import { CORPUS } from '../src/game/people/chat/corpus';
 import { Conversation, type ChatWorld, type Kin, type Who } from '../src/game/people/chat/respond';
 import { FACTIONS, THREATS, PLACE_KINDS, KIN_WORDS, findMentions, type Ent } from '../src/game/people/chat/lexicon';

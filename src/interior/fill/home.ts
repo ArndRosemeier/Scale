@@ -15,7 +15,7 @@
  *  - hall: a coat rack by the door.
  */
 import type { Rng } from '../../core/rng';
-import type { Item, Cand, Filler, Kid } from './place';
+import type { Item, Cand, Kid } from './place';
 import type { Area } from './area';
 import { minAreaRect } from '../../core/geom2';
 import { FABRIC, WOOD, LEAF, WHITE_WARE, type C3 } from './palette';

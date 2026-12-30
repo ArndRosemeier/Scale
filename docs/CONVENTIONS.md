@@ -46,6 +46,7 @@ Its open items are consolidated here one PR at a time.
 | The player knocked someone down | `reactions.knockDown(a, …, 'player')`. It books the `body` entry **with the victim** through `CrimeSystem`. | An extra `consequences.record(…, 'person', 'knockdown', x, z)` without a ref. Justice can't tell a mugger from a bystander, and the threat clock counts it twice. |
 | The player's blow hits a car (punch, shockwave, dash) | `Game.hitCar`: a wreck or a dent, booked on the ledger with the car | `wreckIt` + `makeWreck` or a dent with no ledger entry (wrecking a police car with a punch used to cost nothing) |
 | Add damage to a car | `dentCar(v, amount, cap?)` (`sim/Traffic.ts`; never lowers it) | `v.damage = Math.min(…)` by hand (**guarded**) |
+| Drivers near something frightening turn round or leave their cars | `traffic.scare(x, z, r, fear?, also?)` (`sim/Traffic.ts`; only cars that are just driving) | A loop over `traffic.vehicles` raising `v.fear` (**guarded**) |
 | Reward a good deed (karma, reputation, a stat, cheers) | `g.crime.reward({ karma, why, rep, news, stopped?, count?, atone? })`. `stopped: true` for anything that ends a crime, den, monster or event: counted as stopped, police cool off, people cheer. | `rep.add` + `rep.count` + `cheer()` by hand (**guarded**; the old copies each forgot a different part) |
 | Karma only (a weak-spot hit, a power core) | `Progress.addKarma` (it already ignores the sandbox) | Your own `sandbox` check in front of it |
 | Who did it (cause) | One vocabulary, `Cause` in `game/Stimuli.ts` (`HarmCause` is the same type; `DamageCause` adds `'fire'`). Cross into a knock-down's `DownCause` with `downCauseOf(cause)` and from a broken building to the ledger with `harmCauseOf(cause)` (`shared/cause.ts`). | An inline `cause === 'threat' ? 'threat' : … 'player'` (**guarded**: police and army stomps used to land on the hero) |
@@ -62,6 +63,7 @@ Its open items are consolidated here one PR at a time.
 | Need | Use | Not |
 |---|---|---|
 | Do something in a few seconds (a delayed boom, a second burst, a bark) | `g.later.after(seconds, fn)` (`core/later.ts`, ticked with simulation time) | `setTimeout` in `src/game` (**guarded**; UI, loading, intro and autosave may) |
+| The hour of the day or the day of an absolute game hour (`sky.hoursAbs`); a clock label ("14:05", "Day 3, 14:05") | `core/clock.ts`: `hourOfDay`, `gameDay`, `clockHM`, `dayClock(day, hour)`, `dayClockAt(hoursAbs)` (days 0-based, shown from 1) | `((h % 24) + 24) % 24`, `Math.floor(now / 24)` or `String(hh).padStart(2, '0')` typed out (**guarded**; the weather report counted days from 0, saves from 1) |
 
 ## Crimes
 
@@ -97,7 +99,9 @@ Its open items are consolidated here one PR at a time.
 | A monster's anger (who hurt it most) | `game/threats/aggro.ts`: `bookAggro`, `decayAggro(m, dt, tau)`, `topAggro(m, min?)` | `aggro.set(…)` and a decay loop by hand (**guarded**) |
 | Did the hero earn the win against a big monster? | `heroEarned(aggro, share = 0.25)`: angriest with the hero, or a quarter of all its anger | Your own share or HP threshold (Strider and the last-resort strike used to disagree) |
 | Who brought a machine down? | `lastHitBy(lastBy, lastT, now, window = 6)` | `now - lastT < 6` written out |
+| Which zone a hit lands on; the anger a hit books | `hitZone(m, zone, src, fallback, centreY, centreZ)` and `bookHit(aggro, src, dealt, amount)` in `game/threats/aggro.ts` (what got through + `HIT_CHIP_ANGER` of what was thrown + `src.aggro`) | The four-line zone pick or `bookAggro(…, dealt + amount * 0.02 …)` typed out (**guarded**; the tree forgot the 2 %) |
 | Damage through a zone's armour and weak spot | `zoneDealt(amount, armour, weak, weakMul, weakArmour?)` | `amount * (1 - armour) * (weak ? …)` by hand (**guarded**) |
+| A threat knocks a person down; a big monster hurts or throws the hero | `game/threats/monsterBlows.ts`: `threatKnock` (ledger entry, nobody indoors, down already or across the street), `monsterKnock` / `monsterKnockAround` for the big six (shrink-scaled, counted as hurt), `monsterHitsHero` / `monsterHitsHeroNear` (damage as for a 1.8 m body, a giant hero only staggers) | `reactions.knockDown` + `consequences.record(…'knockdown'…'threat')` by hand, or a private `hurtPlayer` with its own size maths (**guarded**; the tree forgot the size rule, and no copy kept sewer people safe from street stomps) |
 
 ## Small helpers
 

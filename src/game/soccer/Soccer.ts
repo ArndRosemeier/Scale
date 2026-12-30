@@ -204,7 +204,7 @@ export class Soccer {
   // ================================================================== people
 
   private people(dt: number, d: number): void {
-    const M = this.match, g = this.g, P = this.plan!;
+    const M = this.match, P = this.plan!;
     // Hit, knocked down or taken over: the match is off.
     for (const b of [...this.bodies.values()]) {
       const a = b.a, act = a.actor;

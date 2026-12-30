@@ -13,6 +13,7 @@
 import type { MacroPlan } from '../../../plan/types';
 import { deriveSeed, hash32, hashToFloat } from '../../../core/rng';
 import { clamp } from '../../../core/math';
+import { gameDay } from '../../../core/clock';
 
 export const FLOATER = {
   /** Hover height of his feet over whatever is under him (m). */
@@ -51,7 +52,7 @@ export function floaterHome(macro: MacroPlan): { x: number; z: number; cell: num
 
 /** Is the family out at this time (absolute game hours)? Some days they stay in. */
 export function outingAt(seed: number, hoursAbs: number, rain: number): boolean {
-  const day = Math.floor(hoursAbs / 24), h = hoursAbs - day * 24;
+  const day = gameDay(hoursAbs), h = hoursAbs - day * 24;
   if (rain > FLOATER.rain) return false;
   // One day in six they stay at home.
   if (hashToFloat(hash32(deriveSeed(seed, 'floater-day', day))) < 1 / 6) return false;

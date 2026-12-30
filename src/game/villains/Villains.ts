@@ -23,6 +23,7 @@ import {
   freshState, step, risen, advanceStages, makeVillain, pressureGain, mark, room, restoreState, saveState,
 } from './villain';
 import { threadTitle, whisper, markSeen, heardClue } from './villainText';
+import { gameDay } from '../../core/clock';
 
 const STORE = (g: Game) => `scale.villains.v1.${g.mode}.${g.settings.seed}.${g.settings.size.toFixed(2)}`;
 
@@ -279,7 +280,7 @@ export class Villains {
     const S = this.state, now = this.g.sky.hoursAbs;
     return {
       pressure: +S.pressure.toFixed(1), mark: +mark(this.g.settings.seed, S.n, S.villains.length).toFixed(1),
-      gainPerHour: +pressureGain(this.input()).toFixed(2), room: room(Math.floor(now / 24)), risen: S.n, marks: this.marks.length,
+      gainPerHour: +pressureGain(this.input()).toFixed(2), room: room(gameDay(now)), risen: S.n, marks: this.marks.length,
       villains: S.villains.map((v) => ({
         id: v.id, alias: v.alias, realName: v.realName, origin: v.origin, from: v.from, motive: v.motive, grudge: v.grudge,
         style: v.style, theme: v.theme, powers: v.powers, signature: v.signature, crew: v.crew, base: v.base, stage: v.stage,

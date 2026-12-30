@@ -8,6 +8,7 @@
  */
 import { Rng, deriveSeed, hash32 } from '../../../core/rng';
 import type { MacroPlan, District } from '../../../plan/types';
+import { hourOfDay } from '../../../core/clock';
 
 /** Districts she might live in: shops on the ground floors, pavements to walk. */
 const HOME_DISTRICTS: readonly District[] = ['oldtown', 'commercial', 'downtown', 'apartments', 'rowhouses'];
@@ -46,7 +47,7 @@ export const GRANDMA_HOURS: readonly [number, number][] = [[8.5, 12.5], [14, 18.
 
 /** Is she out at this time of day (hours 0–24)? */
 export function grandmaOut(hour: number): boolean {
-  const h = ((hour % 24) + 24) % 24;
+  const h = hourOfDay(hour);
   return GRANDMA_HOURS.some(([a, b]) => h >= a && h < b);
 }
 
@@ -56,8 +57,6 @@ export function grandmaHoursText(): string {
   return GRANDMA_HOURS.map(([a, b]) => `${t(a)}–${t(b)}`).join(' and ');
 }
 
-/** The day number of an absolute hour (for "gone for today"). */
-export const dayOf = (hoursAbs: number): number => Math.floor(hoursAbs / 24);
 
 // ------------------------------------------------------------------ where things stick
 
@@ -148,6 +147,3 @@ export function freeSpot(fit: FitLike, rng: Rng, taken: readonly Spot[], socket?
 /** Her name and title (the citizen's own first name). */
 export const grandmaTitle = 'Magnetic grandma';
 export const grandmaName = (first: string): string => `Grandma ${first}`;
-
-/** A fresh rng for one moment of hers (no Math.random in game code). */
-export const momentRng = (seed: number, n: number): Rng => new Rng(deriveSeed(seed, 'grandma', n));

@@ -11,7 +11,7 @@
  */
 import { kf, type Pose, type Side } from './pose';
 
-export type GripClass = 'none' | 'blade' | 'dagger' | 'axe' | 'blunt' | 'twohand' | 'polearm' | 'staff' | 'bow' | 'crossbow' | 'shield' | 'torch' | 'tool' | 'wand' | 'thrown' | 'item';
+export type GripClass = 'none' | 'item' | 'torch';
 
 export interface ActionCtx {
   main: GripClass;
@@ -71,24 +71,16 @@ export interface HandReach {
 
 const PI = Math.PI;
 
-/** Right arm swing variants for one-handed weapons. */
+/** Right arm swing variants (a bat, a bottle). */
 function swing1h(p: Pose, t: number, c: ActionCtx) {
-  const heavy = c.main === 'axe' || c.main === 'blunt';
-  const fast = c.main === 'dagger';
-  const back = c.variant % 2 === 1;
-  if (heavy) {
-    // Overhead diagonal chop.
-    const raise = kf(t, [[0, 0], [0.32, 1], [0.5, -0.2], [0.72, -0.35], [1, 0]]);
-    p.arm('R', 0.6 + raise * 1.9, 0.35 + raise * 0.3, -0.3, 1.6 - raise * 0.6 + kf(t, [[0, 0], [0.5, -1.1], [0.75, -0.9], [1, 0]]), 0.2, kf(t, [[0, 0], [0.3, 0.6], [0.55, -0.5], [1, 0]]));
-    p.spine(kf(t, [[0, 0], [0.32, 0.18], [0.55, -0.42], [0.8, -0.25], [1, 0]]), kf(t, [[0, 0], [0.32, 0.45], [0.55, -0.35], [1, 0]]), kf(t, [[0, 0], [0.3, 0.1], [0.55, -0.12], [1, 0]]));
-  } else if (back) {
+  if (c.variant % 2 === 1) {
     // Backhand slash: left-to-right across the body.
     const a = kf(t, [[0, 0], [0.28, 1], [0.52, -1], [0.75, -1.1], [1, 0]]);
     p.arm('R', 1.25 + Math.abs(a) * 0.2, 0.35 - a * 0.9, 0.5 * a, 1.0 - Math.abs(a) * 0.55, -0.6, 0.2 * a, 0.5 * a);
     p.spine(-0.12, -a * 0.55, 0);
   } else {
     // Forehand slash: wind up behind the shoulder, cut diagonally down across.
-    const a = kf(t, [[0, 0], [fast ? 0.2 : 0.3, 1], [fast ? 0.42 : 0.52, -0.9], [0.75, -1.05], [1, 0]]);
+    const a = kf(t, [[0, 0], [0.3, 1], [0.52, -0.9], [0.75, -1.05], [1, 0]]);
     p.arm('R', 1.0 + a * 0.6, 0.6 + a * 0.75, -0.6 * a, 1.2 - Math.abs(a) * 0.65, 0.3, kf(t, [[0, 0], [0.3, 0.5], [0.52, -0.6], [1, 0]]), -0.5 * a);
     p.spine(kf(t, [[0, 0], [0.3, 0.05], [0.55, -0.2], [1, 0]]), a * 0.6, -a * 0.08);
   }
@@ -97,36 +89,9 @@ function swing1h(p: Pose, t: number, c: ActionCtx) {
   p.leg('R', kf(t, [[0, 0], [0.45, -0.15], [1, 0]]), 0, 0, kf(t, [[0, 0], [0.45, 0.25], [1, 0]]));
 }
 
-function swing2h(p: Pose, t: number, c: ActionCtx) {
-  const overhead = c.main === 'blunt' || c.main === 'axe' || c.variant % 2 === 1;
-  if (overhead) {
-    const r = kf(t, [[0, 0], [0.38, 1], [0.58, -0.35], [0.8, -0.4], [1, 0]]);
-    for (const s of ['R', 'L'] as const) {
-      const m = s === 'R' ? 1 : 0.85;
-      p.arm(s, 0.9 + r * 1.7 * m, s === 'R' ? 0.2 : -0.1, 0, 1.2 - r * 0.5, 0.4, kf(t, [[0, 0], [0.38, 0.8], [0.6, -0.4], [1, 0]]));
-    }
-    p.spine(kf(t, [[0, 0], [0.38, 0.25], [0.6, -0.6], [0.82, -0.45], [1, 0]]), kf(t, [[0, 0], [0.38, 0.3], [0.6, -0.15], [1, 0]]));
-    p.leg('L', kf(t, [[0, 0], [0.55, 0.35], [1, 0]]), 0, 0, kf(t, [[0, 0], [0.55, 0.55], [1, 0]]));
-    p.leg('R', kf(t, [[0, 0], [0.55, -0.25], [1, 0]]), 0, 0, kf(t, [[0, 0], [0.55, 0.45], [1, 0]]));
-    p.root.y += kf(t, [[0, 0], [0.38, 0.02], [0.6, -0.1], [1, 0]]);
-  } else {
-    // Wide horizontal sweep with the whole torso.
-    const a = kf(t, [[0, 0], [0.38, 1], [0.62, -1], [0.82, -1.1], [1, 0]]);
-    p.arm('R', 1.2, 0.5 + a * 0.7, -0.4 * a, 0.9 - Math.abs(a) * 0.4, 0.3, 0, -0.4 * a);
-    p.arm('L', 1.25, -0.2 - a * 0.5, 0.2 * a, 1.1 - Math.abs(a) * 0.4, 0.3, 0, 0.3 * a);
-    p.spine(-0.15, a * 0.9, -a * 0.1);
-    p.add('root', 0, a * 0.35, 0);
-    p.leg('L', 0.2, 0.1, 0, 0.35);
-    p.leg('R', -0.1, 0.1, 0, 0.3);
-    p.root.y -= 0.05;
-  }
-}
-
-function stab(p: Pose, t: number, c: ActionCtx) {
-  const two = c.main === 'polearm' || c.main === 'staff' || c.main === 'twohand';
+function stab(p: Pose, t: number) {
   const th = kf(t, [[0, 0], [0.3, -1], [0.48, 1], [0.7, 0.9], [1, 0]]);
   p.arm('R', 1.1 + th * 0.35, 0.25, -0.2, 1.4 - Math.max(0, th) * 1.25 + Math.max(0, -th) * 0.5, 0.5, 0.1);
-  if (two) p.arm('L', 1.0 + th * 0.4, -0.25, 0.2, 1.3 - Math.max(0, th) * 0.6, 0.3);
   p.spine(-Math.max(0, th) * 0.25, -th * 0.25, 0);
   p.leg('L', Math.max(0, th) * 0.45, 0, 0, Math.max(0, th) * 0.45);
   p.leg('R', -Math.max(0, th) * 0.25, 0, 0, 0.2);
@@ -167,13 +132,9 @@ function kick(p: Pose, t: number) {
 
 function block(p: Pose, t: number, c: ActionCtx) {
   const b = kf(t, [[0, 0], [0.15, 1], [0.85, 1], [1, 0]]);
-  if (c.off === 'shield') {
-    p.arm('L', 1.15 * b, 0.25 * b, 0.6 * b, 1.6 * b, 1.2 * b);
-    p.arm('R', 0.6 * b, 0.3 * b, 0, 1.4 * b);
-  } else if (c.main !== 'none') {
-    // Weapon held horizontally across the body.
+  if (c.main !== 'none') {
+    // Something in the hand: held across the body.
     p.arm('R', 1.4 * b, 0.45 * b, -0.6 * b, 1.6 * b, 0.9 * b, 0, -0.6 * b);
-    if (c.main === 'twohand' || c.main === 'polearm' || c.main === 'staff') p.arm('L', 1.3 * b, 0.1 * b, 0.4 * b, 1.7 * b, 0.6 * b);
   } else {
     p.arm('R', 1.3 * b, 0.1 * b, 0, 2.2 * b, 1.2 * b);
     p.arm('L', 1.3 * b, 0.1 * b, 0, 2.2 * b, 1.2 * b);
@@ -183,17 +144,6 @@ function block(p: Pose, t: number, c: ActionCtx) {
   p.leg('L', 0.3 * b, 0.05, 0, 0.45 * b);
   p.leg('R', -0.1 * b, 0.05, 0, 0.4 * b);
   p.root.y -= 0.05 * b;
-}
-
-function shootBow(p: Pose, t: number, c: ActionCtx) {
-  const draw = kf(t, [[0, 0], [0.15, 0.3], [0.55, 1], [0.7, 1], [0.72, 0.2], [1, 0]]);
-  const raise = kf(t, [[0, 0], [0.18, 1], [0.85, 1], [1, 0]]);
-  const ap = c.aimPitch;
-  // Bow arm (left) extended toward the target, string hand draws to the cheek.
-  p.arm('L', (1.45 + ap) * raise, -0.15 * raise, 0.9 * raise, 0.05, 0.4 * raise);
-  p.arm('R', (1.45 + ap) * raise, 0.55 * raise + draw * 0.3, -0.4 * raise, (0.6 + draw * 1.75) * raise, 0.6 * raise, 0, 0, 0.1 * draw);
-  p.spine(0, 1.0 * raise, 0);
-  p.neck(ap * 0.5 * raise, -0.95 * raise, 0);
 }
 
 function throwAct(p: Pose, t: number) {
@@ -272,8 +222,8 @@ function aimPistol(p: Pose, t: number, c: ActionCtx) {
   void t;
 }
 
-/** Repeating two-handed tool strokes (dig, chop, mine, hammer). */
-function toolStroke(p: Pose, t: number, c: ActionCtx, kind: 'dig' | 'chop' | 'mine' | 'hammer' | 'saw') {
+/** Repeating tool strokes (dig, hammer, saw). */
+function toolStroke(p: Pose, t: number, c: ActionCtx, kind: 'dig' | 'hammer' | 'saw') {
   const cycles = kind === 'hammer' ? Math.max(1, Math.round(c.dur / 0.6)) : kind === 'saw' ? Math.max(1, Math.round(c.dur / 0.7)) : 1;
   const u = (t * cycles) % 1;
   const env = kf(t, [[0, 0], [0.08, 1], [0.92, 1], [1, 0]]);
@@ -296,14 +246,12 @@ function toolStroke(p: Pose, t: number, c: ActionCtx, kind: 'dig' | 'chop' | 'mi
     p.root.y -= 0.1 * env;
     return;
   }
-  // chop / mine / hammer: raise and strike.
+  // hammer: raise and strike, one-handed.
   const r = kf(u, [[0, 0], [0.42, 1], [0.6, -0.3], [0.78, -0.25], [1, 0]]);
-  const low = kind === 'mine' ? -0.25 : kind === 'chop' ? 0 : -0.5;
-  const two = kind !== 'hammer';
+  const low = -0.5;
   p.arm('R', 0.9 + r * 1.8 + low * 0.5, 0.25, -0.2, 1.3 - r * 0.5, 0.3, 0.5 * r);
-  if (two) p.arm('L', 0.8 + r * 1.6 + low * 0.5, -0.05, 0.2, 1.3 - r * 0.4, 0.3, 0.4 * r);
-  else p.arm('L', 0.8, 0.2, 0, 1.5, 0.6);
-  p.spine((kind === 'chop' ? -0.1 : -0.3) + r * 0.25 - Math.max(0, -r) * 0.4, kind === 'chop' ? 0.35 * r : 0.15, 0);
+  p.arm('L', 0.8, 0.2, 0, 1.5, 0.6);
+  p.spine(-0.3 + r * 0.25 - Math.max(0, -r) * 0.4, 0.15, 0);
   p.leg('L', 0.3, 0.1, 0, 0.4);
   p.leg('R', -0.1, 0.1, 0, 0.3);
   p.root.y -= 0.04 * env;
@@ -873,25 +821,21 @@ export const ACTIONS: Record<string, ActionDef> = {
   hands_up: { mask: 'upper', blendIn: 0.15, blendOut: 0.2, pose: handsUp, mood: 'afraid' },
   cower: { mask: 'full', blendIn: 0.2, blendOut: 0.25, pose: cower, mood: 'afraid' },
   // Forehand cuts use the sword clip; backhands and heavy chops stay procedural for variety.
-  swing_1h: { mask: 'upper', blendIn: 0.05, blendOut: 0.15, pose: swing1h, mood: 'angry', clip: (c) => (c.variant % 2 === 0 && c.main !== 'axe' && c.main !== 'blunt' ? { name: 'Sword_Attack', from: 0.12, to: 0.72 } : null) },
-  swing_2h: { mask: 'full', blendIn: 0.05, blendOut: 0.15, pose: swing2h, mood: 'angry' },
+  swing_1h: { mask: 'upper', blendIn: 0.05, blendOut: 0.15, pose: swing1h, mood: 'angry', clip: (c) => (c.variant % 2 === 0 ? { name: 'Sword_Attack', from: 0.12, to: 0.72 } : null) },
   stab: { mask: 'full', blendIn: 0.05, blendOut: 0.15, pose: stab, mood: 'focused' },
   slam: { mask: 'full', blendIn: 0.06, blendOut: 0.15, pose: slam, mood: 'angry' },
   punch: { mask: 'upper', blendIn: 0.05, blendOut: 0.15, pose: punch, mood: 'angry', clip: (c) => (c.main === 'none' ? { name: c.variant % 2 ? 'Punch_Cross' : 'Punch_Jab' } : null) },
   kick: { mask: 'full', blendIn: 0.06, blendOut: 0.15, pose: kick, mood: 'angry' },
   block: { mask: 'upper', blendIn: 0.08, blendOut: 0.1, pose: block, mood: 'focused' },
-  shoot_bow: { mask: 'upper', blendIn: 0.08, blendOut: 0.12, pose: shootBow, mood: 'focused' },
   throw: { mask: 'upper', blendIn: 0.05, blendOut: 0.15, pose: throwAct },
-  cast_forward: { mask: 'upper', blendIn: 0.08, blendOut: 0.15, pose: (p, t, c) => cast(p, t, c, 'forward'), mood: 'focused', clip: (c) => (c.main === 'none' || c.main === 'wand' ? { name: 'Spell_Simple_Shoot' } : null) },
+  cast_forward: { mask: 'upper', blendIn: 0.08, blendOut: 0.15, pose: (p, t, c) => cast(p, t, c, 'forward'), mood: 'focused', clip: (c) => (c.main === 'none' ? { name: 'Spell_Simple_Shoot' } : null) },
   cast_up: { mask: 'upper', blendIn: 0.08, blendOut: 0.15, pose: (p, t, c) => cast(p, t, c, 'up'), mood: 'focused' },
   cast_ground: { mask: 'full', blendIn: 0.08, blendOut: 0.15, pose: (p, t, c) => cast(p, t, c, 'ground'), mood: 'focused' },
   cast_self: { mask: 'upper', blendIn: 0.08, blendOut: 0.15, pose: (p, t, c) => cast(p, t, c, 'self'), mood: 'focused' },
   aim_rifle: { mask: 'upper', blendIn: 0.08, blendOut: 0.1, pose: aimRifle, mood: 'focused', loop: true },
   aim_pistol: { mask: 'upper', blendIn: 0.1, blendOut: 0.12, pose: aimPistol, mood: 'focused', loop: true },
-  channel: { mask: 'upper', blendIn: 0.1, blendOut: 0.1, pose: channel, mood: 'focused', loop: true, clip: (c) => (c.main === 'none' || c.main === 'wand' ? { name: 'Spell_Simple_Idle_Loop' } : null) },
+  channel: { mask: 'upper', blendIn: 0.1, blendOut: 0.1, pose: channel, mood: 'focused', loop: true, clip: (c) => (c.main === 'none' ? { name: 'Spell_Simple_Idle_Loop' } : null) },
   dig: { mask: 'full', blendIn: 0.08, blendOut: 0.1, pose: (p, t, c) => toolStroke(p, t, c, 'dig'), mood: 'focused' },
-  chop: { mask: 'upper', blendIn: 0.08, blendOut: 0.1, pose: (p, t, c) => toolStroke(p, t, c, 'chop'), mood: 'focused' },
-  mine: { mask: 'upper', blendIn: 0.08, blendOut: 0.1, pose: (p, t, c) => toolStroke(p, t, c, 'mine'), mood: 'focused' },
   harvest: { mask: 'full', blendIn: 0.1, blendOut: 0.12, pose: harvest },
   pickup: { mask: 'full', blendIn: 0.1, blendOut: 0.15, pose: pickup },
   eat: { mask: 'arms', blendIn: 0.1, blendOut: 0.15, pose: (p, t) => eatDrink(p, t, false), mood: 'happy' },

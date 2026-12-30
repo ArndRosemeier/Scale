@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import type { Game } from '../Game';
 import { Rng } from '../../core/rng';
-import { PState, type PedAgent } from '../../sim/Pedestrians';
+import { PState } from '../../sim/Pedestrians';
 import { VState, type Vehicle } from '../../sim/Traffic';
 import { DKind } from '../../future/Drones';
 import { statusFor, dealtBy } from '../../shared/status';
@@ -44,10 +44,14 @@ import type { Cause } from '../Stimuli';
 import type { BuildingRef } from '../../world/WorldIndex';
 import { angriestInReach } from '../response/forces/BattleModel';
 import { boneLayout } from './rig/skin';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from './aggro';
+import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from './aggro';
+import { monsterKnock, monsterKnockAround, monsterHitsHero, nearFalloff, type HeroBlowFeel } from './monsterBlows';
 
 /** Its blows as the army's units feel them (response/forces): breath ticks, tail sweeps, footfalls, slams, roars, its fall. */
 export type StriderBlow = 'breath' | 'swipe' | 'step' | 'slam' | 'roar' | 'fall';
+
+/** A blow on the hero: down 1.4 s when thrown, a strong shake. */
+const STRIDER_BLOW: HeroBlowFeel = { down: 1.4, shake: 0.4 };
 
 export const STRIDER = {
   height: 40,
@@ -296,10 +300,7 @@ export class Strider implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (this.defeated || this.mode === 'gone' || amount <= 0) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('back');
+    const Z = hitZone<ThreatZone>(this, zone, src, 'back', this.y, this.z);
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, STRIDER.weakMul);
     this.hp = Math.max(0, this.hp - dealt);
@@ -307,8 +308,7 @@ export class Strider implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    const key = src.key ?? src.cause;
-    bookAggro(this.aggro, key, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(STRIDER.karma.weak, 'hit the monster where it hurts');
     this.react(Z, dealt, weak, src);
     return { dealt, zone: Z, weak };
@@ -371,7 +371,7 @@ export class Strider implements ThreatEvent, ThreatActor {
   update(dt: number): void {
     this.t += dt;
     if (this.mode === 'gone') return;
-    const g = this.g, rig = this.rig;
+    const rig = this.rig;
     // Decay: the aggro table, recent hits per zone.
     decayAggro(this.aggro, dt, 90);
     for (const Z of this.zones) Z.recent *= Math.exp(-dt / 4);
@@ -665,7 +665,7 @@ export class Strider implements ThreatEvent, ThreatActor {
         case 'person': {
           const a = tg.obj;
           statusFor(a).burning = Math.max(statusFor(a).burning, 6);
-          if (a.state !== PState.Down) { this.knock(a, ex, ez, 6); g.consequences.record('strider', 'person', 'burn', a.x, a.z, a, 'threat'); }
+          if (a.state !== PState.Down) { monsterKnock(g, this, 'strider', a, ex, ez, 6, ey); g.consequences.record('strider', 'person', 'burn', a.x, a.z, a, 'threat'); }
           break;
         }
         case 'car': {
@@ -679,7 +679,7 @@ export class Strider implements ThreatEvent, ThreatActor {
       }
     });
     const pd = segDist(g.player.pos.x, g.player.pos.y + g.player.height * 0.5, g.player.pos.z, m.x, m.y, m.z, ex, ey, ez);
-    if (pd < 4 + g.player.radius) this.hurtPlayer(18, m.x, m.z, ey, 4);
+    if (pd < 4 + g.player.radius) monsterHitsHero(g, this, 18, m.x, m.z, ey, 4, STRIDER_BLOW);
   }
 
   private startLean(ref: BuildingRef, x: number, y: number, z: number): void {
@@ -752,7 +752,7 @@ export class Strider implements ThreatEvent, ThreatActor {
       for (const a of g.peds.neighbours(mx, mz, r + 1, [])) {
         if (this.swipeHit.has(a) || a.inside || a.state === PState.Down || Math.abs(a.y - my) > r + 2) continue;
         this.swipeHit.set(a, this.t);
-        this.knock(a, a.x - sx * 2, a.z - sz * 2, 10);
+        monsterKnock(g, this, 'strider', a, a.x - sx * 2, a.z - sz * 2, 10, my);
       }
       g.props.hit(mx, my, mz, r, sx * J, J * 0.3, sz * J);
       g.future.hit(mx, my, mz, r, sx * J * 0.2, J * 0.1, sz * J * 0.2);
@@ -761,7 +761,7 @@ export class Strider implements ThreatEvent, ThreatActor {
       const p = g.player.pos;
       if (!this.swipeHit.has(g.player) && Math.hypot(p.x - mx, p.z - mz) < r + g.player.radius && p.y < my + r && p.y > my - r) {
         this.swipeHit.set(g.player, this.t);
-        this.hurtPlayer(45, mx - sx * 3, mz - sz * 3, my, 16);
+        monsterHitsHero(g, this, 45, mx - sx * 3, mz - sz * 3, my, 16, STRIDER_BLOW);
       }
     }
   }
@@ -1113,18 +1113,10 @@ export class Strider implements ThreatEvent, ThreatActor {
       g.physics.prefetchGround(this.x + this.rig.fx * 40, this.z + this.rig.fz * 40, 90);
       g.stimuli.emit('threat', this.x, g.terrain.height(this.x, this.z) + 10, this.z, 6, 160, { cause: 'threat' });
       // Drivers near it turn round or leave their cars.
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - this.x, v.z - this.z) < 150) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(this.x, this.z, 150);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && this.mode !== 'dead' && this.mode !== 'emerge') { this.newsT = 35; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }
-  }
-
-  private knock(a: PedAgent, fx: number, fz: number, power: number): void {
-    if (a.inside || a.state === PState.Down) return;
-    this.g.reactions.knockDown(a, fx, fz, power * dealtBy(this), 'threat');
-    this.g.consequences.record('strider', 'person', 'knockdown', a.x, a.z, a, 'threat');
-    this.hurt++;
-    this.stats.knocked++;
   }
 
   private wreckCar(v: Vehicle, jx: number, jy: number, jz: number): void {
@@ -1143,25 +1135,7 @@ export class Strider implements ThreatEvent, ThreatActor {
     const gy = this.g.terrain.height(x, z);
     r *= this.sc;
     if (d > r + p.radius || p.pos.y > gy + 6) return;
-    this.hurtPlayer(dmg * (1 - d / (r + p.radius + 1) * 0.5), x, z, gy, fling);
-  }
-
-  /** Hurt and fling the player (damage as for a 1.8 m body; a giant hero shrugs off more). */
-  private hurtPlayer(dmg: number, fromX: number, fromZ: number, fromY: number, fling: number): void {
-    const g = this.g, p = g.player;
-    const k3 = p.k ** 3, rel = Math.min(1, Math.pow(this.height / Math.max(1, p.height), 0.8));
-    const d = g.crime.health.damage(dmg * k3 * Math.max(0.15, rel) * dealtBy(this), 'monster', fromX, fromZ, fromY);
-    this.stats.playerHits++;
-    if (d <= 0 && !g.crime.health.invulnerable) return;
-    // Thrown (small bodies fly; a giant only staggers).
-    const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1;
-    const f = fling * rel;
-    if (f > 2 && !p.flying) {
-      p.vel.x += (dx / l) * f; p.vel.z += (dz / l) * f; p.vel.y = Math.max(p.vel.y, f * 0.45);
-      p.grounded = false;
-      if (rel > 0.5) p.downT = Math.max(p.downT, 1.4);
-    }
-    g.camRig.addShake(0.4);
+    monsterHitsHero(this.g, this, dmg * nearFalloff(d, r, p.radius), x, z, gy, fling, STRIDER_BLOW);
   }
 
   // ---------------------------------------------------------------- hurt, beaten
@@ -1237,7 +1211,7 @@ export class Strider implements ThreatEvent, ThreatActor {
         if (c.zone !== 'body' && c.zone !== 'tail' && c.zone !== 'neck' && c.zone !== 'throat') continue;
         const mx = (c.ax + c.bx) / 2, mz = (c.az + c.bz) / 2;
         for (const v of [...g.traffic.vehicles, ...g.parkedCars]) if (v.state !== VState.Crushed && Math.hypot(v.x - mx, v.z - mz) < c.r + 2) { g.traffic.crush(v); this.stats.crushedCars++; }
-        for (const a of g.peds.neighbours(mx, mz, c.r + 2, [])) this.knock(a, mx, mz, 5);
+        monsterKnockAround(g, this, 'strider', mx, rig.ground(mx, mz), mz, c.r + 2, 5);
         g.props.crush(mx, mz, c.r);
       }
       g.dust.burst(this.x, this.y, this.z, 60, 30, 14, 12, 10, DUST, 0.5, 0.6);

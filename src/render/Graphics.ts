@@ -72,7 +72,6 @@ export class Graphics {
   readonly gpu: string;
   readonly timer: GpuTimer | WebGpuTimer | null;
   private targets: GraphicsTargets | null = null;
-  private shadowsApplied: boolean | null = null;
   /** Rungs auto had to leave this session (never tried again). */
   private failed = new Set<number>();
   private frames: number[] = [];

@@ -121,4 +121,3 @@ export const FAME_LINES = {
 };
 
 /** Placard texts (index = placard id 'placard_<i>'; humanoid/client/streetwear builds them). */
-export { PLACARDS } from '../../humanoid/client/placards';

@@ -325,7 +325,7 @@ export class StreetLife {
 
   /** At the spot: set up (gear down, birds in, a route for the walkers) and begin. */
   private start(c: Char): void {
-    const g = this.g, a = c.a, act = c.act;
+    const a = c.a, act = c.act;
     stand(act);
     c.phase = 'perform';
     c.t = 0;

@@ -74,12 +74,6 @@ export function favourite(seed: number, t: Traits, years: number, interest: stri
   return best;
 }
 
-/** The category of a known thing, or null. */
-export function categoryOf(thing: string): Category | null {
-  for (const c in THINGS) if ((THINGS[c as Category]).includes(thing)) return c as Category;
-  return null;
-}
-
 /** Where they stand on a side of the city (−1 … 1), by personality and what the street is like. */
 export interface StanceInput { traits: Traits; years: number; opinion: number; rough: boolean; groupHere: boolean; job: string; interest: string; seed: number }
 

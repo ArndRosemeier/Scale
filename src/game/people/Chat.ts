@@ -28,6 +28,7 @@ import { FACTIONS, THREATS, PLACE_KINDS, KIN_WORDS, type Ent } from './chat/lexi
 import { THINGS, type Category } from './chat/prefs';
 import { dirWord } from './talk';
 import { logMissed } from './chat/log';
+import { gameDay } from '../../core/clock';
 
 /** Threat archetypes as people call them. */
 const THREAT_LABEL: Record<string, string> = {
@@ -230,7 +231,7 @@ export class Chat {
       const at = h?.door ?? (h ? { x: g.macro.cells[h.cell]?.centroid[0] ?? x, z: g.macro.cells[h.cell]?.centroid[1] ?? z } : null);
       if (at) hideout = { dir: dirWord(at.x - x, at.z - z), dist: Math.hypot(at.x - x, at.z - z) };
     }
-    const plan = g.peds.pop.dayPlan(s.cit, Math.floor(now / 24));
+    const plan = g.peds.pop.dayPlan(s.cit, gameDay(now));
     const nextStay = plan.stays.find((st) => st.from > now - 0.25 && st.to > now);
     return {
       facts, me, kin: s.kin, known, threats, gangNear, hideout,

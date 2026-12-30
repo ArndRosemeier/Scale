@@ -1275,7 +1275,6 @@ function parklet(fb: FB, v: number): number {
 const WALLSTONE: PO = { m: FMat.Stone, c: [0.56, 0.52, 0.45] };
 // pale limestone, dark granite, sandstone
 const GRAVE_STONES: V[] = [[0.6, 0.59, 0.56], [0.3, 0.3, 0.33], [0.6, 0.5, 0.38]];
-const IRON: PO = paint([0.08, 0.08, 0.08], true);
 
 function cemWall(fb: FB, v: number): number {
   if (v === 0) {

@@ -21,6 +21,7 @@
 import { hashCombine, hashToFloat, hashString, Rng, deriveSeed } from '../../core/rng';
 import { Role, type Citizen, type PlaceRef } from '../../sim/Population';
 import type { Traits } from './identity';
+import { hourOfDay } from '../../core/clock';
 
 export type Bond = 'family' | 'friend' | 'neighbour' | 'colleague';
 
@@ -132,7 +133,7 @@ export interface Needs {
 export function needsOf(c: Citizen, t: Traits, hour: number, homeH: number): Needs {
   const r = new Rng(deriveSeed(c.seed, 'needs'));
   const lunch = 12 + r.float() * 1.5, dinner = 18.5 + r.float() * 1.5, breakfast = c.wake + 0.4;
-  const h = ((hour % 24) + 24) % 24;
+  const h = hourOfDay(hour);
   const meals = [breakfast, lunch, dinner].filter((m) => m <= h);
   const since = meals.length ? h - meals[meals.length - 1] : h + 24 - dinner;
   const hunger = Math.max(0, Math.min(1, (since - 1) / 5.5));
