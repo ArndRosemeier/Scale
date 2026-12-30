@@ -218,7 +218,7 @@ export class SmallDeeds {
     if (d.phase === 'carried') {
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), h = P.height;
       const obj = d.critter?.object ?? d.item;
-      obj?.position.set(p.x + fx * 0.32 * h / 1.8, p.y + h * 0.55, p.z + fz * 0.32 * h / 1.8);
+      obj?.position.set(p.x + fx * 0.32 * P.k, p.y + h * 0.55, p.z + fz * 0.32 * P.k);
       if (obj) obj.rotation.y = P.yaw;
       d.x = p.x; d.z = p.z; d.y = p.y;
     }
