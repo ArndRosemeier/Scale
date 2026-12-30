@@ -116,7 +116,7 @@ export class Underground {
     for (const st of macro.metroStations) this.stationNames.set(st.id, st.name);
     // Sewers under the arterials (not bridges).
     for (const sw of macro.sewers) {
-      const t = sewerTube(sw.pts, terrain, sw.culvert);
+      const t = sewerTube(sw.pts, terrain, sw.culvert, sw.inv);
       this.tubes.push(t);
       this.sewerTubes.push(t);
     }
