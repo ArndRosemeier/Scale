@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   const { gpuPropsSupported } = await import('../props/PropDraws');
   const canvas = document.createElement('canvas');
   document.body.appendChild(canvas);
-  const renderer = await gpuKit().createPreviewRenderer(canvas, false);
+  const renderer = await gpuKit().createPreviewRenderer(canvas);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   // (Headless Chrome on SwiftShader loses the device on a canvas present: `window.grabFrame()` instead.)
