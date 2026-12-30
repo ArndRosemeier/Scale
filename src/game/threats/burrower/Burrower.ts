@@ -44,7 +44,7 @@ import type { Cause } from '../../Stimuli';
 import type { BuildingRef } from '../../../world/WorldIndex';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
 import { monsterKnockAround, monsterHitsHero, nearFalloff, type HeroBlowFeel } from '../monsterBlows';
 import { WormRig, WORM, wormRadius } from './wormRig';
 import type { WormMesh } from './WormMesh';
@@ -257,10 +257,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (this.defeated || this.mode === 'gone' || amount <= 0 || !this.surfaced) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('body');
+    const Z = hitZone<ThreatZone>(this, zone, src, 'body', this.y, this.z);
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, BURROWER.weakMul);
     this.hp = Math.max(0, this.hp - dealt);
@@ -268,7 +265,7 @@ export class Burrower implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    bookAggro(this.aggro, src.key ?? src.cause, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(BURROWER.karma.weak, 'hit the worm where it hurts');
     this.react(dealt, weak, src);
     return { dealt, zone: Z, weak };

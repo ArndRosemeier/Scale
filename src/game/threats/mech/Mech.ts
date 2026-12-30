@@ -38,7 +38,7 @@ import type { Cause } from '../../Stimuli';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
 import { routeAt, nearestS } from '../StriderRoute';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
 import { monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
 import { bodyMass, stepEnergy } from '../../GiantBody';
 import { planBurrowerRoute, type BurrowRoute } from '../burrower/burrowerRoute';
@@ -224,10 +224,7 @@ export class Mech implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (!this.targetable || amount <= 0) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('body');
+    let Z = hitZone<ThreatZone>(this, zone, src, 'body', this.y, this.z);
     if (Z.id === 'vents' && !Z.exposed) Z = this.zone('body');
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, Z.id === 'vents' ? MECH_T.ventMul : MECH_T.weakMul);
@@ -235,7 +232,7 @@ export class Mech implements ThreatEvent, ThreatActor {
     Z.recent += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    bookAggro(this.aggro, src.key ?? src.cause, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(MECH_T.karma.weak, 'hit the mech where it hurts');
     if (dealt > 30) this.sparks(Z.x, Z.y, Z.z, Math.min(12, 3 + dealt / 40));
     // A knee shot through: it buckles.

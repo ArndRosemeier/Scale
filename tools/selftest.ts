@@ -5314,16 +5314,26 @@ section('rewards: one path', async () => {
 
 // A monster's anger, armour and credit go through game/threats/aggro.ts, so they agree on who earned a win.
 section('threat aggro: one home', async () => {
+  const { hitZone, bookHit } = await import('../src/game/threats/aggro');
+  const Zs = { back: { id: 'back' }, head: { id: 'head' } };
+  const M = { zone: (id: string) => Zs[id as 'back'] ?? Zs.back, zoneAt: (_x: number, y: number) => (y > 5 ? { zone: Zs.head } : null) };
+  check(hitZone(M, 'head', { cause: 'player' } as never, 'back', 0, 0) === Zs.head && hitZone(M, Zs.back, {}, 'back', 0, 0) === Zs.back
+    && hitZone(M, null, { x: 0, y: 9, z: 0 }, 'back', 0, 0) === Zs.head && hitZone(M, null, { x: 0, z: 0 }, 'back', 9, 0) === Zs.head
+    && hitZone(M, null, {}, 'back', 9, 0) === Zs.back, 'threats: a hit lands on the named zone, the given one, the one nearest its source, else the fallback');
+  const A = new Map<string, number>();
+  const k = bookHit(A, { cause: 'police', key: 'squad1', aggro: 3 }, 10, 100);
+  bookHit(A, { cause: 'player' }, 0, 50);
+  check(k === 'squad1' && A.get('squad1') === 15 && A.get('player') === 1, `threats: anger = what got through + 2 % of what was thrown + any extra (${[...A].join(' ')})`);
   const hand: string[] = [];
   const walkA = (dir: string): void => {
     for (const f of readdirSync(dir)) {
       const full = `${dir}/${f}`;
       if (statSync(full).isDirectory()) { walkA(full); continue; }
-      if (f.endsWith('.ts') && !full.endsWith('threats/aggro.ts') && /aggro\.(set|delete)\(|armour\)\)? \* \(weak \?/.test(readFileSync(full, 'utf8'))) hand.push(full);
+      if (f.endsWith('.ts') && !full.endsWith('threats/aggro.ts') && /aggro\.(set|delete)\(|armour\)\)? \* \(weak \?|amount \* 0\.02|\?\.zone : null\) \?\? this\.zone\(/.test(readFileSync(full, 'utf8'))) hand.push(full);
     }
   };
   walkA('src');
-  check(hand.length === 0, `threats: aggro and armour through threats/aggro.ts (${hand.join(', ') || 'none'})`);
+  check(hand.length === 0, `threats: aggro, armour, hit zone and hit anger through threats/aggro.ts (${hand.join(', ') || 'none'})`);
 });
 
 // A threat knocking someone down, and a big monster hurting the hero, go through game/threats/monsterBlows.ts:

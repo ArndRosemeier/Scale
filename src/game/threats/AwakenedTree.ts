@@ -32,7 +32,7 @@ import { DecalKind } from '../powers/ElementFx';
 import type { Obstacle } from '../../world/Collision';
 import { angleDiff } from '../../core/math';
 import { dealtBy } from '../../shared/status';
-import { bookAggro, decayAggro, topAggro, zoneDealt } from './aggro';
+import { bookAggro, decayAggro, topAggro, zoneDealt, hitZone, bookHit } from './aggro';
 import { monsterKnock, monsterHitsHero, type HeroBlowFeel } from './monsterBlows';
 
 let EVENT_ID = 9000;
@@ -432,10 +432,7 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (this.defeated || amount <= 0 || this.riseK < 0.3) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y + 3, src.z ?? this.z)?.zone : null) ?? this.zone('trunk');
+    let Z = hitZone<ThreatZone>(this, zone, src, 'trunk', this.y + 3, this.z);
     if (Z.id === 'heart' && !Z.exposed) Z = this.zone('trunk');
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, TREE.heartMul, Z.armour);
@@ -443,8 +440,7 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
     Z.recent += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    const key = src.key ?? src.cause;
-    bookAggro(this.aggro, key, dealt + (src.aggro ?? 0));
+    const key = bookHit(this.aggro, src, dealt, amount);
     if (src.x !== undefined && src.z !== undefined) this.lastSrc.set(key, { x: src.x, z: src.z });
     if (src.cause === 'player' && weak && dealt > 15) this.g.progress.addKarma(TREE.karma.weak, 'hit the awakened tree in its heart');
     if (this.hp <= 0) this.startRooting(src.cause === 'player');
