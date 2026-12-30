@@ -58,6 +58,8 @@ export interface BirdPlayer {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   height: number;
+  /** Size against a 1.8 m body (Player.k). */
+  readonly k: number;
   radius: number;
   flying: boolean;
 }
@@ -347,7 +349,7 @@ export class Birds {
 
   private spawn(dt: number, focus: THREE.Vector3, player: BirdPlayer | null, cam: THREE.Camera): void {
     const night = this.night;
-    const k = player ? clamp(Math.sqrt(player.height / 1.8), 1, 4) : clamp(Math.sqrt(Math.max(1, cam.position.y - this.ctx.terrain.height(cam.position.x, cam.position.z)) / 15), 1, 3);
+    const k = player ? clamp(Math.sqrt(player.k), 1, 4) : clamp(Math.sqrt(Math.max(1, cam.position.y - this.ctx.terrain.height(cam.position.x, cam.position.z)) / 15), 1, 3);
     const far = 150 * k;
     // Ground groups out of range go; flocks leave on their own.
     for (let i = 0; i < GROUP_CAP; i++) {

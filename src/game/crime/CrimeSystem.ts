@@ -2079,7 +2079,7 @@ export class CrimeSystem {
       drop: () => {
         const P = this.g.player, p = P.pos;
         l.carrier = null;
-        l.x = p.x - Math.sin(P.yaw) * 0.6 * P.height / 1.8; l.z = p.z - Math.cos(P.yaw) * 0.6 * P.height / 1.8; l.y = p.y;
+        l.x = p.x - Math.sin(P.yaw) * 0.6 * P.k; l.z = p.z - Math.cos(P.yaw) * 0.6 * P.k; l.y = p.y;
       },
     });
   }
