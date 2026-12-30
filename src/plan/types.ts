@@ -140,6 +140,11 @@ export interface SewerTrunk {
   pts: number[];
   /** Invert depth below street at each point. */
   depth: number[];
+  /**
+   * Floor of the walkways at each point (sewerInvert): worked out once by the planner, which runs in
+   * the city workers; the game builds the sewer tubes from it (sampling it again took seconds of loading).
+   */
+  inv: number[];
   /** Tunnel width. */
   width: number;
   /** The arterial nodes it joins (junctions with the other trunks there). */

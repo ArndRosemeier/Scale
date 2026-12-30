@@ -34,6 +34,7 @@ import { angleDiff } from '../../core/math';
 import { dealtBy } from '../../shared/status';
 import { bookAggro, decayAggro, topAggro, zoneDealt, hitZone, bookHit } from './aggro';
 import { monsterKnock, monsterHitsHero, type HeroBlowFeel } from './monsterBlows';
+import { capsuleDist } from './rig/CreatureRig';
 
 let EVENT_ID = 9000;
 
@@ -424,7 +425,7 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
     let best: { zone: ThreatZone; d: number } | null = null;
     for (const c of this.caps) {
       if (c.zone === 'heart' && !this.zone('heart').exposed) continue;
-      const d = segDist3(x, y, z, c) - c.r;
+      const d = capsuleDist(x, y, z, c);
       if (!best || d < best.d) best = { zone: this.zone(c.zone), d };
     }
     return best;
@@ -851,13 +852,6 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
 
   /** Dev: get it to the hero's side at once (skip the rise). */
   devReady(): void { this.riseK = 1; this.mode = 'roam'; }
-}
-
-/** Distance from a point to a capsule's segment. */
-function segDist3(x: number, y: number, z: number, c: Cap): number {
-  const ux = c.bx - c.ax, uy = c.by - c.ay, uz = c.bz - c.az, L2 = ux * ux + uy * uy + uz * uz;
-  const t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((x - c.ax) * ux + (y - c.ay) * uy + (z - c.az) * uz) / L2)) : 0;
-  return Math.hypot(x - c.ax - ux * t, y - c.ay - uy * t, z - c.az - uz * t);
 }
 
 /** Ray against a capsule: the distance along the ray where it first comes within the radius (−1: misses). */

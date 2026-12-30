@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three';
 import { clamp, saturate, smoothstep, v3cross, v3norm, type Vec3 } from '../../../core/math';
-import type { Capsule } from '../rig/CreatureRig';
+import { nearestCapsule, type Capsule } from '../rig/CreatureRig';
 
 export const WORM = {
   /** Joints (0 = the head's front, at the lip) and the distance between them (m): 95 m of worm. */
@@ -328,15 +328,6 @@ export class WormRig {
 
   /** Nearest capsule to a point (distance to its surface, negative inside) among those `ok` accepts. */
   nearest(x: number, y: number, z: number, ok?: (i: number) => boolean): { d: number; i: number } | null {
-    let bd = Infinity, bi = -1;
-    for (let i = 0; i < this.n - 1; i++) {
-      if (ok && !ok(i)) continue;
-      const c = this.caps[i];
-      const ux = c.bx - c.ax, uy = c.by - c.ay, uz = c.bz - c.az, L2 = ux * ux + uy * uy + uz * uz || 1;
-      const t = clamp(((x - c.ax) * ux + (y - c.ay) * uy + (z - c.az) * uz) / L2, 0, 1);
-      const d = Math.hypot(x - c.ax - ux * t, y - c.ay - uy * t, z - c.az - uz * t) - c.r;
-      if (d < bd) { bd = d; bi = i; }
-    }
-    return bi >= 0 ? { d: bd, i: bi } : null;
+    return nearestCapsule(this.caps, x, y, z, this.n - 1, ok);
   }
 }

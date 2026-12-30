@@ -30,7 +30,7 @@ import { VState, type Vehicle } from '../../../sim/Traffic';
 import { DKind } from '../../../future/Drones';
 import { dealtBy } from '../../../shared/status';
 import { DecalKind } from '../../powers/ElementFx';
-import { rayCapsule } from '../rig/CreatureRig';
+import { rayCapsule, capsuleDist, type Capsule } from '../rig/CreatureRig';
 import type { ThreatActor, ThreatEvent, ThreatOutcome, ThreatTarget, ThreatZone, DamageSource, DamageResult } from '../ThreatEvent';
 import { DAMAGE_PER_IMPULSE } from '../ThreatEvent';
 import type { Cause } from '../../Stimuli';
@@ -238,9 +238,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
   private nearestCap(x: number, y: number, z: number): { rig: number; i: number; d: number } | null {
     let best: { rig: number; i: number; d: number } | null = null;
     this.hitCaps((c, rig, i) => {
-      const ux = c.bx - c.ax, uy = c.by - c.ay, uz = c.bz - c.az, L2 = ux * ux + uy * uy + uz * uz || 1;
-      const t = Math.max(0, Math.min(1, ((x - c.ax) * ux + (y - c.ay) * uy + (z - c.az) * uz) / L2));
-      const d = Math.hypot(x - c.ax - ux * t, y - c.ay - uy * t, z - c.az - uz * t) - c.r;
+      const d = capsuleDist(x, y, z, c as Capsule);
       if (!best || d < best.d) best = { rig, i, d };
     });
     return best;
