@@ -308,7 +308,7 @@ export class Strider implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    const key = bookHit(this.aggro, src, dealt, amount);
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(STRIDER.karma.weak, 'hit the monster where it hurts');
     this.react(Z, dealt, weak, src);
     return { dealt, zone: Z, weak };
