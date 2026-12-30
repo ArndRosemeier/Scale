@@ -594,7 +594,7 @@ export class Lawless {
       },
       /** As if the hero stopped a crime in this block (or the one given). */
       stop: (cell?: number) => {
-        const G = this.grip!, Z = this.zone!;
+        const G = this.grip!;
         const i = cell ?? here();
         const r = G.stopped(i);
         const c = this.g.macro.cells[i];

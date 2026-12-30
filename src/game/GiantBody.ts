@@ -39,11 +39,6 @@ export function walkSpeed(height: number, base = 1.45): number {
   return base * Math.sqrt(height / HUMAN_HEIGHT);
 }
 
-/** Gait time scale (animation seconds per real second): cadence ∝ 1/√k. */
-export function gaitRate(height: number): number {
-  return 1 / Math.sqrt(height / HUMAN_HEIGHT);
-}
-
 export interface StepOpts {
   /** Who made it (stimulus and ledger): the player by default. */
   cause?: Cause;

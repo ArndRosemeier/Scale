@@ -18,7 +18,7 @@
  */
 import { Builder, type V3, type Glow, type SkinData } from '../rig/skin';
 import { saturate, smoothstep, lerp, v3norm, v3cross, v3scale, v3add, v3sub, v3madd } from '../../../core/math';
-import { WORM, WORM_BONES, WORM_LENGTH, wormRadius, petalHinge } from './wormRig';
+import { WORM, WORM_BONES, WORM_LENGTH, wormRadius } from './wormRig';
 
 // ------------------------------------------------------------------ colours (linear RGB, like the Strider's)
 
@@ -272,6 +272,3 @@ export function buildWormSkin(): SkinData {
     skinIndex: Uint16Array.from(B.si), skinWeight: Float32Array.from(B.sw), index: Uint32Array.from(B.idx), parts: B.parts,
   };
 }
-
-/** The petals' hinges (for the rig's tests: they sit on the lip). */
-export const PETAL_HINGES = Array.from({ length: WORM.petals }, (_, k) => petalHinge(k));

@@ -121,7 +121,7 @@ interface GetUp {
   scale: number;
 }
 
-const _v = new THREE.Vector3(), _w = { x: 0, y: 0, z: 0 }, _c = { x: 0, y: 0, z: 0 };
+const _w = { x: 0, y: 0, z: 0 }, _c = { x: 0, y: 0, z: 0 };
 const _pel = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 // Share of a knock-down's fling velocity per part: the upper body takes the push, the feet

@@ -76,7 +76,6 @@ export class GentleGiant {
   private speed = 0;
   private queue: Step[] = [];
   private part: DayPart | null = null;
-  private stepT = 0;
   private animTime = 0;
   private stepPhase = 0;
   private action: ActionAnim | null = null;

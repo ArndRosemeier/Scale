@@ -26,7 +26,6 @@ export const enum GroundLayer {
   Dirt = 11,
   QuayWall = 12,
 }
-export const GROUND_LAYER_COUNT = 13;
 
 export const CURB_H = 0.15;
 const MAX_EDGE = 5;

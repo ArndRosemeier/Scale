@@ -244,7 +244,6 @@ export class BossOperation extends Crime {
   }
 
   protected step(dt: number): void {
-    const S = this.site!;
     const crooks = this.criminals.filter((c) => c.alive && c.actor && c.actor.state !== 'gone');
     switch (this.phase) {
       case 'approach': {

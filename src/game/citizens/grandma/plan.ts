@@ -147,6 +147,3 @@ export function freeSpot(fit: FitLike, rng: Rng, taken: readonly Spot[], socket?
 /** Her name and title (the citizen's own first name). */
 export const grandmaTitle = 'Magnetic grandma';
 export const grandmaName = (first: string): string => `Grandma ${first}`;
-
-/** A fresh rng for one moment of hers (no Math.random in game code). */
-export const momentRng = (seed: number, n: number): Rng => new Rng(deriveSeed(seed, 'grandma', n));

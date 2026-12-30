@@ -23,7 +23,6 @@ import type { ThreatZone } from '../threats/ThreatEvent';
 import type { Player } from '../../player/Player';
 import type { CameraRig } from '../../player/CameraRig';
 import type { Targeting, Target, ProbeHit } from '../Targeting';
-import { vehicleHeight } from '../Targeting';
 import { ElementFx, BeamStyle, DecalKind } from './ElementFx';
 import { fireBurst } from './blastFx';
 import type { PowerSynth, SynthHandle } from '../../audio/PowerSynth';
@@ -658,7 +657,7 @@ export class Elements {
       const t = H.target;
       const acc = (this.dose.get(t.obj) ?? 0) + dose;
       this.dose.set(t.obj, acc);
-      const jx = A.dx, jy = A.dy, jz = A.dz;
+      const jx = A.dx, jz = A.dz;
       switch (t.kind) {
         case 'person': {
           const a = t.obj;
@@ -2115,10 +2114,6 @@ export class Elements {
     return `impacts ${s.impacts} · walls broken ${s.broken} · knocked ${s.knocked} · frozen ${s.frozen} · wrecked ${s.wrecked} · shrunk ${s.shrunk} · states ${statusCount()} · ice tiles ${this.tiles.length} · fx particles ${this.fx.active}`;
   }
 
-  /** Ice-path sheets alive (tests). */
-  get iceTiles(): number { return this.tiles.length; }
-  /** Unused-height helper kept for tests: car body height. */
-  static carHeight(v: Vehicle): number { return vehicleHeight(v); }
 }
 
 const NO_TARGETS = { person: false, car: false, robot: false, drone: false, prop: false, threat: false };

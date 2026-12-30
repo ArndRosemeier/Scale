@@ -8,11 +8,6 @@
  *  - `twoBone`: analytic two-bone IK with a pole (legs): the knee for a hip and a foot.
  */
 
-/** Joint i of a chain. */
-export function jx(c: Float64Array, i: number): number { return c[i * 3]; }
-export function jy(c: Float64Array, i: number): number { return c[i * 3 + 1]; }
-export function jz(c: Float64Array, i: number): number { return c[i * 3 + 2]; }
-
 export function setJoint(c: Float64Array, i: number, x: number, y: number, z: number): void {
   c[i * 3] = x; c[i * 3 + 1] = y; c[i * 3 + 2] = z;
 }

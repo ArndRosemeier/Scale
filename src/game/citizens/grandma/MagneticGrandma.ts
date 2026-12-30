@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { PState, canGawk, isBystander, type PedAgent } from '../../../sim/Pedestrians';
 import { Role, doorOf, type Citizen } from '../../../sim/Population';
-import { makeActor, attach, hold, play, goTo, stand, followRoute, GRANDMA_OWNER, type Actor } from '../../../sim/actors/Actor';
+import { makeActor, attach, hold, play, stand, followRoute, GRANDMA_OWNER, type Actor } from '../../../sim/actors/Actor';
 import { Rng, deriveSeed, hash32 } from '../../../core/rng';
 import { statusOf } from '../../../shared/status';
 import type { Stimulus } from '../../Stimuli';

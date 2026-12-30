@@ -21,7 +21,6 @@ import { skinIndexAttribute } from '../../render/skinIndex';
 import { actors } from '../actors/service';
 import type { MetaLook } from '../actors/config';
 
-export { isMetaLook, type MetaLook } from '../actors/config';
 
 /** URL of the MetaHuman files (served from public/metahuman). */
 export function metaHumanUrl(): string {
@@ -54,16 +53,6 @@ export async function wardrobeRuntime(): Promise<ActorRuntime> {
 export function genderOf(spec: MetaHumanSpec): number {
   const mf = spec.body?.['Masculine/Feminine'] ?? 0;
   return Math.min(1, Math.max(0, 0.5 - mf / 3));
-}
-
-/** Fat (about −2.75 … 2.75) → Scale's weight 0..1. */
-export function weightOf(spec: MetaHumanSpec): number {
-  return Math.min(1, Math.max(0, 0.5 + (spec.body?.Fat ?? 0) / 5.5));
-}
-
-/** Height in metres. */
-export function heightOf(spec: MetaHumanSpec): number {
-  return (spec.body?.Height ?? 172) / 100;
 }
 
 /**

@@ -19,7 +19,7 @@ import type { Bond } from '../social';
 import type { Intent } from './intents';
 import type { Parse } from './understand';
 import { CHAT, type ChatTopic } from './answers';
-import { KIN_WORDS, type Ent } from './lexicon';
+import type { Ent } from './lexicon';
 import { THINGS, CATEGORY_WORDS, liking, favourite, stance, type Category } from './prefs';
 import { fallback } from './eliza';
 import { voiced } from './voice';
