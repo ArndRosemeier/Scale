@@ -33,9 +33,9 @@ function planSewers(plan: MacroPlan, terrain: Terrain): void {
     const pts = e.pts.slice();
     const depth: number[] = [];
     for (let i = 0; i < pts.length; i += 2) depth.push(4.5);
-    plan.sewers.push({ pts, depth, width: e.cls === 0 ? 3.2 : 2.4, a: e.a, b: e.b, culvert: e.bridge || undefined });
+    const culvert = e.bridge || undefined;
+    plan.sewers.push({ pts, depth, width: e.cls === 0 ? 3.2 : 2.4, a: e.a, b: e.b, culvert, inv: sewerInvert(pts, terrain, culvert) });
   }
-  void terrain;
 }
 
 function planMetro(plan: MacroPlan, field: CityField, terrain: Terrain): void {
@@ -149,7 +149,7 @@ function planMetro(plan: MacroPlan, field: CityField, terrain: Terrain): void {
   }
   for (const L of lines) alignStations(L, stations);
   // The sewer inverts are the same for every line: worked out once (they sample the terrain densely).
-  const inv = plan.sewers.map((sw) => sewerInvert(sw.pts, terrain, sw.culvert));
+  const inv = plan.sewers.map((sw) => sw.inv);
   for (const L of lines) profileLine(L, lines, stations, plan, terrain, inv);
   plan.metroLines = lines;
   plan.metroStations = stations;

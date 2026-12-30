@@ -80,9 +80,12 @@ export function metroTube(line: MetroLine): Tube {
   return makeTube('metro', pts, TUNNEL_HW, TUNNEL_H);
 }
 
-/** Sewer trunk tube: invert ~4.6 m under the street, smoothed so it never climbs steeply. */
-export function sewerTube(pts2: number[], terrain: Terrain, culvert = false): Tube {
-  const inv = sewerInvert(pts2, terrain, culvert), pts: number[] = [];
+/**
+ * Sewer trunk tube: invert ~4.6 m under the street, smoothed so it never climbs steeply. Pass the
+ * planned trunk's `inv` when there is one (the same numbers, without sampling the terrain again).
+ */
+export function sewerTube(pts2: number[], terrain: Terrain, culvert = false, inv = sewerInvert(pts2, terrain, culvert)): Tube {
+  const pts: number[] = [];
   for (let i = 0; i < pts2.length; i += 2) pts.push(pts2[i], inv[i >> 1], pts2[i + 1]);
   return makeTube('sewer', pts, SEWER_HW, SEWER_H, 0.6, 0.45);
 }
