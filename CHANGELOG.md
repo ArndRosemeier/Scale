@@ -2,6 +2,8 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.352 — 2026-12-30
+
 ## 0.351 — 2026-12-30
 
 - **Tidier code, nothing you can see.** About 260 lines that nothing used any more are gone (old helpers, values written but never read, leftovers from earlier versions), and the game now refuses to build when such leftovers creep back in. The game plays and looks exactly the same.
