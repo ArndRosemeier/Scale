@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.367 — 2026-12-30
+
+- **The city takes much less memory with the default renderer.** Every block of the city you had loaded was kept twice, once on the graphics card and once in the browser tab. Now the tab lets go of its copy once the card has it, as the older renderer already did: at a busy street the city's share of the tab fell from about 500 to about 130 MB, and it stays there while you travel. The game looks exactly the same.
+
 ## 0.366 — 2026-12-30
 
 - **Passers-by get new faces.** Everyone in the street is now made by the character library's own people generator instead of the game's older one: the same mix of ages, sexes and skin tones, but every passer-by has a different face, build and hairdo than before (still the same person every time you play a city). Everyday builds stay in a sensible range and older people go grey. Living statues keep their paint, the mime the white face and the ghost guide the pale glow and mutton chops; the florist and the gentle giant get new faces too. Your own hero, and heroes saved in earlier versions, are unchanged.
