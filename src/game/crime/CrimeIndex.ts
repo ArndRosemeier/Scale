@@ -18,6 +18,7 @@
  */
 import type { MacroPlan, District } from '../../plan/types';
 import { hash2f } from '../../core/rng';
+import { hourOfDay } from '../../core/clock';
 
 export const DISTRICT_CRIME: Record<District, number> = {
   port: 0.7, industrial: 0.64, apartments: 0.58, park: 0.46, oldtown: 0.44, rowhouses: 0.4, commercial: 0.38, downtown: 0.3, suburban: 0.14, water: 0,
@@ -48,7 +49,7 @@ export function crimeIndex(macro: MacroPlan, seed: number): Float32Array {
 
 /** Hour-of-day factor (0..24) for a district: how much of its index applies now. */
 export function hourFactor(d: District, hour: number): number {
-  const h = ((hour % 24) + 24) % 24;
+  const h = hourOfDay(hour);
   // 0 at noon, 1 at 1 am.
   const night = h >= 21 || h < 5 ? 1 : h >= 18 ? (h - 18) / 3 : h < 7 ? (7 - h) / 2 : 0;
   const deadNight = h >= 2 && h < 5; // streets empty

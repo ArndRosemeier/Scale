@@ -24,6 +24,7 @@ import { makeCat, makeDog, makeItem, makeGlint, type Critter } from './critters'
 import { voice } from '../../ui/voices';
 import { keyLabel } from '../keybinds';
 import type { Pocket } from '../pocket/Pocket';
+import { gameDay } from '../../core/clock';
 
 export type SmallDeedKind = 'cat' | 'dog' | 'wallet';
 
@@ -102,7 +103,7 @@ export class SmallDeeds {
     this.acc = 0;
     const abs = this.h.hoursAbs();
     if (Math.floor(abs) !== this.hourKey) { this.hourKey = Math.floor(abs); this.slot = 0; }
-    const day = Math.floor(abs / 24);
+    const day = gameDay(abs);
     const s = deriveSeed(this.h.seed, 'smalldeed', day, Math.floor(abs % 24), this.slot++);
     if (hashToFloat(s) > SMALL_DEEDS.tick / SMALL_DEEDS.every || this.h.busy()) return;
     const kinds: SmallDeedKind[] = ['cat', 'dog', 'wallet'];

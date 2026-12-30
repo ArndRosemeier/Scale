@@ -27,6 +27,7 @@ import { CURB_H } from '../build/ground';
 import { Eatery, EATERY, tableVisit } from '../plan/eatery';
 import { TerraceKind, type EateryPlan } from '../plan/terrace';
 import { deriveSeed, hash32, hashToFloat } from '../core/rng';
+import { hourOfDay } from '../core/clock';
 
 type Loop = { set(x: number, y: number, z: number, gain: number, rate?: number): void; stop(): void };
 
@@ -195,7 +196,7 @@ export class Terraces {
   private step(px: number, pz: number): void {
     const P = this.d.peds;
     let walkIns = 0, seated = 0, tablesN = 0;
-    const hour = ((this.hours % 24) + 24) % 24;
+    const hour = hourOfDay(this.hours);
     const dark = hour < 6.5 || hour > 21;
     for (const p of this.places.values()) {
       const near = Math.hypot(p.cx - px, p.cz - pz) < ACTIVE_R;

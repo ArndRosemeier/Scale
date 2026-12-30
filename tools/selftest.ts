@@ -5211,6 +5211,29 @@ section('game-time timers', async () => {
   check(timers.length === 0, `later: no wall-clock timers in gameplay (${timers.join(', ') || 'none'})`);
 });
 
+// Game clock arithmetic and labels have one home (core/clock.ts): the hour of the day, the day of an
+// absolute hour, "14:05" and "Day 3, 14:05" (the weather report used to say "day 0", saves "Day 1").
+section('game clock: one home', async () => {
+  const { hourOfDay, gameDay, clockHM, dayClock, dayClockAt } = await import('../src/core/clock');
+  check(hourOfDay(-1) === 23 && hourOfDay(50) === 2 && gameDay(47.9) === 1 && gameDay(-0.5) === -1, 'clock: hour of the day and day of an absolute hour, also before the start');
+  check(clockHM(13.9999) === '13:59' && clockHM(7.5, '-') === '07-30', `clock: minutes are cut, never rounded up (${clockHM(13.9999)})`);
+  check(dayClockAt(2 * 24 + 14 + 5 / 60 + 1e-9) === 'Day 3, 14:05' && dayClock(0, 18.75, ' ') === 'Day 1 18:45', `clock: days shown from 1 (${dayClockAt(2 * 24 + 14 + 5 / 60 + 1e-9)})`);
+  const hand: string[] = [];
+  const walkK = (dir: string): void => {
+    for (const f of readdirSync(dir)) {
+      const full = `${dir}/${f}`;
+      if (statSync(full).isDirectory()) { walkK(full); continue; }
+      if (!f.endsWith('.ts') || full.endsWith('core/clock.ts')) continue;
+      const txt = readFileSync(full, 'utf8');
+      if (/% 24\) \+ 24\) % 24/.test(txt)) hand.push(`${full} (hour of day)`);
+      if (/String\([a-z]{1,2}\)\.padStart\(2, '0'\)\}[:-]\$\{String\(/.test(txt)) hand.push(`${full} (HH:MM)`);
+      if (/Math\.floor\(\s*[\w.]*(?:hoursAbs|hours|now)\s*\/\s*24\)/.test(txt)) hand.push(`${full} (day of)`);
+    }
+  };
+  walkK('src');
+  check(hand.length === 0, `clock: hours, days and clock labels through core/clock.ts (${hand.join(', ') || 'none'})`);
+});
+
 // Bodies are underground by Underground.feetUnder (feet height), not a hand-written isUnder(x, y + 0.5, z).
 section('bodies underground: one test', async () => {
   const hand: string[] = [];

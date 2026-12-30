@@ -1,3 +1,4 @@
+import { hourOfDay } from '../../core/clock';
 /**
  * The ghost tour's pure parts (no three.js, testable headless): when tours run, whether a leg of
  * the tour goes through a building (the ghost glides straight through, his group walks round), and
@@ -8,13 +9,13 @@
 export const TOUR_FROM = 19, TOUR_TO = 3.5;
 
 export function tourHours(hours: number): boolean {
-  const h = ((hours % 24) + 24) % 24;
+  const h = hourOfDay(hours);
   return h >= TOUR_FROM || h < TOUR_TO;
 }
 
 /** Hours of night left for a tour (0 outside tour hours). */
 export function nightLeft(hours: number): number {
-  const h = ((hours % 24) + 24) % 24;
+  const h = hourOfDay(hours);
   if (!tourHours(h)) return 0;
   return h >= TOUR_FROM ? 24 - h + TOUR_TO : TOUR_TO - h;
 }

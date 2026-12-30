@@ -39,6 +39,7 @@ import { Glyphs, TEEN_COLOURS, teenGlow } from './Glyphs';
 import { TeenSaucer } from './TeenSaucer';
 import { RunawayTeens } from './RunawayTeens';
 import { freshRegard, handOver, readRegard, type Regard } from './teenRules';
+import { gameDay } from '../../core/clock';
 
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 const rnd = () => Math.random();
@@ -202,7 +203,7 @@ export class Wardens {
       if (n > 0 && Math.hypot(inc.ev.x - fx, inc.ev.z - fz) < SKY_R * 0.85) want.set(`i${inc.ev.id}`, { x: inc.ev.x, z: inc.ev.z, n });
     }
     // A long stare at a landmark (seeded per day).
-    const st = stareVisit(g.settings.seed, Math.floor(now / 24));
+    const st = stareVisit(g.settings.seed, gameDay(now));
     const lms = g.macro.landmarks.filter((l) => l.cell >= 0);
     if (st && now >= st.start && now < st.end && lms.length) {
       const lm = lms[st.pick % lms.length];
