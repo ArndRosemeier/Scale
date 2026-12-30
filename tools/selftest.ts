@@ -5398,6 +5398,24 @@ section('monster blows: one home', async () => {
   check(hand.length === 0, `monsters: knocks and blows on the hero through threats/monsterBlows.ts (${hand.join(', ') || 'none'})`);
 });
 
+// Creature bodies (segmented creatures, worm, leviathan, mech, roc, gargoyle) are built, posed and culled
+// through game/threats/rig/skinnedBody.ts, their capsules measured by rig/CreatureRig capsuleDist.
+section('creature bodies: one home', async () => {
+  const hand: string[] = [];
+  const walkC = (dir: string): void => {
+    for (const f of readdirSync(dir)) {
+      const full = `${dir}/${f}`;
+      if (statSync(full).isDirectory()) { walkC(full); continue; }
+      if (!f.endsWith('.ts')) continue;
+      const txt = readFileSync(full, 'utf8');
+      if (!full.endsWith('rig/skinnedBody.ts') && /new THREE\.SkinnedMesh\(/.test(txt)) hand.push(`${full} (skinned body)`);
+      if (!full.endsWith('rig/CreatureRig.ts') && /const d = Math\.hypot\(x - c\.ax - ux \* t, y - c\.ay - uy \* t, z - c\.az - uz \* t\)/.test(txt)) hand.push(`${full} (capsule distance)`);
+    }
+  };
+  for (const d of ['src/game/threats', 'src/game/citizens']) walkC(d);
+  check(hand.length === 0, `creatures: bodies through rig/skinnedBody, capsule distance through capsuleDist (${hand.join(', ') || 'none'})`);
+});
+
 // "Can I see / hit that target" goes through game.sight.clear (Targeting.sees): the Tab list, the click pick and the
 // fire wave used their own world.raycast with other tolerances (no cars, no wall holes) and disagreed with the powers.
 section('target sight: one test', async () => {
