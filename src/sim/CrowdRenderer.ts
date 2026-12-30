@@ -377,7 +377,7 @@ export class CrowdRenderer {
       if (a.fly) {
         // Flying (the sidekick): the hero's flight pose, the body pitched into the flight and banked.
         const F = a.fly;
-        r.rig.update({ pos: [a.x, a.y, a.z], vel: [a.vx, a.vy, a.vz], yaw: a.heading, anim: { move: 'fly', action, mood, lookAt, power: { charge: -1, leap: 0, leapT: 0, dash: 0, fly: F } }, flags: 0 }, dt, time, cam.position);
+        r.rig.update({ pos: [a.x, a.y, a.z], vel: [a.vx, a.vy, a.vz], yaw: a.heading, anim: { move: 'fly', action, mood, lookAt, power: { charge: -1, leap: 0, leapT: 0, dash: 0, fly: F } } }, dt, time, cam.position);
         const vh = Math.hypot(a.vx, a.vz), climb = Math.atan2(a.vy, Math.max(0.1, vh));
         const pitch = -(Math.PI / 2 - 0.12) * F.tilt + climb * F.tilt * 0.9;
         const obj = r.rig.object, centre = 1.0;
@@ -387,7 +387,7 @@ export class CrowdRenderer {
         obj.position.set(a.x - _fv.x, a.y + centre - _fv.y, a.z - _fv.z);
         r.flown = true;
       } else {
-        r.rig.update({ pos: [a.x, a.y, a.z], vel: [vx, act?.move === 'climb' ? a.vy : 0, vz], yaw: a.heading + twitch, scale: st ? st.scale : undefined, anim: { move, action, mood, lookAt, talking }, flags: 0 }, dt, time, cam.position);
+        r.rig.update({ pos: [a.x, a.y, a.z], vel: [vx, act?.move === 'climb' ? a.vy : 0, vz], yaw: a.heading + twitch, scale: st ? st.scale : undefined, anim: { move, action, mood, lookAt, talking } }, dt, time, cam.position);
         // Landed after flying: no pitch or bank left over (the rig only sets the yaw).
         if (r.flown) { r.flown = false; r.rig.object.quaternion.setFromEuler(_fe.set(0, a.heading + twitch, 0, 'YXZ')); }
       }

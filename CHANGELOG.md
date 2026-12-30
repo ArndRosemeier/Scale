@@ -2,6 +2,9 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.352 — 2026-12-30
+
+- **Leftovers from an old role-playing template removed.** The code for people's animation still knew swords, bows, shields, staffs, sheathing weapons at the hip, fantasy races (elves, orcs, dwarves and more) and a whole loot and inventory model the game never used. About 800 lines are gone. Everyone in the city looks, moves and holds things exactly as before (checked pose by pose).
 ## 0.351 — 2026-12-30
 
 - **Tidier code, nothing you can see.** About 260 lines that nothing used any more are gone (old helpers, values written but never read, leftovers from earlier versions), and the game now refuses to build when such leftovers creep back in. The game plays and looks exactly the same.
