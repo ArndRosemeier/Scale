@@ -26,7 +26,6 @@ import { DAMAGE_PER_IMPULSE } from './ThreatEvent';
 import { treeModel, createBarkMaterial, createLeafMaterial, applyVegetationShadow, type TreeSpecies } from '../../props/vegetation';
 import type { StreetProp } from '../../props/PropRenderer';
 import { twoBone, type Vec3 } from './rig/chain';
-import { PState, type PedAgent } from '../../sim/Pedestrians';
 import { VState, type Vehicle } from '../../sim/Traffic';
 import { RState } from '../../future/Robots';
 import { DecalKind } from '../powers/ElementFx';
@@ -34,8 +33,12 @@ import type { Obstacle } from '../../world/Collision';
 import { angleDiff } from '../../core/math';
 import { dealtBy } from '../../shared/status';
 import { bookAggro, decayAggro, topAggro, zoneDealt } from './aggro';
+import { monsterKnock, monsterHitsHero, type HeroBlowFeel } from './monsterBlows';
 
 let EVENT_ID = 9000;
+
+/** A sweep or slam on the hero: down 1.2 s when thrown, a medium shake. */
+const TREE_BLOW: HeroBlowFeel = { down: 1.2, shake: 0.35 };
 
 export const TREE = {
   hp: 1000,
@@ -703,8 +706,8 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
   private trample(fx: number, fz: number): void {
     const g = this.g, R = this.trunkR + this.legLen * 0.6;
     for (const a of g.peds.neighbours(this.x, this.z, R, [])) {
-      if (a.state === PState.Down || a.inside || Math.hypot(a.x - this.x, a.z - this.z) > R) continue;
-      this.knock(a, this.x - fx, this.z - fz, 3);
+      if (Math.hypot(a.x - this.x, a.z - this.z) > R) continue;
+      monsterKnock(g, this, 'tree', a, this.x - fx, this.z - fz, 3, this.y);
     }
   }
 
@@ -777,12 +780,9 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
     let n = 0;
     g.props.query(x, z, r, (p) => { if (!p.broken && !p.tree) n++; });
     if (n) { if (slam) g.props.crush(x, z, r * 0.8); else g.props.hit(x, y + 1.5, z, r, dx * 6000 * k, 800 * k, dz * 6000 * k); this.stats.props += n; }
-    for (const a of g.peds.neighbours(x, z, r, [])) {
-      if (a.inside || a.state === PState.Down) continue;
-      this.knock(a, slam ? x : a.x - dx, slam ? z : a.z - dz, slam ? 7 : 6);
-    }
+    for (const a of g.peds.neighbours(x, z, r, [])) monsterKnock(g, this, 'tree', a, slam ? x : a.x - dx, slam ? z : a.z - dz, slam ? 7 : 6, y);
     const p = g.player.pos, pd = Math.hypot(p.x - x, p.z - z);
-    if (pd < r + g.player.radius && p.y < y + 4) this.hurtPlayer(slam ? TREE.slamDmg : TREE.sweepDmg, slam ? x : p.x - dx, slam ? z : p.z - dz, y, slam ? TREE.slamFling : TREE.sweepFling);
+    if (pd < r + g.player.radius && p.y < y + 4) monsterHitsHero(g, this, slam ? TREE.slamDmg : TREE.sweepDmg, slam ? x : p.x - dx, slam ? z : p.z - dz, y, slam ? TREE.slamFling : TREE.sweepFling, TREE_BLOW);
     // The ground: dust, cracks, a thud.
     const cam = g.renderer.camera.position;
     g.dust.burst(x, y + 0.5, z, slam ? 30 : 12, slam ? 5 : 3, 4, 4, 3, DUST_A, -0.2, 0.7);
@@ -794,30 +794,6 @@ export class AwakenedTree implements ThreatEvent, ThreatActor {
       g.audio.play('murk_slam', x, y, z, 1, 0.6, 80, cam);
     } else g.audio.play('car_crash', x, y + 1, z, 0.8, 0.8, 60, cam);
     g.stimuli.emit('gunfire', x, y + 1, z, 4, 120);
-  }
-
-  private knock(a: PedAgent, fx: number, fz: number, power: number): void {
-    if (a.inside || a.state === PState.Down) return;
-    this.g.reactions.knockDown(a, fx, fz, power * dealtBy(this), 'threat');
-    this.g.consequences.record('tree', 'person', 'knockdown', a.x, a.z, a, 'threat');
-    this.hurt++;
-    this.stats.knocked++;
-  }
-
-  /** Hurt and fling the player (sized: a giant hero shrugs off more). */
-  private hurtPlayer(dmg: number, fromX: number, fromZ: number, fromY: number, fling: number): void {
-    const g = this.g, P = g.player;
-    const rel = Math.min(1, Math.pow(this.height / Math.max(1, P.height), 0.8));
-    const d = g.crime.health.damage(dmg * Math.max(0.15, rel) * dealtBy(this), 'monster', fromX, fromZ, fromY);
-    this.stats.playerHits++;
-    if (d <= 0 && !g.crime.health.invulnerable) return;
-    const dx = P.pos.x - fromX, dz = P.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, f = fling * rel;
-    if (f > 2 && !P.flying) {
-      P.vel.x += (dx / l) * f; P.vel.z += (dz / l) * f; P.vel.y = Math.max(P.vel.y, f * 0.45);
-      P.grounded = false;
-      if (rel > 0.5) P.downT = Math.max(P.downT, 1.2);
-    }
-    g.camRig.addShake(0.35);
   }
 
   /** People keep away, drivers turn round, a far stimulus. */
