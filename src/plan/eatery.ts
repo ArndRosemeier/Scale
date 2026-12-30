@@ -8,6 +8,7 @@ import { Rng, deriveSeed, hashToFloat, hash32 } from '../core/rng';
 import type { District } from './types';
 import type { BuildingDesc } from './building';
 import { ROOTS } from './names';
+import { hourOfDay } from '../core/clock';
 
 export const enum Eatery { None = 0, Cafe = 1, Restaurant = 2, Bistro = 3, Bakery = 4, Pizzeria = 5, IceCream = 6, Bar = 7 }
 export const EATERY_KINDS = 8;
@@ -138,7 +139,7 @@ export function tableVisit(seed: number, key: number, kind: Eatery, district: Di
     const from = ws + hashToFloat(hk) * (win - len) * 0.9;
     const to = from + len * (0.75 + 0.5 * hashToFloat(hash32(hk + 1)));
     if (hoursAbs < from || hoursAbs >= to) continue;
-    const dem = eateryDemand(kind, ((from % 24) + 24) % 24, district);
+    const dem = eateryDemand(kind, hourOfDay(from), district);
     if (hashToFloat(hash32(hk + 2)) >= dem) continue;
     const g = hashToFloat(hash32(hk + 3));
     return { n: m, from, to, guests: g < 0.25 ? 1 : g < 0.7 ? 2 : g < 0.85 ? 3 : 4 };

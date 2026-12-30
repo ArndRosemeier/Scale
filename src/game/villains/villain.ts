@@ -8,6 +8,7 @@
  */
 import { Rng, deriveSeed } from '../../core/rng';
 import type { VillainPower } from '../powers/Caster';
+import { gameDay } from '../../core/clock';
 
 export type Theme = 'storm' | 'frost' | 'fire' | 'metal' | 'bone' | 'beast' | 'mind' | 'shadow';
 export type Motive = 'money' | 'revenge' | 'creed' | 'rule' | 'fame';
@@ -300,7 +301,7 @@ export function freshState(now = 0): VillainsState {
 export function step(S: VillainsState, seed: number, now: number, gain: number): boolean {
   S.pressure += Math.max(0, gain);
   const alive = S.villains.length;
-  if (alive >= room(Math.floor(now / 24))) { S.pressure = Math.min(S.pressure, mark(seed, S.n, alive)); return false; }
+  if (alive >= room(gameDay(now))) { S.pressure = Math.min(S.pressure, mark(seed, S.n, alive)); return false; }
   if (S.lastRise >= 0 && now - S.lastRise < RISE.gap) return false;
   return S.pressure >= mark(seed, S.n, alive);
 }

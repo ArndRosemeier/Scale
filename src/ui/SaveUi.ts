@@ -7,18 +7,19 @@
 import './saves.css';
 import type { Game } from '../game/Game';
 import { saveStore } from '../game/save/SaveStore';
-import { agoLabel, gameTimeLabel, playTimeLabel, type SaveMeta } from '../game/save/model';
+import { agoLabel, playTimeLabel, type SaveMeta } from '../game/save/model';
 import { manualId, type SaveStatus } from '../game/save/SaveSystem';
 import { cityClass } from '../world/settings';
 import { MODE_INFO } from '../game/mode';
 import { hasSaveDialog, loadFromFile, writeSaveFile, writeStored } from './saveFiles';
 import { esc } from './esc';
+import { dayClock } from '../core/clock';
 
 const thumbHtml = (m: SaveMeta) => (m.thumb ? `<img src="${esc(m.thumb)}" alt="">` : '<div class="sv-noimg"></div>');
 
 /** "Lindenford · Normal · Day 3, 18:45" (HTML) */
 export function saveLine(m: SaveMeta): string {
-  return `<span title="${esc(cityClass(m.size))}, seed ${m.seed}">${esc(m.city)}</span> · ${MODE_INFO[m.mode]?.name ?? m.mode} · ${gameTimeLabel(m.day, m.hour)}`;
+  return `<span title="${esc(cityClass(m.size))}, seed ${m.seed}">${esc(m.city)}</span> · ${MODE_INFO[m.mode]?.name ?? m.mode} · ${dayClock(m.day, m.hour)}`;
 }
 
 /**
@@ -116,7 +117,7 @@ export class MainMenuSaves {
       }
       this.el.innerHTML = `<button type="button" class="sv-continue">${thumbHtml(latest)}<span class="sv-txt"><span class="sv-big">Continue</span>
         <span class="sv-line">${esc(latest.city)} (${cityClass(latest.size).toLowerCase()}) · ${MODE_INFO[latest.mode]?.name ?? latest.mode}</span>
-        <span class="sv-line">${gameTimeLabel(latest.day, latest.hour)} · played ${playTimeLabel(latest.playTime)}</span>
+        <span class="sv-line">${dayClock(latest.day, latest.hour)} · played ${playTimeLabel(latest.playTime)}</span>
         <span class="sv-line">${latest.kind === 'auto' ? 'Autosave' : esc(latest.name)} · ${agoLabel(latest.created)}</span></span></button>
         <div class="sv-btns"><button type="button" class="sv-loadbtn">Load game… (${all.length})</button><button type="button" class="sv-filebtn" title="Load a game saved to a file (.scale)">Load from file…</button></div>
         <div class="sv-fmsg"></div><div class="sv-or">or a new city</div>`;
@@ -231,8 +232,8 @@ export class PauseSaves {
   }
 
   private defaultName(): string {
-    const s = this.game.sky, h = Math.floor(s.hour), m = Math.floor((s.hour - h) * 60);
-    return `Day ${s.day + 1} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    const s = this.game.sky;
+    return dayClock(s.day, s.hour, ' ');
   }
 
   /** Save; a save of that name already there asks first (inline). */

@@ -8,6 +8,7 @@
  * one is sanitised; anything without a city is refused. No DOM here (round trip in selftest.ts).
  */
 import { parseSave, serializeSave, type SaveData, type SaveMeta } from './model';
+import { dayClock } from '../../core/clock';
 
 export const SAVE_FILE_EXT = '.scale';
 const MARK = 'save';
@@ -63,8 +64,7 @@ export function importedId(d: SaveData): string {
 
 /** "Scale - Lindenford - My save - Day 3 18-45.scale" (characters a file system refuses dropped). */
 export function saveFileName(city: string, name: string, day: number, hour: number): string {
-  const h = Math.floor(hour), m = Math.floor((hour - h) * 60);
-  const time = `Day ${day + 1} ${String(h).padStart(2, '0')}-${String(m).padStart(2, '0')}`;
+  const time = dayClock(day, hour, ' ', '-');
   // A default name ("Day 3 18:45", "Autosave") says nothing the time does not.
   const own = /^(day \d|autosave$|saved game$)/i.test(name.trim()) ? '' : name.trim();
   const base = ['Scale', city, own, time].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);

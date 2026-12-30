@@ -35,6 +35,7 @@ const _sm = new THREE.Matrix4();
 import type { LocalGround } from './ground';
 import { malLed, MAL_KEEP_R, ROGUE_RED, type Malfunction, type MalfunctionCtl } from './malfunction';
 import { polylineLength } from '../core/geom2';
+import { hourOfDay } from '../core/clock';
 
 export const enum RState { Drive = 0, Wait = 1, Deliver = 2, Down = 3, Broken = 4 }
 export const enum RKind { Delivery = 0, Cleaner = 1 }
@@ -143,7 +144,7 @@ export class Robots {
       const refs = this.ctx.world.buildingsIn(px - SCAN_R, pz - SCAN_R, px + SCAN_R, pz + SCAN_R);
       this.hubs = refs.filter((r) => r.alive && (r.desc.shopfront || r.desc.use === 'retail'));
       this.homes = refs.filter((r) => r.alive && (r.desc.units > 0 || r.desc.use === 'office'));
-      const h = ((hours % 24) + 24) % 24;
+      const h = hourOfDay(hours);
       const hourF = h >= 7 && h < 22 ? 1 : h >= 22 || h < 1 ? 0.45 : h < 5 ? 0.12 : 0.4;
       this.target = Math.min(MAX_ROBOTS, Math.round(this.hubs.length * 0.3 * hourF));
       // Sweepers: the night shift and the early morning before the crowds.
