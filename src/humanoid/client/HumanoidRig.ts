@@ -7,7 +7,6 @@
 import { frameWork } from '../../core/frameWork';
 import * as THREE from 'three';
 import type { AnimState, Vec3 } from '../../shared/types';
-import { EntFlag } from '../../shared/types';
 import type { EquipmentVisuals } from '../../items/types';
 import { Character } from './Character';
 import { Animator, type GroundFn } from './anim/Animator';
@@ -20,7 +19,6 @@ export interface RigSnap {
   vel: Vec3;
   yaw: number;
   anim: AnimState;
-  flags: number;
   equipment?: EquipmentVisuals;
   scale?: number;
 }
@@ -30,7 +28,7 @@ export interface RigOptions {
   priority?: number;
   castShadow?: boolean;
   ground?: GroundFn | null;
-  /** Weapons always in hand (players, previews). */
+  /** Held items always shape the arms (the hero statue), not only for a while after an action. */
   alwaysDrawn?: boolean;
   /** Fixed detail level (previews, statues); otherwise chosen from camera distance. */
   fixedLod?: number;
@@ -68,7 +66,8 @@ export class HumanoidRig {
   private skyVis = 1;
   private accum = 0;
   private frame = 0;
-  private lastCombat = -100;
+  /** Animation time of the last action: a held phone or cup counts for the arms only this long after one. */
+  private lastAction = -100;
   private disposed = false;
   private key: string;
   height = 1.8;
@@ -217,11 +216,11 @@ export class HumanoidRig {
     const step = this.accum;
     this.accum = 0;
     const eq = this.equipment!;
-    const combat = (s.flags & EntFlag.InCombat) !== 0 || (s.flags & EntFlag.Hostile) !== 0;
-    if (s.anim.action) this.lastCombat = time;
-    eq.setDrawn(!!this.opts.alwaysDrawn || combat || time - this.lastCombat < 6);
+    if (s.anim.action) this.lastAction = time;
+    // Up to 6 s after an action the arms take a held item into account; otherwise only a raised one (a lantern).
+    const busy = !!this.opts.alwaysDrawn || time - this.lastAction < 6;
     an.update(
-      { anim: s.anim, vel: s.vel, yaw: s.yaw, time, main: eq.drawn ? eq.main : (eq.main === 'torch' ? 'torch' : 'none'), off: eq.drawn ? eq.off : (eq.off === 'torch' ? 'torch' : 'none'), combat, sneaking: (s.flags & EntFlag.Sneaking) !== 0 },
+      { anim: s.anim, vel: s.vel, yaw: s.yaw, time, main: busy || eq.main === 'torch' ? eq.main : 'none', off: busy || eq.off === 'torch' ? eq.off : 'none' },
       step,
       lod,
       lod === 0 ? this.opts.ground ?? null : null,

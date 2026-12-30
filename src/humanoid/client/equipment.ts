@@ -6,16 +6,15 @@
  *  - Rigid parts (caps, masks, costume heads, a sandwich board, the raised dead's bones) are
  *    built by the items module in socket space and parented to the character's sockets
  *    (BodyFit from the body's measurements).
- *  - Held items (main/off hand) come from `buildItemObject`, gripped at the fist; one-handed
- *    weapons can be sheathed at the hip and two-handers / bows slung on the back while out of
- *    combat.
+ *  - Held items (main/off hand) come from `buildItemObject`, gripped at the fist (right hand for
+ *    the main hand, left for the off hand).
  *
  * Rebuilt only when the equipment set changes (keyed by def ids + visuals).
  */
 import * as THREE from 'three';
 import type { EquipmentVisuals, EquipSlot, ItemVisual } from '../../items/types';
 import type { BodyRegion, RigidPart, WearableSpec, BodyFit } from '../../items/wearable';
-import { resolveWearable, buildItemObject, animateItem, setItemSkyVis, disposeItemObject, itemDef } from './wardrobe';
+import { resolveWearable, buildItemObject, animateItem, setItemSkyVis, disposeItemObject } from './wardrobe';
 import type { Character } from './Character';
 import type { GripClass } from './anim/actions';
 import { dressPlan } from '../actors/outfit';
@@ -23,27 +22,12 @@ import { dressPlan } from '../actors/outfit';
 /** Regions whose loss means the whole body is replaced (the raised dead's bones). */
 const WHOLE_BODY: BodyRegion[] = ['chest', 'belly', 'pelvis', 'thigh.L', 'thigh.R'];
 
-/** Classify a held item for animation and carry poses. */
-export function gripClassOf(defId: string | undefined, shape: string | undefined): GripClass {
-  if (!defId && !shape) return 'none';
-  const def = defId ? itemDef(defId) : undefined;
-  const s = shape ?? def?.visual.shape ?? '';
-  if (/^shield/.test(s)) return 'shield';
-  if (/torch|lantern/.test(s) || def?.category === 'light') return 'torch';
-  if (/^bow/.test(s)) return 'bow';
-  if (/crossbow/.test(s)) return 'crossbow';
-  if (/^staff/.test(s)) return 'staff';
-  if (/wand/.test(s)) return 'wand';
-  if (/^(spear|glaive|halberd|javelin)/.test(s)) return def?.twoHanded === false ? 'blade' : 'polearm';
-  if (/^throw|sling/.test(s)) return 'thrown';
-  if (def?.twoHanded || /great|maul|\.war$/.test(s)) return 'twohand';
-  if (/^dagger|knife/.test(s)) return 'dagger';
-  if (/^axe/.test(s)) return 'axe';
-  if (/^(mace|hammer|flail|club)/.test(s)) return 'blunt';
-  if (/^sword/.test(s)) return 'blade';
-  if (def?.tool || /pick|shovel|sickle|rod|tool/.test(s)) return 'tool';
-  if (def?.category === 'weapon') return 'blade';
-  return 'item';
+/**
+ * How a held item is carried, for the animator: up on a raised arm (a lantern, an umbrella, a protest
+ * placard) or simply in the hand.
+ */
+export function gripClassOf(defId: string): GripClass {
+  return defId === 'lantern' || defId === 'umbrella' || defId.startsWith('placard_') ? 'torch' : 'item';
 }
 
 export class EquipmentRig {
@@ -51,12 +35,10 @@ export class EquipmentRig {
   private gen = 0;
   private key = '#unset';
   private rigids: THREE.Object3D[] = [];
-  private held: { slot: 'mainhand' | 'offhand'; obj: THREE.Object3D; grip: GripClass; stowSocket: string | null }[] = [];
+  private held: { slot: 'mainhand' | 'offhand'; obj: THREE.Object3D; grip: GripClass }[] = [];
   private skyVis = 1;
   main: GripClass = 'none';
   off: GripClass = 'none';
-  /** Held items currently drawn (vs. stowed). */
-  drawn = true;
 
   constructor(private ch: Character) {}
 
@@ -134,7 +116,7 @@ export class EquipmentRig {
   }
 
   private addHeld(slot: 'mainhand' | 'offhand', defId: string, visual: ItemVisual) {
-    const grip = gripClassOf(defId, visual.shape);
+    const grip = gripClassOf(defId);
     let obj: THREE.Object3D;
     try {
       obj = buildItemObject(defId, visual);
@@ -144,65 +126,12 @@ export class EquipmentRig {
     }
     obj.traverse((o) => { o.castShadow = true; });
     setItemSkyVis(obj, this.skyVis);
-    // Bows are held in the left hand even when equipped as main hand.
-    const hand = grip === 'bow' || grip === 'shield' || slot === 'offhand' ? 'L' : 'R';
-    const stow = grip === 'twohand' || grip === 'polearm' || grip === 'bow' || grip === 'crossbow' ? 'back' : grip === 'blade' || grip === 'axe' || grip === 'blunt' || grip === 'dagger' ? (hand === 'R' ? 'hip.L' : 'hip.R') : grip === 'shield' ? 'back' : null;
     const holder = new THREE.Group();
     holder.add(obj);
-    holder.userData.hand = hand;
-    this.held.push({ slot, obj: holder, grip, stowSocket: stow });
+    this.held.push({ slot, obj: holder, grip });
     if (slot === 'mainhand') this.main = grip;
     else this.off = grip;
-    if (grip === 'bow' && slot === 'mainhand') this.off = this.off === 'none' ? 'bow' : this.off;
-    this.place(this.held[this.held.length - 1], this.drawn);
-  }
-
-  private place(h: { obj: THREE.Object3D; grip: GripClass; stowSocket: string | null }, drawn: boolean) {
-    const hand = h.obj.userData.hand as 'L' | 'R';
-    const atHand = drawn || !h.stowSocket;
-    const sock = this.ch.sockets.get(atHand ? `grip.${hand}` : h.stowSocket === 'back' ? 'back' : h.stowSocket!);
-    if (!sock) return;
-    sock.add(h.obj);
-    h.obj.position.set(0, 0, 0);
-    h.obj.rotation.set(0, 0, 0);
-    h.obj.scale.setScalar(1);
-    if (atHand) {
-      if (h.grip === 'shield') {
-        // Shield strapped to the forearm: face (+Z) out of the back of the hand, top (+Y)
-        // toward the elbow, centred on the forearm.
-        const body = this.ch.body;
-        const hb = body.sockets[`hand.${hand}`].basis, gb = body.sockets[`grip.${hand}`].basis;
-        const d = new THREE.Vector3(hb[6], hb[7], hb[8]);
-        const gx = new THREE.Vector3(gb[0], gb[1], gb[2]), gy = new THREE.Vector3(gb[3], gb[4], gb[5]), gz = new THREE.Vector3(gb[6], gb[7], gb[8]);
-        const dl = new THREE.Vector3(d.dot(gx), d.dot(gy), d.dot(gz)).normalize();
-        const up = new THREE.Vector3(0, 0, -1);
-        up.addScaledVector(dl, -up.dot(dl)).normalize();
-        const xo = new THREE.Vector3().crossVectors(up, dl);
-        h.obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xo, up, dl));
-        h.obj.position.copy(up).multiplyScalar(0.13).addScaledVector(dl, body.fit.forearmRadius * 0.6);
-      } else if (h.grip === 'bow') {
-        h.obj.rotation.set(0, 0, 0);
-      } else if (h.grip === 'torch') {
-        h.obj.rotation.set(0, 0, 0);
-      }
-    } else if (h.stowSocket === 'back') {
-      // Diagonal across the back (body-aligned socket: +Z forward, so push to −Z behind).
-      h.obj.position.set(0, -0.05, -0.06);
-      h.obj.rotation.set(0, 0, h.grip === 'shield' ? 0 : 2.5);
-      if (h.grip === 'shield') h.obj.rotation.set(0, Math.PI, 0), h.obj.position.set(0, 0, -0.08);
-      if (h.grip === 'bow') h.obj.rotation.set(0, Math.PI / 2, 2.6);
-    } else {
-      // Sheathed at the hip, hilt up and forward.
-      h.obj.position.set(h.stowSocket === 'hip.L' ? 0.1 : -0.1, -0.02, 0.02);
-      h.obj.rotation.set(0.35, 0, Math.PI - 0.25 * (h.stowSocket === 'hip.L' ? 1 : -1));
-    }
-  }
-
-  /** Draw or stow weapons. */
-  setDrawn(d: boolean) {
-    if (d === this.drawn) return;
-    this.drawn = d;
-    for (const h of this.held) this.place(h, d);
+    this.ch.sockets.get(slot === 'offhand' ? 'grip.L' : 'grip.R')?.add(holder);
   }
 
   update(time: number) {

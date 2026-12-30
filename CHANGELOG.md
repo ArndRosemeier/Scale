@@ -2,9 +2,13 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.354 — 2026-12-30
+
+
+
 ## 0.353 — 2026-12-30
 
-- **Smoother frames around the metro.** Station life (the commuters on the platforms and in the trains) no longer goes through every train car and every underground room of the city each frame, and the train timetable is worked out once instead of for every train every frame. In a test city this cut the metro's share of each frame by about a third to two thirds; trains and commuters behave exactly the same.
+- **Leftovers from an old role-playing template removed.** The code for people's animation still knew swords, bows, shields, staffs, sheathing weapons at the hip, fantasy races (elves, orcs, dwarves and more) and a whole loot and inventory model the game never used. About 800 lines are gone. Everyone in the city looks, moves and holds things exactly as before (checked pose by pose).
 
 ## 0.352 — 2026-12-30
 

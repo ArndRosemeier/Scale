@@ -163,7 +163,7 @@ export class HeroStatue {
     if (!r || this.posed > 0.6 || !r.dressed) return;
     this.posed += Math.max(dt, 0.05);
     const yaw = 0;
-    r.update({ pos: [0, 0, 0], vel: [0, 0, 0], yaw, anim: { move: 'idle', action: { id: 'hero_pose', t0: -30, dur: 60 }, mood: 'happy' }, flags: 0 }, 0.1, 30 + this.posed, this.g.renderer.camera.position);
+    r.update({ pos: [0, 0, 0], vel: [0, 0, 0], yaw, anim: { move: 'idle', action: { id: 'hero_pose', t0: -30, dur: 60 }, mood: 'happy' } }, 0.1, 30 + this.posed, this.g.renderer.camera.position);
     this.layRig();
     if (!this.bronzed) {
       bronze(r.object);
