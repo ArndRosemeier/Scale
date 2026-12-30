@@ -14,7 +14,7 @@
  * and its skinned shadow-depth variant compile behind the loading screen.
  */
 import * as THREE from 'three';
-import { skinIndexAttribute } from '../../../render/skinIndex';
+import { skinGeometry, skinnedBody, warmBody, type SkinnedSlot } from './skinnedBody';
 import { WEBGPU, gpuKit } from '../../../render/gpuMode';
 import { CreatureRig, type RigDef } from './CreatureRig';
 import { boneLayout, buildCreatureSkin, type BoneLayout } from './skin';
@@ -104,7 +104,7 @@ export function createCreatureMaterial(): THREE.MeshStandardMaterial {
   return m;
 }
 
-interface Slot { mesh: THREE.SkinnedMesh; skeleton: THREE.Skeleton }
+type Slot = SkinnedSlot;
 interface Kind { def: RigDef; L: BoneLayout; geo: THREE.BufferGeometry; bindInv: THREE.Matrix4[]; slots: Slot[]; used: number }
 
 const _f = new THREE.Matrix4();
@@ -137,38 +137,15 @@ export class CreatureMesh {
     const bind = new Float32Array(L.count * 16);
     rig.boneFrames(bind, L);
     const sk = buildCreatureSkin(def, L, { frames: bind, spine: rig.spine, neck: rig.neck, tail: rig.tail, legs: rig.legs });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(sk.position, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(sk.normal, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(sk.uv, 2));
-    geo.setAttribute('color', new THREE.BufferAttribute(sk.color, 3));
-    geo.setAttribute('glow', new THREE.BufferAttribute(sk.glow, 4));
-    geo.setAttribute('skinIndex', skinIndexAttribute(sk.skinIndex));
-    geo.setAttribute('skinWeight', new THREE.BufferAttribute(sk.skinWeight, 4));
-    geo.setIndex(new THREE.BufferAttribute(sk.index, 1));
-    geo.computeBoundingSphere();
+    const geo = skinGeometry(sk);
     const bindInv: THREE.Matrix4[] = [];
     for (let b = 0; b < L.count; b++) bindInv.push(b === 0 ? new THREE.Matrix4() : new THREE.Matrix4().fromArray(bind, b * 16).invert());
     K = { def, L, geo, bindInv, slots: [], used: 0 };
     for (let i = 0; i < count; i++) {
-      const bones: THREE.Bone[] = [];
-      for (let b = 0; b < L.count; b++) bones.push(new THREE.Bone());
-      const skeleton = new THREE.Skeleton(bones);
-      skeleton.computeBoneTexture();
-      // Bone matrices are written directly (draw); the renderer's per-frame update only uploads.
-      skeleton.update = () => { if (skeleton.boneTexture) skeleton.boneTexture.needsUpdate = true; };
-      const mesh = new THREE.SkinnedMesh(geo, this.material);
-      mesh.bind(skeleton, new THREE.Matrix4());
-      mesh.name = `${name}:${i}`;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.visible = false;
-      mesh.matrixAutoUpdate = false;
       // Culled against a sphere round the posed body (set in draw); never ray-cast vertex by vertex.
-      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
-      mesh.raycast = () => {};
-      this.group.add(mesh);
-      K.slots.push({ mesh, skeleton });
+      const slot = skinnedBody(geo, this.material, L.count, `${name}:${i}`);
+      this.group.add(slot.mesh);
+      K.slots.push(slot);
     }
     this.kinds.set(def, K);
     if (this.frames.length < L.count * 16) this.frames = new Float32Array(L.count * 16);
@@ -209,14 +186,7 @@ export class CreatureMesh {
   warm(x: number, y: number, z: number): void {
     const K = this.kinds.values().next().value;
     if (!K || K.used >= K.slots.length) return;
-    const slot = K.slots[K.used++];
-    const M = slot.skeleton.boneMatrices!;
-    _f.makeScale(1e-3, 1e-3, 1e-3).setPosition(x, y, z);
-    for (let b = 1; b < K.L.count; b++) _f.toArray(M, b * 16);
-    M.fill(0, 0, 16);
-    slot.mesh.visible = true;
-    slot.mesh.boundingSphere!.center.set(x, y, z);
-    slot.mesh.boundingSphere!.radius = 1;
+    warmBody(K.slots[K.used++], K.L.count, x, y, z);
   }
 
   private pose(K: Kind, slot: Slot, F: Float32Array, ridge: number, throat: number, eyes: number, wet: number, cut: Float32Array | null): void {

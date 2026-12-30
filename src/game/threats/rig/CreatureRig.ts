@@ -509,6 +509,17 @@ export function capsuleDist(x: number, y: number, z: number, c: Capsule): number
   return Math.hypot(x - c.ax - ux * t, y - c.ay - uy * t, z - c.az - uz * t) - c.r;
 }
 
+/** The capsule nearest a point (index among the first `n`, distance to its surface, negative inside), among those `ok` accepts. */
+export function nearestCapsule(caps: readonly Capsule[], x: number, y: number, z: number, n = caps.length, ok?: (i: number) => boolean): { d: number; i: number } | null {
+  let bd = Infinity, bi = -1;
+  for (let i = 0; i < n; i++) {
+    if (ok && !ok(i)) continue;
+    const d = capsuleDist(x, y, z, caps[i]);
+    if (d < bd) { bd = d; bi = i; }
+  }
+  return bi >= 0 ? { d: bd, i: bi } : null;
+}
+
 /** Ray (unit d) vs capsule: entry distance or Infinity. */
 export function rayCapsule(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, c: Capsule, maxT: number): number {
   // Sphere-march would be simpler; solve against the infinite cylinder and the two end spheres.

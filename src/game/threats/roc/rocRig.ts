@@ -15,7 +15,8 @@
  */
 import * as THREE from 'three';
 import { clamp, lerp } from '../../../core/math';
-import type { Capsule } from '../rig/CreatureRig';
+import { nearestCapsule, type Capsule } from '../rig/CreatureRig';
+import { framePoint, frameJoint, poseBone } from '../rig/frames';
 
 type V3 = [number, number, number];
 
@@ -150,13 +151,7 @@ export class RocRig {
 
   /** Bone b's frame: its parent's (or `root`) × offset × turn (Euler XYZ, rad) × scale. */
   private bone(b: number, root: THREE.Matrix4 | null, rx: number, ry: number, rz: number, sx = 1, sy = 1, sz = 1): void {
-    const d = DEF[b];
-    if (root) _m.copy(root);
-    else _m.fromArray(this.world, d.parent * 16);
-    _e.set(rx, ry, rz, 'YZX');
-    _q.setFromEuler(_e);
-    _l.compose(_p.set(d.off[0], d.off[1], d.off[2]), _q, _s.set(sx, sy, sz));
-    _m.multiply(_l).toArray(this.world, b * 16);
+    poseBone(this.world, DEF, b, root, rx, ry, rz, sx, sy, sz);
   }
 
   /** The neck in an S (raptor's posture), the head turned to what it looks at, the beak. */
@@ -225,18 +220,12 @@ export class RocRig {
 
   /** World position of a point given in bone b's bind space (bind coordinates). */
   point(b: number, bx: number, by: number, bz: number, out = { x: 0, y: 0, z: 0 }): { x: number; y: number; z: number } {
-    const B = ROC_BIND[b];
-    _m.fromArray(this.world, b * 16);
-    const v = _p.set(bx - B[0], by - B[1], bz - B[2]).applyMatrix4(_m);
-    out.x = v.x; out.y = v.y; out.z = v.z;
-    return out;
+    return framePoint(this.world, b, ROC_BIND[b], bx, by, bz, out);
   }
 
   /** Joint position of bone b (world). */
   joint(b: number, out = { x: 0, y: 0, z: 0 }): { x: number; y: number; z: number } {
-    const W = this.world, k = b * 16;
-    out.x = W[k + 12]; out.y = W[k + 13]; out.z = W[k + 14];
-    return out;
+    return frameJoint(this.world, b, out);
   }
 
   /** The beak's tip (world). */
@@ -285,23 +274,9 @@ export class RocRig {
     set(P(4, 0, 0.3, -7.8), P(4, 0, 0.3, -12.2), 1.6);
   }
 
-  /** Bind frames (translations only). */
-  static bindFrames(): Float32Array {
-    const out = new Float32Array(ROC_BONES.count * 16);
-    for (let b = 0; b < ROC_BONES.count; b++) new THREE.Matrix4().makeTranslation(ROC_BIND[b][0], ROC_BIND[b][1], ROC_BIND[b][2]).toArray(out, b * 16);
-    return out;
-  }
 
   /** Nearest capsule to a point (distance to its surface) and its index. */
   nearest(x: number, y: number, z: number): { d: number; i: number } | null {
-    let bd = Infinity, bi = -1;
-    for (let i = 0; i < this.caps.length; i++) {
-      const c = this.caps[i];
-      const ux = c.bx - c.ax, uy = c.by - c.ay, uz = c.bz - c.az, L2 = ux * ux + uy * uy + uz * uz || 1;
-      const t = clamp(((x - c.ax) * ux + (y - c.ay) * uy + (z - c.az) * uz) / L2, 0, 1);
-      const d = Math.hypot(x - c.ax - ux * t, y - c.ay - uy * t, z - c.az - uz * t) - c.r;
-      if (d < bd) { bd = d; bi = i; }
-    }
-    return bi >= 0 ? { d: bd, i: bi } : null;
+    return nearestCapsule(this.caps, x, y, z);
   }
 }
