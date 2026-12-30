@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import { clamp, lerp } from '../../../core/math';
+import { framePoint, frameJoint, poseBone } from '../../threats/rig/frames';
 
 type V3 = [number, number, number];
 
@@ -133,13 +134,7 @@ export class GargoyleRig {
 
   /** Bone b's frame: its parent's (or `root`) × offset × turn (Euler YZX, rad) × scale. */
   private bone(b: number, root: THREE.Matrix4 | null, rx: number, ry: number, rz: number, sx = 1, sy = 1, sz = 1): void {
-    const d = DEF[b];
-    if (root) _m.copy(root);
-    else _m.fromArray(this.world, d.parent * 16);
-    _e.set(rx, ry, rz, 'YZX');
-    _q.setFromEuler(_e);
-    _l.compose(_p.set(d.off[0], d.off[1], d.off[2]), _q, _s.set(sx, sy, sz));
-    _m.multiply(_l).toArray(this.world, b * 16);
+    poseBone(this.world, DEF, b, root, rx, ry, rz, sx, sy, sz);
   }
 
   private head(): void {
@@ -234,18 +229,12 @@ export class GargoyleRig {
 
   /** World position of a point given in bone b's bind space (bind coordinates). */
   point(b: number, bx: number, by: number, bz: number, out = { x: 0, y: 0, z: 0 }): { x: number; y: number; z: number } {
-    const P = GARGOYLE_BIND[b];
-    _m.fromArray(this.world, b * 16);
-    const v = _p.set(bx - P[0], by - P[1], bz - P[2]).applyMatrix4(_m);
-    out.x = v.x; out.y = v.y; out.z = v.z;
-    return out;
+    return framePoint(this.world, b, GARGOYLE_BIND[b], bx, by, bz, out);
   }
 
   /** Joint position of bone b (world). */
   joint(b: number, out = { x: 0, y: 0, z: 0 }): { x: number; y: number; z: number } {
-    const W = this.world, k = b * 16;
-    out.x = W[k + 12]; out.y = W[k + 13]; out.z = W[k + 14];
-    return out;
+    return frameJoint(this.world, b, out);
   }
 
   /** Top of the head (world): where its speech bubble hangs. */
