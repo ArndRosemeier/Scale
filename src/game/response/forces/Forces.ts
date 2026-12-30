@@ -369,7 +369,7 @@ export class Forces {
     this.withdrawn = false;
     this.fx.clearEmplacements();
     this.placed.clear();
-    this.lastZone.clear(); this.reslot.clear();
+    this.lastZone.clear(); this.reslot.clear(); this.blowT.clear();
     this.rearm.length = 0;
     this.air.clear();
     for (const b of this.boarding) b.a.alive = false;
@@ -439,6 +439,8 @@ export class Forces {
 
   /** Back to abstract: the vehicle drives on out of the simulated area, the soldiers are no longer drawn. */
   private dematerialise(u: ForceUnit, leaving: boolean): void {
+    // (Its per-unit notes go with it: unit ids only count up, so they piled up battle after battle.)
+    this.aimAt.delete(u.id); this.blockedN.delete(u.id); this.heliLook.delete(u.id); this.reslot.delete(u.id); this.lastZone.delete(u.id);
     const b = this.bodies.get(u.id);
     if (!b) return;
     if (b.car && b.car.state < VState.Wreck) b.car.alive = false;
