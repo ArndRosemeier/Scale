@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import type { Game } from '../../Game';
 import type { Stimulus } from '../../Stimuli';
 import { HumanoidRig } from '../../../humanoid/client/HumanoidRig';
-import { randomAppearance } from '../../../humanoid/appearance';
+import { personLook } from '../../../humanoid/actors/config';
 import type { EquipmentVisuals, ItemVisual } from '../../../items/types';
 import type { MoveState } from '../../../shared/types';
 import { PState, canGawk, type PedAgent } from '../../../sim/Pedestrians';
@@ -237,8 +237,7 @@ export class Florist {
       return { cyl: true, x: p.x, z: p.z, r: s.r, hx: 0, hz: 0, ux: 1, uz: 0, y0: gy - 0.2, y1: gy + s.h };
     });
     // Her rig: a woman in a flowery dress, scaled to FLORIST_H.
-    const app = randomAppearance('human', deriveSeed(g.settings.seed, 'florist-look'), { gender: 0.08, age: 0.35 });
-    this.rig = new HumanoidRig(app, { castShadow: true, priority: 4 });
+    this.rig = new HumanoidRig(personLook(deriveSeed(g.settings.seed, 'florist-look'), 0.08, 0.35), { castShadow: true, priority: 4 });
     this.group.add(this.rig.object);
     this.bird = g.birds.solo(PIGEON_LEN, 0x6c717c, 0x8c929e);
     this.group.add(this.bird.mesh);

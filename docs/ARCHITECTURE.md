@@ -151,10 +151,12 @@ installed version and keeps only the two CMU takes the idles use).
   leads, characters share a lead's loaded pack); at most two characters load at once, highest priority first.
   City people use only CC0 assets (no credit needed wherever they are seen) and a procedural skin; the hero
   the photographic one.
-* `actors/config.ts`: city people keep Scale's seeded generator (`randomAppearance`: race, age, ancestry,
-  colouring, hair and beard per citizen) and are translated into an Actors configuration (macro sliders, face
-  and body details as MakeHuman modifiers, hair and brows by style). Adults only: Actors never builds a body
-  under 18, children in the citizen tables show as young adults.
+* `actors/config.ts`: a city person's look is a `PersonLook` (seed, sex, age, optional `patch` such as a
+  living statue's paint or the ghost's pallor); `personConfig` lets the Actors generator make it
+  (`randomConfig` seeded by the citizen, CC0 catalog, procedural skin), the same person on every run. The far
+  crowd takes its skin and hair colours from the same configuration. There is no Scale-side people generator
+  any more. Adults only: Actors never builds a body under 18, children in the citizen tables show as young
+  adults.
 * `actors/outfit.ts`: the wardrobe's outfits (`EquipmentVisuals`: city clothes, faction and costume pieces)
   become Actors garments recoloured to the outfit's colours (a suit or a jacket over jeans is one garment, a coat
   stands in for the top). Rigid pieces (caps, helmets, masks, costume heads, the raised dead's bones) and held

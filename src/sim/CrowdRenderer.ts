@@ -8,14 +8,20 @@ import type { CrowdTemplate } from './CrowdBaker';
 import { PState, type PedAgent } from './Pedestrians';
 import { cityOutfit, heldItem } from '../humanoid/client/wardrobe';
 import { HumanoidRig } from '../humanoid/client/HumanoidRig';
-import { randomAppearance } from '../humanoid/appearance';
+import { skinToneColor } from '@actors/generator';
+import { personConfig, personLook, type PersonLook } from '../humanoid/actors/config';
+import { actors } from '../humanoid/actors/service';
 import type { EquipmentVisuals } from '../items/types';
-import type { HumanoidAppearance } from '../humanoid/types';
 import { Role, type Citizen } from './Population';
 import { GROOVE_PERIOD } from '../humanoid/client/anim/actions';
 import { statusOf } from '../shared/status';
 import { WEBGPU, gpuKit } from '../render/gpuMode';
 import { shaderCap } from '../render/shaderCap';
+
+/** Hair left at its pack colour, as the far crowd paints it (Actors' own beard colour for such hair). */
+const NATURAL_HAIR = '#3b2a1e';
+/** A colour's linear rgb (`THREE.Color` holds linear values). */
+const linear = (c: THREE.Color): number[] => [c.r, c.g, c.b];
 
 const _fq = new THREE.Quaternion(), _fe = new THREE.Euler(), _fv = new THREE.Vector3();
 
@@ -46,6 +52,8 @@ const GROUND_CACHE_T = 0.25;
 interface Near { a: PedAgent; d: number }
 
 interface Look {
+  /** Who it is (the rig's look, made by the Actors generator). */
+  person: PersonLook;
   template: number;
   colors: number[]; // 6 × rgb linear
   eq: EquipmentVisuals;
@@ -145,7 +153,7 @@ export class CrowdRenderer {
   /** Seated people chatting (sim/Terraces). */
   talking: ((a: PedAgent, time: number) => boolean) | null = null;
   /** Adjust a person's looks before they are built (game/street: body paint on living statues and mimes). */
-  appearance: ((a: PedAgent, app: HumanoidAppearance) => void) | null = null;
+  appearance: ((a: PedAgent, look: PersonLook) => void) | null = null;
   /** Work clothes for someone (the priest, a clerk: sim/LandmarkCrowds), or null for their own. */
   outfit: ((a: PedAgent) => EquipmentVisuals | null) | null = null;
   stats = { crowd: 0, rigs: 0 };
@@ -240,9 +248,9 @@ export class CrowdRenderer {
     // (Nothing in the hand at work.)
     const held = work ? undefined : heldItem(c.seed);
     if (held && !eq.mainhand) eq.mainhand = held;
-    const app = randomAppearance('human', c.seed, { gender: c.gender, age: c.age });
-    this.appearance?.(a, app);
-    l = this.makeLook(c, eq, app);
+    const person = personLook(c.seed, c.gender, c.age);
+    this.appearance?.(a, person);
+    l = this.makeLook(c, eq, person);
     this.looks.set(c.id, l);
     if (this.looks.size > 20000) this.looks.clear();
     return l;
@@ -252,14 +260,14 @@ export class CrowdRenderer {
   private lookOfFigure(c: Citizen): Look {
     let l = this.figureLooks.get(c.seed);
     if (l) return l;
-    l = this.makeLook(c, cityOutfit(c.seed, c.gender, c.age, 0.08, 0.3), randomAppearance('human', c.seed, { gender: c.gender, age: c.age }));
+    l = this.makeLook(c, cityOutfit(c.seed, c.gender, c.age, 0.08, 0.3), personLook(c.seed, c.gender, c.age));
     this.figureLooks.set(c.seed, l);
     if (this.figureLooks.size > 6000) this.figureLooks.clear();
     return l;
   }
   private figureLooks = new Map<number, Look>();
 
-  private makeLook(c: Citizen, eq: EquipmentVisuals, app: HumanoidAppearance): Look {
+  private makeLook(c: Citizen, eq: EquipmentVisuals, person: PersonLook): Look {
     const female = c.gender < 0.5;
     const kind = eq.back?.defId === 'suitjacket' ? 'suit' : eq.back?.defId === 'coat' ? 'coat' : eq.chest?.defId === 'dress' ? 'dress' : eq.legs?.defId === 'skirt' ? 'skirt' : eq.back?.defId === 'jacket' ? 'jacket' : eq.legs?.defId === 'shorts' ? 'shorts' : 'casual';
     let ti = this.templates.findIndex((t) => t.female === female && t.outfit === kind);
@@ -269,14 +277,18 @@ export class CrowdRenderer {
       const cc = new THREE.Color().setRGB(...(rgb ?? fb), THREE.SRGBColorSpace);
       return [cc.r, cc.g, cc.b];
     };
-    const skin = col(app.skinTone as [number, number, number], [0.8, 0.6, 0.5]);
-    const hair = col(app.hairColor as [number, number, number], [0.2, 0.15, 0.1]);
+    // Skin and hair as the generator makes them (the crowd only exists once the Actors pack has
+    // loaded: its templates are Actors characters). Hair left at its own colour paints the scalp
+    // the colour Actors gives a beard without a hair colour.
+    const cfg = this.templates.length ? personConfig(actors.cityCatalog!, person.person) : null;
+    const skin = cfg ? linear(cfg.skinColor ? new THREE.Color(cfg.skinColor) : skinToneColor(cfg.skinTone ?? 0.3)) : [0, 0, 0];
+    const hair = linear(new THREE.Color(cfg?.hairColor ?? NATURAL_HAIR));
     const top = col(eq.chest?.visual.primary, [0.5, 0.5, 0.5]);
     const bottom = col(eq.legs?.visual.primary ?? eq.chest?.visual.primary, [0.2, 0.2, 0.25]);
     const shoes = col(eq.feet?.visual.primary, [0.1, 0.1, 0.1]);
     const outer = col(eq.back?.visual.primary ?? eq.chest?.visual.primary, [0.3, 0.3, 0.3]);
     const ageScale = c.role === Role.Child ? 0.55 + c.age * 2.2 : 1;
-    return { template: Math.max(0, ti), colors: [...skin, ...hair, ...top, ...bottom, ...shoes, ...outer], eq, scale: (0.93 + (c.seed % 100) / 100 * 0.14) * ageScale };
+    return { person, template: Math.max(0, ti), colors: [...skin, ...hair, ...top, ...bottom, ...shoes, ...outer], eq, scale: (0.93 + (c.seed % 100) / 100 * 0.14) * ageScale };
   }
 
   /** The person's full rig when one is shown (built, dressed, visible), else null. */
@@ -334,9 +346,7 @@ export class CrowdRenderer {
         if (fresh >= NEW_RIGS_PER_FRAME && near[k].d > -500) continue;
         fresh++;
         const look = this.lookOf(a);
-        const app = randomAppearance('human', a.cit.seed, { gender: a.cit.gender, age: a.cit.age });
-        this.appearance?.(a, app);
-        const rig = new HumanoidRig(app, { castShadow: true, ground: this.rigGround ? this.cachedGround : null, priority: 5 });
+        const rig = new HumanoidRig(look.person, { castShadow: true, ground: this.rigGround ? this.cachedGround : null, priority: 5 });
         rig.setEquipment(look.eq);
         this.scene.add(rig.object);
         r = { rig, used: this.rigTime, agent: a, ready: 0 };

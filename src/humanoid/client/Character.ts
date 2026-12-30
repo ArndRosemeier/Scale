@@ -9,12 +9,12 @@
  * simple; the Actors skeleton follows it every frame (`sync`).
  */
 import * as THREE from 'three';
-import type { Character as ActorCharacter, CharacterPatch } from '@actors/generator';
+import type { Character as ActorCharacter, CharacterCatalog, CharacterPatch } from '@actors/generator';
 import { EXPRESSIONS } from '@actors/human';
 import { actors } from '../actors/service';
 import { RigBridge, SCALE_BONES, actorBind, proxyRest, rigKind, type RigKind } from '../actors/rig';
 import { measureBody, type BodyData } from '../actors/body';
-import { GAME_PATCH, appearancePatch, isActorLook, isMetaLook, lookTraits, type Look, type LookTraits } from '../actors/config';
+import { GAME_PATCH, isActorLook, isMetaLook, lookTraits, personConfig, type Look, type LookTraits } from '../actors/config';
 import { MetaActor } from '../metahuman/hero';
 import { dressPlan, type DressPlan } from '../actors/outfit';
 import type { EquipmentVisuals } from '../../items/types';
@@ -155,10 +155,11 @@ function viewSpaceLayer(m: THREE.Material, occupies: string[] | undefined): void
 }
 
 /**
- * The Actors settings for a look and an outfit. A look from the generator (the hero) keeps its
- * own clothes unless the outfit brings clothes of its own (a costume); city people wear the outfit.
+ * The Actors settings for a look and an outfit. A look with clothes of its own (an `ActorLook`, a
+ * city person whose look fixes an outfit) keeps them unless the outfit brings clothes of its own (a
+ * costume); city people wear the outfit. `catalog`: the character's (city people: `cc0Catalog`).
  */
-export function lookPatch(look: Look, plan: DressPlan, hair: Set<string> | null, extra: { hideHair?: boolean; hideBeard?: boolean } = {}): CharacterPatch {
+export function lookPatch(look: Look, plan: DressPlan, catalog: CharacterCatalog, extra: { hideHair?: boolean; hideBeard?: boolean } = {}): CharacterPatch {
   if (isMetaLook(look)) {
     // A MetaHuman hero (MetaActor.set): its own outfit unless a costume brings one; hair and beard by groom.
     const m = look.meta;
@@ -172,8 +173,8 @@ export function lookPatch(look: Look, plan: DressPlan, hair: Set<string> | null,
     };
   }
   const own = isActorLook(look);
-  const base: CharacterPatch = own ? { ...look.actor } : appearancePatch(look, hair);
-  const keep = own && !plan.soft;
+  const base: CharacterPatch = own ? { ...look.actor } : personConfig(catalog, look.person);
+  const keep = (own || !!look.person.patch?.outfit) && !plan.soft;
   const p: CharacterPatch = {
     ...base, ...GAME_PATCH,
     outfit: keep ? base.outfit ?? [] : plan.garments,
@@ -222,9 +223,8 @@ export class Character {
     const traits = lookTraits(look);
     const avail = new Set(catalog.garments.map((g) => g.id));
     const plan = dressPlan(eq, traits.gender < 0.5, avail);
-    const hair = new Set(catalog.hair.filter((h) => !h.credit).map((h) => h.id));
-    const patch = lookPatch(look, plan, hair);
     const hero = isActorLook(look);
+    const patch = lookPatch(look, plan, hero ? catalog : actors.cityCatalog!);
     const actor = await actors.character(patch, opts.priority ?? 0, hero ? { renderer: opts.renderer, catalog: (c) => c } : {});
     return new Character(actor, look, opts);
   }
@@ -310,11 +310,7 @@ export class Character {
     const meshes = actor.actor.meshes;
     const bodyMesh = meshes.get('body') ?? meshes.get('body-low');
     if (!bodyMesh) throw new Error('actors: character has no body mesh');
-    const app = isActorLook(look) || isMetaLook(look) ? null : look;
-    this.body = measureBody(bodyMesh, meshes.get('eyes'), heads, tails, ground, {
-      earPoint: app ? Math.max(0, app.face.earPoint) : 0,
-      hasHorns: actor.config.horns !== 'none' && actor.config.hornSize > 0.05,
-    });
+    this.body = measureBody(bodyMesh, meshes.get('eyes'), heads, tails, ground);
     const headI = this.boneIndex.get('head')!;
     const e = this.body.eyes;
     for (let k = 0; k < 2; k++) {
@@ -457,9 +453,7 @@ export class Character {
    * a helmet or hood over the hair.
    */
   async dress(plan: DressPlan, hideHair = false, hideBeard = false): Promise<void> {
-    const catalog = this.actor.catalog;
-    const hair = new Set(catalog.hair.map((h) => h.id));
-    const p = lookPatch(this.look, plan, hair, { hideHair, hideBeard });
+    const p = lookPatch(this.look, plan, this.actor.catalog, { hideHair, hideBeard });
     // Only what changed (a new shape is only made for garments the last one left out).
     const cur = this.actor.config;
     const patch: CharacterPatch = { outfit: p.outfit, garmentColors: p.garmentColors };

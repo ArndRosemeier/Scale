@@ -5,7 +5,8 @@
  */
 import { Rng } from '../../core/rng';
 import type { EquipmentVisuals, ItemVisual } from '../../items/types';
-import type { HumanoidAppearance } from '../../humanoid/types';
+import type { CharacterPatch } from '@actors/generator';
+import { hex } from '../../humanoid/actors/outfit';
 import type { StreetKind } from './cast';
 import { BOARDS } from './lines';
 
@@ -205,19 +206,9 @@ export function musicianCostume(part: MusicianPart, seed: number, female: boolea
   return { eq, paint: null, held: part === 'singer' ? 'stagemic' : null };
 }
 
-/** Body paint over the appearance (CrowdRenderer.appearance): silver / gold statues, the mime's white face. */
-export function paintAppearance(app: HumanoidAppearance, paint: Paint): void {
-  if (!paint) return;
-  if (paint === 'mime') {
-    app.skinTone = [0.96, 0.95, 0.93];
-    app.beardStyle = 'none';
-    return;
-  }
+/** Body paint over a person's look (CrowdRenderer.appearance): silver / gold statues, the mime's white face. */
+export function paintPatch(paint: Exclude<Paint, null>): CharacterPatch {
+  if (paint === 'mime') return { skinColor: hex([0.96, 0.95, 0.93]), beard: 'none', stubble: 0 };
   const c: C3 = paint === 'gold' ? [0.8, 0.63, 0.26] : [0.67, 0.69, 0.73];
-  app.skinTone = c;
-  app.skinAccent = c;
-  app.skinPattern = 'none';
-  app.hairColor = c;
-  app.eyeColor = [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6];
-  app.beardStyle = 'none';
+  return { skinColor: hex(c), skinPattern: 'none', hairColor: hex(c), eyeColor: hex([c[0] * 0.6, c[1] * 0.6, c[2] * 0.6]), beard: 'none', stubble: 0 };
 }

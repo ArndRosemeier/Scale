@@ -51,6 +51,8 @@ class ActorService {
   private loading = 0;
   /** The game's renderer (photo skins are blended with it; set by Game). */
   renderer: unknown = null;
+  /** The catalog city people use (`cc0Catalog`), once the pack has loaded (else null). */
+  cityCatalog: CharacterCatalog | null = null;
   /** Diagnostics. */
   readonly stats = { built: 0, failed: 0, ms: 0 };
 
@@ -70,6 +72,7 @@ class ActorService {
         const first = await ActorCharacter.load({ pack: packUrl(), renderer: null, materials, worker: new HumanWorker(), clipLibraries: false, config: { skin: 'procedural', blink: false } });
         const leads = [first];
         for (let i = 1; i < n; i++) leads.push(await ActorCharacter.load({ pack: packUrl(), shareWith: first, renderer: null, worker: new HumanWorker(), config: { skin: 'procedural', blink: false } }));
+        this.cityCatalog = cc0Catalog(first.catalog);
         return leads;
       })();
       this.leadsP.catch((e) => {
@@ -92,7 +95,7 @@ class ActorService {
    */
   character(patch: CharacterPatch, priority = 0, opts: { renderer?: unknown; catalog?: (c: CharacterCatalog) => CharacterCatalog } = {}): Promise<ActorCharacter> {
     return new Promise((resolve, reject) => {
-      this.queue.push({ patch, priority, renderer: opts.renderer ?? this.renderer, catalog: opts.catalog ?? cc0Catalog, resolve, reject });
+      this.queue.push({ patch, priority, renderer: opts.renderer ?? this.renderer, catalog: opts.catalog ?? ((c) => this.cityCatalog ?? cc0Catalog(c)), resolve, reject });
       this.pump();
     });
   }

@@ -82,7 +82,7 @@ export class HumanoidRig {
 
   private makePlaceholder() {
     const t = lookTraits(this.app);
-    const h = isMetaLook(this.app) ? (this.app.meta.spec?.body?.Height ?? 172) / 100 : 1.72 * t.scale * (isActorLook(this.app) ? 0.88 + (this.app.actor.body?.height ?? 0.5) * 0.24 : 0.88 + this.app.height * 0.24);
+    const h = isMetaLook(this.app) ? (this.app.meta.spec?.body?.Height ?? 172) / 100 : 1.72 * t.scale * (0.88 + ((isActorLook(this.app) ? this.app.actor.body : this.app.person.patch?.body)?.height ?? 0.5) * 0.24);
     this.height = h;
     const r = 0.17 * t.scale * (0.85 + t.weight * 0.4);
     const geo = new THREE.CapsuleGeometry(r, Math.max(0.1, h - r * 2), 4, 10);

@@ -28,7 +28,7 @@ import { angleDiff, smoothstep } from '../../core/math';
 import { shaderCap } from '../../render/shaderCap';
 import type { Stimulus } from '../Stimuli';
 import type { ActionAnim } from '../../shared/types';
-import { ghostAppearance, ghostOutfit, ghostify, setGhostFade } from './look';
+import { ghostLook, ghostOutfit, ghostify, setGhostFade } from './look';
 import { GHOST_NAME, GHOST_TITLE, STORIES, TOURIST_LINES, ghostLine, type GhostTopic } from './lines';
 import { cemeteryStops, crossesBuilding, headingTo, nightLeft, tourHours, tourSlot, type GravePiece } from './tour';
 
@@ -649,7 +649,7 @@ export class GhostGuide {
   private ensureRig(): void {
     if (this.rig) return;
     const seed = deriveSeed(this.g.settings.seed, 'ghost-guide');
-    const rig = new HumanoidRig(ghostAppearance(seed), { castShadow: false, fixedLod: 0, priority: 4 });
+    const rig = new HumanoidRig(ghostLook(seed), { castShadow: false, fixedLod: 0, priority: 4 });
     rig.setEquipment(ghostOutfit(seed));
     // (Hidden by its object only: setVisible before it is dressed would leave the body hidden.)
     rig.object.visible = false;

@@ -94,7 +94,7 @@ function cloud(mesh: THREE.SkinnedMesh, ground: number): Cloud {
  * Measures a body. `body`: the Actors body mesh (full or base detail), `eyes`: its eye mesh,
  * `heads`/`tails`: the proxy rest joints (model space), `ground`: the actor's ground offset.
  */
-export function measureBody(body: THREE.SkinnedMesh, eyesMesh: THREE.SkinnedMesh | undefined, heads: THREE.Vector3[], tails: THREE.Vector3[], ground: number, extra: { earPoint: number; hasHorns: boolean }): BodyData {
+export function measureBody(body: THREE.SkinnedMesh, eyesMesh: THREE.SkinnedMesh | undefined, heads: THREE.Vector3[], tails: THREE.Vector3[], ground: number): BodyData {
   const B = SCALE_BONES.length;
   const bi = new Map(SCALE_BONES.map(([n], i) => [n, i]));
   const H = (n: string): V3 => { const v = heads[bi.get(n)!]; return [v.x, v.y, v.z]; };
@@ -181,7 +181,7 @@ export function measureBody(body: THREE.SkinnedMesh, eyesMesh: THREE.SkinnedMesh
   });
   const fit: BodyFit = {
     height: top, headRadius, neckRadius, shoulderWidth, chestDepth, waistRadius, upperArmRadius, forearmRadius,
-    handLength, thighRadius, shinRadius, footLength, earPoint: extra.earPoint, hasHorns: extra.hasHorns,
+    handLength, thighRadius, shinRadius, footLength,
   };
   const hipMid = mul(add(H('upperleg01.L'), H('upperleg01.R')), 0.5);
   fit.bones = {

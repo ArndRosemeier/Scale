@@ -79,6 +79,9 @@ visual changes, after a GPU look on Arnd's PC.
    clip format and `src/humanoid/client/anim/pose.ts` are deleted.
 5. **Crowds and avatars.** Actors: baked animation textures, humanoid retarget for foreign rigs. Scale: the crowd
    baker and imported avatars on Actors.
+   Done first (v0.365, Arnd's ok in the code quality sweep): passers-by are made by Actors' own generator
+   (`randomConfig`, which got random skin tones and a fixed age in Actors 0.56.7); Scale's people generator
+   (`appearance.ts`, `races.ts`, `types.ts`) and the translation into Actors sliders are gone.
 6. **More motion.** Wire up the clips Scale never used: phone and folded-arms idles, nods, leaning on a rail, carry
    walk, zombie walk (the necromancers' dead), knockback, throw, climb, slide, sword and pistol sets; pick CMU takes
    for walk and idle variety.

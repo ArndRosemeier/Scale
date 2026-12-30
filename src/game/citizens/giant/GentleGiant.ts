@@ -24,8 +24,7 @@ import { PState, isBystander, type PedAgent } from '../../../sim/Pedestrians';
 import { Role, type Citizen } from '../../../sim/Population';
 import { makeActor, attach, hold, goTo, stand, release, GIANT_OWNER, type Actor } from '../../../sim/actors/Actor';
 import { HumanoidRig } from '../../../humanoid/client/HumanoidRig';
-import { randomAppearance } from '../../../humanoid/appearance';
-import { appearancePatch, type ActorLook } from '../../../humanoid/actors/config';
+import type { PersonLook } from '../../../humanoid/actors/config';
 import type { ActionAnim, AnimState, MoveState } from '../../../shared/types';
 import { nameOf } from '../../people/identity';
 import { walkSpeed, stepEnergy, bodyMass, HUMAN_HEIGHT } from '../../GiantBody';
@@ -68,7 +67,7 @@ export class GentleGiant {
   first = '';
   female = false;
   private cit: Citizen | null = null;
-  private look: ActorLook | null = null;
+  private look: PersonLook | null = null;
   rig: HumanoidRig | null = null;
   /** 0 standing … 1 sitting on the ground … 2 lying; and where it is going. */
   seat = 0;
@@ -113,11 +112,10 @@ export class GentleGiant {
     const nm = nameOf(c);
     this.name = nm.full; this.first = nm.first;
     this.female = c.gender < 0.5;
-    const app = randomAppearance('human', c.seed, { gender: c.gender, age: c.age });
     const cloth = CLOTH[hash32(c.seed) % CLOTH.length], top = CLOTH[hash32(c.seed + 7) % CLOTH.length];
     const outfit = this.female ? ['underwear-top', 'briefs'] : ['briefs'];
     const garmentColors: Record<string, string> = { briefs: cloth, 'underwear-top': top };
-    this.look = { actor: { ...appearancePatch(app, null), outfit, garmentColors } };
+    this.look = { person: { seed: c.seed >>> 0, gender: c.gender, age: c.age, patch: { outfit, garmentColors } } };
     // Where the day finds them at the start.
     this.snap(dayOf(g.sky.hoursAbs % 24));
     g.stimuli.on((s) => this.onStimulus(s));
