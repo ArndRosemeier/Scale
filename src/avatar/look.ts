@@ -9,11 +9,10 @@
  * outfit spec becomes a random MetaHuman of that sex in that outfit.
  */
 import type { CharacterPatch } from '@actors/generator';
-import type { HumanoidAppearance } from '../humanoid/types';
 import type { EquipmentVisuals, ItemVisual } from '../items/types';
 import type { MetaLook } from '../humanoid/actors/config';
+import { hash32 } from '../core/rng';
 import { dressPlan } from '../humanoid/actors/outfit';
-import { randomAppearance } from '../humanoid/appearance';
 
 export type RGB = [number, number, number];
 
@@ -61,26 +60,26 @@ function legacyVisuals(o: LegacyOutfit): EquipmentVisuals {
 }
 
 /**
- * A city person's sex and outfit as a created look (the default hero, to edit in the creator): a
- * random MetaHuman from the person's seed, made when first built.
+ * A seed, sex (0 female … 1 male) and outfit as a created look (the default hero, to edit in the
+ * creator): a random MetaHuman from the seed, made when first built.
  */
-export function lookFromAppearance(app: HumanoidAppearance, eq: EquipmentVisuals | undefined): CharacterLook {
-  const plan = dressPlan(eq, app.gender < 0.5, null);
-  return { meta: { seed: app.seed >>> 0, gender: app.gender, outfit: plan.garments, garmentColors: plan.colors } };
+export function lookFromSeed(seed: number, gender: number, eq: EquipmentVisuals | undefined): CharacterLook {
+  const plan = dressPlan(eq, gender < 0.5, null);
+  return { meta: { seed: seed >>> 0, gender, outfit: plan.garments, garmentColors: plan.colors } };
 }
 
 /** A stored look in the current format (older records are converted; bad ones throw). */
 export function normalizeLook(l: unknown): CharacterLook {
-  const o = l as { meta?: CharacterLook['meta']; actor?: CharacterPatch; appearance?: HumanoidAppearance; outfit?: LegacyOutfit } | null;
+  const o = l as { meta?: CharacterLook['meta']; actor?: CharacterPatch; appearance?: { seed?: number; gender?: number }; outfit?: LegacyOutfit } | null;
   if (o?.meta && typeof o.meta === 'object') return { meta: { ...o.meta, outfit: o.meta.outfit ?? [], garmentColors: o.meta.garmentColors ?? {} } };
   if (o?.actor && typeof o.actor === 'object') return { meta: { actor: o.actor, outfit: [...(o.actor.outfit ?? [])], garmentColors: { ...(o.actor.garmentColors ?? {}) } } };
   if (o?.appearance && typeof o.appearance === 'object') {
-    // Fields an old record lacks come from the person its seed describes.
+    // (Of the old appearance only the seed and the sex carry over: the MetaHuman is new anyway.)
     const a = o.appearance;
-    const base = randomAppearance('human', a.seed ?? 1, { gender: a.gender });
-    const app: HumanoidAppearance = { ...base, ...a, face: { ...base.face, ...a.face }, body: { ...base.body, ...a.body }, horns: { ...base.horns, ...a.horns }, tail: { ...base.tail, ...a.tail } };
+    const seed = typeof a.seed === 'number' ? a.seed : 1;
+    const gender = typeof a.gender === 'number' ? a.gender : hash32(seed) & 1 ? 0.95 : 0.05;
     const outfit = o.outfit && typeof o.outfit === 'object' ? { ...LEGACY_DEFAULT, ...o.outfit } : null;
-    return lookFromAppearance(app, outfit ? legacyVisuals(outfit) : undefined);
+    return lookFromSeed(seed, gender, outfit ? legacyVisuals(outfit) : undefined);
   }
   throw new Error('not a character look');
 }

@@ -7,9 +7,9 @@
  *   gait cadence ∝ 1/√k (animation time runs at 1/√k), jump take-off speed ∝ k^0.3,
  *   terminal velocity ∝ √k (air drag vs weight), gravity unchanged.
  */
+import { Rng, deriveSeed } from '../core/rng';
 import * as THREE from 'three';
 import { HumanoidRig } from '../humanoid/client/HumanoidRig';
-import { randomAppearance } from '../humanoid/appearance';
 import { cityOutfit } from '../humanoid/client/wardrobe';
 import type { WorldIndex } from '../world/WorldIndex';
 import type { Input } from '../game/Input';
@@ -17,7 +17,7 @@ import type { MoveState, PowerAnim } from '../shared/types';
 import { clamp, lerp, damp } from '../core/math';
 import type { Collision, ObstacleProvider } from '../world/Collision';
 import { ImportedAvatar, type LoadedModel } from '../avatar/ImportedAvatar';
-import { lookFromAppearance, type CharacterLook } from '../avatar/look';
+import { lookFromSeed, type CharacterLook } from '../avatar/look';
 import type { MetaLook } from '../humanoid/actors/config';
 import { stepEnergy } from '../game/GiantBody';
 import { SpeedNav } from './speedNav';
@@ -149,8 +149,11 @@ export class Player {
   /** The look the next Player starts with: the created character, else a city person from the seed (in everyday clothes). */
   static startLook(seed: number): MetaLook {
     if (Player.look) return structuredClone(Player.look);
-    const app = randomAppearance('human', seed, {});
-    return lookFromAppearance(app, cityOutfit(seed, app.gender, app.age, 0.2, 0.3));
+    // A grown-up of either sex, from the seed.
+    const r = new Rng(deriveSeed(seed >>> 0, 'hero-start'));
+    const gender = r.chance(0.5) ? r.range(0.82, 1) : r.range(0, 0.18);
+    const age = r.range(0.45, 0.62);
+    return lookFromSeed(seed, gender, cityOutfit(seed, gender, age, 0.2, 0.3));
   }
 
   constructor(seed: number, private world: WorldIndex) {

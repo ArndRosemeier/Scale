@@ -8,8 +8,8 @@
  * compileAsync) before the ghost is shown.
  */
 import * as THREE from 'three';
-import { randomAppearance } from '../../humanoid/appearance';
-import type { HumanoidAppearance } from '../../humanoid/types';
+import { personLook, type PersonLook } from '../../humanoid/actors/config';
+import { hex } from '../../humanoid/actors/outfit';
 import type { EquipmentVisuals, ItemVisual } from '../../items/types';
 import { WEBGPU, gpuKit } from '../../render/gpuMode';
 
@@ -27,17 +27,13 @@ const v = (seed: number, primary: C3, secondary: C3 = primary, material = 'plain
   ({ shape: 'cloth', seed, primary, secondary, accent: secondary, material, glow: 0, glowColor: [0, 0, 0], wear: 0.3, style: '' });
 
 /** A gentleman of the 1880s: tall, lean, mutton chops, pale as a sheet. */
-export function ghostAppearance(seed: number): HumanoidAppearance {
-  const app = randomAppearance('human', seed, { gender: 1, age: 0.6 });
-  app.height = 0.78;
-  app.weight = 0.3;
-  app.beardStyle = 'mutton';
-  app.skinTone = [0.84, 0.88, 0.9];
-  app.skinAccent = [0.8, 0.84, 0.88];
-  app.skinPattern = 'none';
-  app.hairColor = [0.88, 0.9, 0.92];
-  app.eyeColor = [0.55, 0.8, 0.78];
-  return app;
+export function ghostLook(seed: number): PersonLook {
+  const look = personLook(seed, 1, 0.6);
+  look.person.patch = {
+    body: { height: 0.78, weight: 0.3 }, beard: 'mutton', skinColor: hex([0.84, 0.88, 0.9]), skinPattern: 'none',
+    hairColor: hex([0.88, 0.9, 0.92]), eyeColor: hex([0.55, 0.8, 0.78]),
+  };
+  return look;
 }
 
 /** Long coat, waistcoat-coloured shirt, narrow trousers, boots; the lantern in hand. */
