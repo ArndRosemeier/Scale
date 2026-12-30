@@ -197,7 +197,6 @@ export class CrimeSystem {
   private tackleT = 0;
   private warmT = 0;
   private devDone = false;
-  private wake: { x: number; y: number; z: number } | null = null;
   /** A public menace knocked out while wanted: held down for the officers' cuffs (s since; -1: not). */
   private heldT = -1;
   actorCount = 0;
@@ -1901,8 +1900,6 @@ export class CrimeSystem {
    * defeated — the hospital's rescue drones, or game over with the city against them (game/defeat).
    */
   private knockedOut(kind: HurtKind): void {
-    const p = this.g.player.pos;
-    this.wake = { x: p.x, y: p.y, z: p.z };
     if (kind === 'police' || this.justice.wanted > 0) {
       // A public menace stays down until the officers have them cuffed: no waking up and walking off.
       if (lockedAway(this.rep.value) && this.g.defeat) {

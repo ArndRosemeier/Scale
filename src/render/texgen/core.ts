@@ -33,39 +33,6 @@ for (let k = 0; k < 32; k++) {
   GY[k] = Math.sin(a);
 }
 
-/** Periodic gradient (Perlin-style) noise: lattice period px x py, output ~[-1, 1]. */
-export function pgrad(seed: number, x: number, y: number, px: number, py: number): number {
-  const xf = Math.floor(x), yf = Math.floor(y);
-  const fx = x - xf, fy = y - yf;
-  let x0 = xf % px; if (x0 < 0) x0 += px;
-  let y0 = yf % py; if (y0 < 0) y0 += py;
-  const x1 = x0 + 1 === px ? 0 : x0 + 1;
-  const y1 = y0 + 1 === py ? 0 : y0 + 1;
-  const h00 = hash2i(seed, x0, y0) & 31, h10 = hash2i(seed, x1, y0) & 31;
-  const h01 = hash2i(seed, x0, y1) & 31, h11 = hash2i(seed, x1, y1) & 31;
-  const n00 = GX[h00] * fx + GY[h00] * fy;
-  const n10 = GX[h10] * (fx - 1) + GY[h10] * fy;
-  const n01 = GX[h01] * fx + GY[h01] * (fy - 1);
-  const n11 = GX[h11] * (fx - 1) + GY[h11] * (fy - 1);
-  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
-  const v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-  const a = n00 + (n10 - n00) * u, b = n01 + (n11 - n01) * u;
-  return (a + (b - a) * v) * 1.45;
-}
-
-/** Periodic value noise in [0,1) (blocky-smooth; good for per-area masks). */
-export function pvalue(seed: number, x: number, y: number, px: number, py: number): number {
-  const xf = Math.floor(x), yf = Math.floor(y);
-  const fx = x - xf, fy = y - yf;
-  let x0 = xf % px; if (x0 < 0) x0 += px;
-  let y0 = yf % py; if (y0 < 0) y0 += py;
-  const x1 = x0 + 1 === px ? 0 : x0 + 1;
-  const y1 = y0 + 1 === py ? 0 : y0 + 1;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const a = rnd(seed, x0, y0), b = rnd(seed, x1, y0), c = rnd(seed, x0, y1), d = rnd(seed, x1, y1);
-  return mix(mix(a, b, u), mix(c, d, u), v);
-}
-
 /** Permutation-table gradient noise (fast path for TNoise), periodic in px, py. */
 function tgrad(P: Uint16Array, x: number, y: number, px: number, py: number): number {
   const xf = Math.floor(x), yf = Math.floor(y);

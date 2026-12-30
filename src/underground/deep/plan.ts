@@ -205,9 +205,6 @@ export function dropOutposts(rooms: RoomPlan, plans: DeepPlan[]): Colony[] {
   return gone;
 }
 
-/** The first realm (tests, tools). */
-export function planDeep(inp: PlanInput): DeepPlan | null { return planDeeps(inp)[0] ?? null; }
-
 /**
  * The battleground in a realm's Warrens' mouth, laid out procedurally. Every style keeps the same
  * frame (the Lumen's trench of bays and gaps, thorn wire, no-man's land, the Murk's berm) and varies

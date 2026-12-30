@@ -185,6 +185,3 @@ function bicycle(v: number): THREE.Object3D {
   g.scale.setScalar(0.85);
   return g;
 }
-
-/** Rough size (m) of a piece: how far it stands out and how big it is in the hand. */
-export const junkSize = (k: JunkKind): number => (k === 'bicycle' ? 1.4 : k === 'pan' ? 0.3 : k === 'lid' ? 0.22 : k === 'wrench' ? 0.18 : 0.11);

@@ -651,7 +651,6 @@ export class Targeting {
     let best: Target | null = null, bestPx = PICK_PX;
     this.each(p.pos.x, p.pos.z, range, (t) => {
       const c = this.centre(t, _v);
-      const dc = c.distanceTo(cam.position);
       if (c.distanceTo(p.pos) > (t.kind === 'prop' ? propRange : range)) return;
       if (!vecToScreen(c, cam, _s).front) return;
       const px = Math.hypot((_s.x - nx) * halfW, (_s.y - ny) * halfH);

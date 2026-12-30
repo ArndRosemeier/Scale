@@ -196,8 +196,3 @@ export function awakeningLines(t: Temperament, u: number): [string, string, stri
   const p = (l: Pool | undefined, d: Pool, k: number) => { const pool = l ?? d; return pool[Math.floor(((u * 7.31 + k * 0.37) % 1) * pool.length) % pool.length]; };
   return [p(first[t], any1, 1), p(second[t], any2, 2), p(third[t], any3, 3)];
 }
-
-/** The news: the billboard headline and what passers-by say (u in [0, 1)). */
-export function shardHeadline(hood: string, kind: ShardKind): string {
-  return kind === 'park' ? `Strange glowing stone found in a park in ${hood}` : `Glowing stone found on a square in ${hood}`;
-}

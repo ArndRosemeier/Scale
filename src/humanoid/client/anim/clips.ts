@@ -100,7 +100,7 @@ export class ClipRig {
   private retarget: RetargetOptions;
 
   constructor(
-    private ch: Character,
+    ch: Character,
     private map: BoneMap,
     private lib: ClipLibrary,
     private neutral: (THREE.Quaternion | null)[],

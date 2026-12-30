@@ -1171,7 +1171,6 @@ function buildPassenger(o: FamilyOpts): Built {
     if (base === 'suv' && v === 2) roofF = [...ramp(zA, zB), [zB + 0.3, 1], [zC - 0.3, 0.985], [zC, 0.93], [lerp(zC, zD, 0.5), 0.62], [zD, 0]];
   }
   const roofH = H;
-  const zFront0 = zF + Math.max(...noseExt.map((e) => e[1]));
   const zRear0 = zR - Math.max(...tailExt.map((e) => e[1]));
   const za = zF + fo, zb = za + wb;
   // door seams

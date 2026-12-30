@@ -851,7 +851,6 @@ function buildPalm(variant: number): TreeModel {
   const top = pts[pts.length - 1].clone();
   const tTan = top.clone().sub(pts[pts.length - 2]).normalize();
   const crownC = top.clone().add(v3(0, 0.4, 0));
-  const env = new Envelope(top.y - 3, top.y + 2.5, 4.5, 4.5, (t) => Math.sin(Math.PI * t), top.x, top.z);
 
   // leaf-base "boots" knob under the crown
   const boot = makeBranch([top.clone().addScaledVector(tTan, -0.7), top.clone().addScaledVector(tTan, 0.25)], 0.27, 0.16, 1, branchLen(trunk) - 0.7);
@@ -1634,11 +1633,6 @@ function getLeafAtlas(): THREE.DataTexture {
   return tex;
 }
 
-/** For debugging: the procedural atlases. */
-export function vegetationTextures() {
-  return { leaves: getLeafAtlas(), bark: getBarkTextures().map, barkNormal: getBarkTextures().normal };
-}
-
 // ---------------------------------------------------------------------------------------------
 // Shaders
 // ---------------------------------------------------------------------------------------------
@@ -1672,14 +1666,6 @@ vec3 vegWind(vec3 p, vec3 n, float w, float flutter, float seed) {
   off.y -= dot(off.xz, off.xz) * 0.12;
   return p + off;
 }
-`;
-
-const LEAF_VERT_PARS = /* glsl */ `
-attribute float aLeafTint;
-attribute float aOcc;
-varying float vTint;
-varying float vOcc;
-varying vec2 vLeafUv;
 `;
 
 const AUTUMN: [number, number, number, number][] = [

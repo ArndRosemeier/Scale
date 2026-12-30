@@ -203,7 +203,7 @@ export class GhostGuide {
 
   /** In the old town: from a fountain, statue or old lamp, houses and corners round it. */
   private planOldTown(x: number, z: number, seed: number): Omit<Tour, 'tourists' | 'si' | 'story' | 'line' | 'phasing' | 'heard' | 'said'> | null {
-    const g = this.g, rng = new Rng(seed);
+    const rng = new Rng(seed);
     if (this.districtAt(x, z) !== 'oldtown') return null;
     const olds = this.oldSpots(x, z, 150);
     if (!olds.length) return null;

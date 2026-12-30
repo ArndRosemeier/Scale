@@ -494,7 +494,7 @@ export class SimMonster {
   }
 
   private decide(target: (key: string) => { x: number; z: number } | null, air: () => boolean, blow: (kind: 'breath' | 'swipe' | 'step' | 'roar' | 'swat', x: number, z: number, r: number) => void): void {
-    const S = this.spec, rng = this.rng;
+    const S = this.spec;
     if (this.cool.swat <= 0) {
       this.cool.swat = 0.6;
       if (air()) { this.act = 'swat'; this.actT = 0.9; this.stats.swats++; const h = this.head; blow('swat', h.x, h.z, ARMY.swatR); return; }

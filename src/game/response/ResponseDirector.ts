@@ -162,8 +162,6 @@ export interface Incident {
   evacR?: number;
 }
 
-let INC = 1;
-
 export class ResponseDirector {
   readonly incidents: Incident[] = [];
   private evacQ: PedAgent[] = [];

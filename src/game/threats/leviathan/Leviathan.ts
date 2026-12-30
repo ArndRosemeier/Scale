@@ -596,7 +596,7 @@ export class Leviathan implements ThreatEvent, ThreatActor {
 
   /** A tentacle's next move at a stop: swat what flies, fend off whoever fights it, cars, the deck, the quay. */
   private tentDecide(t: Tentacle, S: LeviStop): void {
-    const g = this.g, r = this.root(t), R = LEVIATHAN.reach * (LEVIATHAN.tentScale / 0.27);
+    const r = this.root(t), R = LEVIATHAN.reach * (LEVIATHAN.tentScale / 0.27);
     // (Each tentacle works its own side: targets nearer its root than the others'.)
     const mine = (x: number, z: number) => { const a = Math.atan2(z - this.cz, x - this.cx); const d = Math.abs(((a - t.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return d < Math.PI / 2.2; };
     const air = this.airNear(r.x, r.y + 12, r.z, R + 4);

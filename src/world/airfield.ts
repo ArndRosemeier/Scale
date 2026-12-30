@@ -34,13 +34,6 @@ export interface Airfield {
   side: number;
 }
 
-/** Is (x, z) on the levelled field (grown by m)? */
-export function inAirfield(a: Airfield, x: number, z: number, m = 0): boolean {
-  const dx = x - a.x, dz = z - a.z;
-  const c = Math.cos(a.angle), s = Math.sin(a.angle);
-  return Math.abs(dx * c + dz * s) < a.hu + m && Math.abs(-dx * s + dz * c) < a.hv + m;
-}
-
 /** Distance outside the field's rectangle (negative inside). */
 export function airfieldEdge(a: Airfield, x: number, z: number): number {
   const dx = x - a.x, dz = z - a.z;

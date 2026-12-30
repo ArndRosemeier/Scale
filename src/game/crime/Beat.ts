@@ -68,7 +68,6 @@ export class Beat {
   }
 
   update(dt: number): void {
-    const H = this.h;
     for (const p of this.pairs) p.age += dt;
     this.t -= dt;
     if (this.t <= 0) { this.t = BEAT.tick; this.look(); }

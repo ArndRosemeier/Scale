@@ -530,7 +530,7 @@ export class Game {
     this.player.pos.set(sx, this.world.groundHeight(sx, sz) + 0.05, sz);
     this.renderer.scene.add(this.player.rig.object);
     this.camRig = new CameraRig(cam, this.world);
-    this.interactions = new Interactions(this.player, this.destruction, this.dust, this.debris, cam, this.camRig, this.world, this.collision, this.stimuli);
+    this.interactions = new Interactions(this.player, this.destruction, this.dust, this.debris, cam, this.camRig, this.world, this.stimuli);
     this.interactions.onSound = (id, x, y, z, gain, pitch, ref) => this.audio.play(id, x, y, z, gain, pitch ?? 1, ref ?? 4 * Math.max(1, this.player.height / 1.8), cam.position);
     this.destruction.onImpact = (e) => {
       this.stimuli.emit(e.kind === 'collapse' ? 'collapse' : e.kind === 'glass' ? 'glass' : 'impact', e.x, e.y, e.z, Math.log10(Math.max(1, e.energy)), noticeRadius(e.energy * 10));
