@@ -167,7 +167,7 @@ async function bakeOne(def: (typeof TEMPLATE_DEFS)[number], seed: number): Promi
   // The standing idle is a motion-captured loop of several seconds (Animator.idleCycle, picked by
   // seed): idle and film bake one whole cycle of it, so the texture loops seamlessly.
   await clipLibraryReady();
-  an.update({ anim: { move: 'idle' }, vel: [0, 0, 0], yaw: 0, time: 0, main: 'none', off: 'none', combat: false, sneaking: false }, 1 / 60, 1, null);
+  an.update({ anim: { move: 'idle' }, vel: [0, 0, 0], yaw: 0, time: 0, main: 'none', off: 'none' }, 1 / 60, 1, null);
   const idleCycle = an.idleCycle;
   // Clips to bake.
   const clipsSpec: { name: keyof CrowdTemplate['clips']; move: 'walk' | 'run' | 'idle' | 'dead' | 'sit'; speed: number; frames: number; film?: boolean; still?: boolean; action?: string }[] = [
@@ -197,7 +197,7 @@ async function bakeOne(def: (typeof TEMPLATE_DEFS)[number], seed: number): Promi
   const step = (move: string, speed: number, dt: number, film: boolean, action?: string) => {
     time += dt;
     // Eyes ahead: the animator's random glances would not repeat with the loop (a head snap at the seam).
-    an.update({ anim: { move: move as 'walk', lookAt: [0, 1.55, -20], action: action ? { id: action, t0: actionT0, dur: 2 } : undefined }, vel: [0, 0, -speed], yaw: 0, time, main: 'none', off: 'none', combat: false, sneaking: false }, dt, 1, null);
+    an.update({ anim: { move: move as 'walk', lookAt: [0, 1.55, -20], action: action ? { id: action, t0: actionT0, dur: 2 } : undefined }, vel: [0, 0, -speed], yaw: 0, time, main: 'none', off: 'none' }, dt, 1, null);
     if (film) {
       const set = (name: string, x: number, y: number, z: number) => {
         const bi = ch.boneIndex.get(name);

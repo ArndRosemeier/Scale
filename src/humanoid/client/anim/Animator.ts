@@ -56,8 +56,6 @@ export interface AnimInput {
   time: number;
   main: GripClass;
   off: GripClass;
-  combat: boolean;
-  sneaking: boolean;
 }
 
 type Family = 'ground' | 'swim' | 'climb' | 'air' | 'glide' | 'sit' | 'floor' | 'sleep' | 'dead' | 'stunned';
@@ -740,7 +738,7 @@ export class Animator {
   }
 
   private ground(p: Pose, inp: AnimInput, vf: number, vr: number, hs: number, dt: number) {
-    const crouch = inp.anim.move === 'crouch' || inp.sneaking ? 1 : 0;
+    const crouch = inp.anim.move === 'crouch' ? 1 : 0;
     const sp = this.speed;
     // Gait style weights by speed.
     // Wide fade: walking into standing over a broad speed range (a narrow one snapped the arms
@@ -829,7 +827,7 @@ export class Animator {
       const calm = idle * (1 - this.clipOn);
       if (inp.main === 'none' && inp.off === 'none' && !crouch && calm > 0.01) this.idleArms(p, calm);
     }
-    this.carryPose(p, inp, moving, run, crouch);
+    this.carryPose(p, inp, run);
   }
 
   /**
@@ -878,13 +876,9 @@ export class Animator {
     m.end(mixed);
     rig.toPose(mixed, 1, this.clipPose.clear());
     // Arms holding something stay procedural (carry poses are authored over the neutral).
-    const ready = inp.combat;
-    const two = inp.main === 'twohand' || inp.main === 'polearm' || inp.main === 'staff';
-    const oneHand = !two && inp.main !== 'bow' && inp.main !== 'crossbow' && inp.main !== 'torch';
-    const rFree = inp.main === 'none' || (oneHand && !ready);
-    const lFree = inp.off === 'none' && !(two && ready) && inp.main !== 'bow';
-    this.armClip.R = approach(this.armClip.R, rFree ? 1 : 0, 8, dt);
-    this.armClip.L = approach(this.armClip.L, lFree ? 1 : 0, 8, dt);
+    // (A raised lantern keeps its arm; an item in the right hand swings with the clip.)
+    this.armClip.R = approach(this.armClip.R, inp.main !== 'torch' ? 1 : 0, 8, dt);
+    this.armClip.L = approach(this.armClip.L, inp.off === 'none' ? 1 : 0, 8, dt);
     return { cycle, w: this.clipOn };
   }
 
@@ -939,54 +933,14 @@ export class Animator {
     for (const s of ['L', 'R'] as const) p.arm(s, -0.02 * w, -0.02 * w, -0.15 * w, -0.13 * w, -0.5 * w, -0.1 * w);
   }
 
-  /** How held items are carried (relaxed or combat-ready). */
-  private carryPose(p: Pose, inp: AnimInput, moving: number, run: number, crouch: number) {
+  /** How held items are carried: a lantern raised beside the head, anything else low in the hand. */
+  private carryPose(p: Pose, inp: AnimInput, run: number) {
     const main = inp.main, off = inp.off;
-    const ready = inp.combat ? 1 : 0;
-    const keep = 1 - run * 0.5;
-    if (main !== 'none') {
-      const two = main === 'twohand' || main === 'polearm' || main === 'staff';
-      if (two) {
-        if (ready) {
-          p.arm('R', 0.75 * keep, 0.3, -0.3, 1.25, 0.6, 0.2);
-          p.arm('L', 0.85 * keep, -0.25, 0.4, 1.35, 0.6, 0.2);
-        } else if (main === 'staff' || main === 'polearm') {
-          // Staff held upright like a walking stick.
-          p.arm('R', 0.35, 0.2, 0.3, 1.25, 0.9, -0.2);
-        } else {
-          // Greatsword/axe rested on the shoulder.
-          p.arm('R', 0.55, 0.35, -0.2, 2.0, 0.8, 0.4);
-        }
-      } else if (main === 'bow' || main === 'crossbow') {
-        p.arm('R', 0.15, 0.08, 0, 0.35, 0.6);
-      } else if (main === 'torch') {
-        p.arm('R', TORCH_RAISED[0], TORCH_RAISED[1], TORCH_RAISED[2], TORCH_RAISED[3], TORCH_RAISED[4], TORCH_RAISED[5], TORCH_RAISED[6]);
-      } else {
-        // One-handed: relaxed at the side, or raised guard.
-        // Guard: forearm forward, thumb (blade) up. Relaxed: blade angled down-forward.
-        if (ready) p.arm('R', 0.85 * keep, 0.3, -0.2, 1.45, 0.1, 0.25);
-        else p.arm('R', 0.12, 0.06, 0.1, 0.45 + run * 0.6, 0.05, -0.7);
-      }
-    }
-    if (off === 'shield') {
-      if (ready) p.arm('L', 0.95 * keep, 0.3, 0.5, 1.55, 1.1);
-      else p.arm('L', 0.1, 0.15, 0.4, 0.9, 1.0);
-    } else if (off === 'torch') {
-      // Torch raised high beside the head, elbow bent, shaft upright.
-      const t = TORCH_RAISED;
-      p.arm('L', t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
-    } else if (off === 'item' || off === 'tool') {
-      p.arm('L', 0.45 * keep, 0.12, 0, 1.45, 0.8, -0.3);
-    } else if (off === 'bow' || main === 'bow') {
-      p.arm('L', 0.25, 0.1, 0.4, 0.55, 0.8);
-    }
-    if (ready) {
-      p.leg('L', 0.2 * (1 - moving), 0.12 * (1 - moving), 0, 0.3 * (1 - moving));
-      p.leg('R', -0.1 * (1 - moving), 0.12 * (1 - moving), 0, 0.3 * (1 - moving));
-      p.root.y -= 0.04 * (1 - moving);
-      p.spine(-0.08, 0.1 * (1 - moving), 0);
-    }
-    void crouch;
+    const t = TORCH_RAISED;
+    if (main === 'torch') p.arm('R', t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
+    else if (main === 'item') p.arm('R', 0.12, 0.06, 0.1, 0.45 + run * 0.6, 0.05, -0.7);
+    if (off === 'torch') p.arm('L', t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
+    else if (off === 'item') p.arm('L', 0.45 * (1 - run * 0.5), 0.12, 0, 1.45, 0.8, -0.3);
   }
 
   private swim(p: Pose, hs: number, dt: number) {
@@ -1326,10 +1280,7 @@ export class Animator {
 
   private fingerPose(inp: AnimInput, def: ActionDef | undefined, dt: number) {
     const relaxed = 0.28;
-    const grip = (g: GripClass) => (g === 'none' ? relaxed : g === 'shield' ? 1.0 : 1.25);
-    let cR = grip(inp.main), cL = grip(inp.off);
-    if (inp.main === 'bow' || inp.main === 'crossbow') { cL = 1.25; cR = 0.5; }
-    if (inp.main === 'twohand' || inp.main === 'polearm' || inp.main === 'staff') cL = 1.25;
+    let cR = inp.main === 'none' ? relaxed : 1.25, cL = inp.off === 'none' ? relaxed : 1.25;
     if (def && inp.main === 'none' && (def === ACTIONS.punch || def === ACTIONS.block)) { cR = 1.5; cL = 1.5; }
     if (def === ACTIONS.gesture_wave || def === ACTIONS.cast_forward || def === ACTIONS.channel) cR = 0.1;
     if (def === ACTIONS.gesture_point) cR = 1.3;

@@ -563,7 +563,7 @@ export class Player {
     const fa = this.flyAnim;
     fa.tilt = this.flightBlend; fa.bank = this.bank; fa.boost = this.flying && this.flyBoost ? 1 : 0;
     pw.fly = this.flying || this.flightBlend > 0.01 ? fa : undefined;
-    this.rig.update({ pos: [this.pos.x, this.pos.y, this.pos.z], vel: vl, yaw: this.yaw, anim: { move, action: this.action && this.animTime - this.action.t0 < this.action.dur ? this.action : undefined, power: pw }, flags: 0, scale }, dt / sk, this.animTime);
+    this.rig.update({ pos: [this.pos.x, this.pos.y, this.pos.z], vel: vl, yaw: this.yaw, anim: { move, action: this.action && this.animTime - this.action.t0 < this.action.dur ? this.action : undefined, power: pw }, scale }, dt / sk, this.animTime);
     // Footsteps on the animation's heel strikes (gait phase 0.25 = left, 0.75 = right).
     const ph = this.rig.animator?.gaitPhase ?? 0;
     const prev = this.stepPhase;

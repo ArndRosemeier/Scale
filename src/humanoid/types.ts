@@ -5,9 +5,8 @@
  * creator, and sent over the network compactly.
  */
 
-export type RaceId = 'human' | 'elf' | 'dwarf' | 'orc' | 'halfling' | 'goblin' | 'sylvan' | 'drakeborn' | 'umbral' | 'giantkin';
-
-export const RACE_IDS: RaceId[] = ['human', 'elf', 'dwarf', 'orc', 'halfling', 'goblin', 'sylvan', 'drakeborn', 'umbral', 'giantkin'];
+/** Scale's people are all human (the generator's race data has only them). */
+export type RaceId = 'human';
 
 export interface HumanoidAppearance {
   race: RaceId;

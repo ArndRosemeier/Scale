@@ -1,10 +1,6 @@
-/** Core shared types used by protocol, server and client. */
+/** Shared animation types: what a person is doing, for the animator. */
 import type { Vec3 } from '../core/math';
 export type { Vec3 };
-
-export type EntityId = number;
-
-export type EntityKind = 'player' | 'npc' | 'creature' | 'item' | 'projectile' | 'effect';
 
 /** Locomotion state, drives animation on clients. */
 export type MoveState =
@@ -56,48 +52,4 @@ export interface PowerAnim {
   /** Flight (the body is pitched and banked by the player, see Player.updateRig): body tilt 0 (upright
    *  hover) .. 1 (horizontal), bank (rad, the roll into a turn), boost 0/1 while boosting. */
   fly?: { tilt: number; bank: number; boost: number };
-}
-
-/** Bitflags on snapshots. */
-export const enum EntFlag {
-  Hostile = 1 << 0,
-  Sneaking = 1 << 1,
-  InCombat = 1 << 2,
-  Talkable = 1 << 3,
-  Merchant = 1 << 4,
-  Invisible = 1 << 5,
-  Glowing = 1 << 6,
-  Tamed = 1 << 7,
-  Questgiver = 1 << 8,
-  Burning = 1 << 9,
-  Frozen = 1 << 10,
-  Levitating = 1 << 11,
-  Sleeping = 1 << 12,
-  Swimming = 1 << 13,
-  /** Boss creature (bigger, named, persistent); the client's music escalates against it. */
-  Boss = 1 << 14,
-}
-
-export type FactionId = string;
-
-/** Damage types shared by combat, abilities, items and resistances. */
-export type DamageType =
-  | 'slash' | 'pierce' | 'blunt' | 'fire' | 'frost' | 'shock' | 'force' | 'poison' | 'radiant' | 'shadow' | 'psychic' | 'fall';
-
-export interface Speech {
-  text: string;
-  /** Server time when it disappears. */
-  until: number;
-  /** For bark bubbles: 'say' | 'shout' | 'whisper' | 'think'. */
-  style?: 'say' | 'shout' | 'whisper' | 'think';
-}
-
-export type WeatherKind = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow' | 'fog' | 'ashfall' | 'sporefall';
-
-export interface WeatherState {
-  kind: WeatherKind;
-  /** 0..1 */
-  intensity: number;
-  windX: number;
-  windZ: number;
 }

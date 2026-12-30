@@ -737,7 +737,7 @@ export class Florist {
     const look = this.lookAt();
     R.update({
       pos: [this.at.x, this.at.y, this.at.z], vel: [this.vx, 0, this.vz], yaw: this.yaw, scale: this.scale(),
-      anim: { move: this.move, action: this.action ?? undefined, mood, lookAt: look, seat: this.seat || undefined, talking: false }, flags: 0,
+      anim: { move: this.move, action: this.action ?? undefined, mood, lookAt: look, seat: this.seat || undefined, talking: false },
     }, dt, this.time, cam);
   }
 
