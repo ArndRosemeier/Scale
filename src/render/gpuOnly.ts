@@ -6,15 +6,18 @@
  *
  * Both use three's documented upload hooks (BufferAttribute.onUpload, Texture.onUpdate), which
  * the WebGL renderer calls after the upload. (The WebGPU renderer calls Texture.onUpdate too but
- * not BufferAttribute.onUpload: geometry keeps its copy there.) Never use it on data that gets
- * `needsUpdate` again later: the next upload would find no data.
+ * not BufferAttribute.onUpload: render/webgpu/index.ts `reportUploads` calls it there.) Never use
+ * it on data that gets `needsUpdate` again later: the next upload would find no data.
  */
 import type * as THREE from 'three';
 
 /** Free the CPU copy of a geometry once it is on the GPU (its bounds must be set beforehand). */
 export function releaseAfterUpload(g: THREE.BufferGeometry): void {
+  // (An empty array of the same type, not null: three's WebGPU renderer still reads the array's
+  // type for every new pipeline, node build and indexed draw: vertex format, Uint16/32 index.)
   const drop = function (this: THREE.BufferAttribute) {
-    (this as unknown as { array: unknown }).array = null;
+    const a = this.array as unknown as { constructor: new (n: number) => unknown } | null;
+    if (a) (this as unknown as { array: unknown }).array = new a.constructor(0);
     g.userData.onGpu = true;
   };
   for (const k in g.attributes) (g.attributes[k] as THREE.BufferAttribute).onUpload(drop);
@@ -31,7 +34,6 @@ export const onGpu = (g: THREE.BufferGeometry): boolean => g.userData.onGpu === 
  * three uploads the buffers and draws nothing. One mesh per frame (an upload can be tens of MB).
  */
 export class UploadPrimer {
-  /** Off on the WebGPU renderer (it never calls onUpload, nothing would be freed). */
   enabled = true;
   private wait: THREE.Mesh[] = [];
   private live: { m: THREE.Mesh; visible: boolean; culled: boolean; count: number } | null = null;
