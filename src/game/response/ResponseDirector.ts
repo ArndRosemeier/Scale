@@ -41,7 +41,7 @@ import * as THREE from 'three';
 import type { Game } from '../Game';
 import type { PedAgent } from '../../sim/Pedestrians';
 import { PState } from '../../sim/Pedestrians';
-import { VState, type Vehicle } from '../../sim/Traffic';
+import type { Vehicle } from '../../sim/Traffic';
 import { DKind } from '../../future/Drones';
 import { ENTRANCE_L } from '../../plan/metroDims';
 import { play, goTo, stand, lookAt, setState, pursue, endPursuit, hold } from '../../sim/actors/Actor';
