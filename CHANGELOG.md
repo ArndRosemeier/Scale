@@ -4,6 +4,8 @@ Every push raises the version by 0.001. Newest first.
 
 ## 0.352 — 2026-12-30
 
+- **One clock for the whole game.** Every place that works out the time of day, the day number or writes a time like "Day 3, 14:05" now uses the same few helpers. Times and days read exactly as before; only the weather's admin-console report, which counted days from 0, now says "Day 1" like the rest of the game.
+
 ## 0.351 — 2026-12-30
 
 - **Tidier code, nothing you can see.** About 260 lines that nothing used any more are gone (old helpers, values written but never read, leftovers from earlier versions), and the game now refuses to build when such leftovers creep back in. The game plays and looks exactly the same.
