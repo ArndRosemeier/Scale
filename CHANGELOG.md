@@ -2,6 +2,14 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.366 — 2026-12-30
+
+- **Passers-by get new faces.** Everyone in the street is now made by the character library's own people generator instead of the game's older one: the same mix of ages, sexes and skin tones, but every passer-by has a different face, build and hairdo than before (still the same person every time you play a city). Everyday builds stay in a sensible range and older people go grey. Living statues keep their paint, the mime the white face and the ghost guide the pale glow and mutton chops; the florist and the gentle giant get new faces too. Your own hero, and heroes saved in earlier versions, are unchanged.
+
+## 0.365 — 2026-12-30
+
+- **Behind the scenes: two old test switches are gone.** The address options that ran the previous version of the loading warm-up and an older WebGPU test mode have been removed. Nothing in the game changes.
+
 ## 0.364 — 2026-12-30
 
 - **Behind the scenes: the army forgets units that have left.** After every battle the game kept a few notes on each army vehicle and squad that had already driven off, for the rest of the session. They are now let go when the unit leaves. Nothing you can see changes.

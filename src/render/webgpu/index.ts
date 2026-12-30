@@ -39,14 +39,14 @@ export { ghostNodeMaterial, setGhostFadeNode } from './ghost';
 export { makeStarsNode };
 export { makeSkyNode, createFacadeNodeMaterial, createGroundNodeMaterial, createTerrainNodeMaterial, createWaterNodeMaterial };
 
-export function createRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean): THREE.WebGPURenderer {
+export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGPURenderer {
   // (trackTimestamp: GPU time per frame for the auto quality, where the adapter has timestamp queries.)
-  return new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, forceWebGL, trackTimestamp: true });
+  return new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, trackTimestamp: true });
 }
 
 /** The character creator's turntable: transparent, antialiased, otherwise set up like the game's. */
-export async function createPreviewRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean): Promise<THREE.WebGPURenderer> {
-  const r = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', reversedDepthBuffer: true, forceWebGL });
+export async function createPreviewRenderer(canvas: HTMLCanvasElement): Promise<THREE.WebGPURenderer> {
+  const r = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', reversedDepthBuffer: true });
   await r.init();
   afterInit(r);
   return r;

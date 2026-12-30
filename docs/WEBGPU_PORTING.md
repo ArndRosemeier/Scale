@@ -77,8 +77,9 @@ How the GLSL materials are ported for `?gpu=webgpu` (see WEBGPU_PLAN.md). Worked
 
 ## Checking
 
-`npx tsc --noEmit -p .` must pass. Visual checks run the game with `?gpu=webgpu-gl` (headless
-SwiftShader) or `?gpu=webgpu` (real GPU) next to plain WebGL; `renderer.gl.debug.getShaderAsync(scene,
+`npx tsc --noEmit -p .` must pass. Visual checks run the game with `?gpu=webgpu` next to plain WebGL (headless in the cloud: Playwright
+with `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader`, URL `&gpu=webgpu&offscreen`,
+pictures via `window.grabFrame()`); `renderer.gl.debug.getShaderAsync(scene,
 camera, mesh)` shows the generated shader.
 
 ## Pipelines built ahead must match

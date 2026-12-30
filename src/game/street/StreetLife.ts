@@ -33,7 +33,7 @@ import { eateryName } from '../../plan/eatery';
 import type { CellState } from '../../stream/CityStreamer';
 import { STREET_KINDS, STREET_KIND_LIST, SiteKind, streetCast, streetSites, type StreetKind, type StreetSite, type StreetCast } from './cast';
 import { lineFor, type LineTopic } from './lines';
-import { costumeFor, musicianCostume, paintAppearance, type Paint } from './costume';
+import { costumeFor, musicianCostume, paintPatch, type Paint } from './costume';
 import { guitarCase, hat, boombox, bandGear, balls as makeBalls, type Gear } from './gear';
 
 /** The street bands' styles (their pieces: public/music/live.json `bands`) and their level. */
@@ -121,7 +121,7 @@ export class StreetLife {
     g.stimuli.on((s) => this.onStimulus(s));
     // Body paint: statues and mimes (looks are built once, from here).
     const prev = g.crowd.appearance;
-    g.crowd.appearance = (a, app) => { prev?.(a, app); const p = this.paints.get(a.cit.id); if (p) paintAppearance(app, p); };
+    g.crowd.appearance = (a, look) => { prev?.(a, look); const p = this.paints.get(a.cit.id); if (p) look.person.patch = { ...look.person.patch, ...paintPatch(p) }; };
   }
 
   update(dt: number): void {

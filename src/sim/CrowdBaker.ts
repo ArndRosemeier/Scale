@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { HumanoidRig } from '../humanoid/client/HumanoidRig';
 import { crowdPushes } from '../humanoid/client/Character';
-import { randomAppearance } from '../humanoid/appearance';
+import { personLook } from '../humanoid/actors/config';
 import type { EquipmentVisuals, ItemVisual } from '../items/types';
 import { frameWork } from '../core/frameWork';
 import { clipLibraryReady } from '../humanoid/client/anim/clips';
@@ -75,9 +75,7 @@ export async function bakeCrowdTemplates(onProgress?: (f: number) => void): Prom
 }
 
 async function bakeOne(def: (typeof TEMPLATE_DEFS)[number], seed: number): Promise<CrowdTemplate | null> {
-  const app = randomAppearance('human', seed, { gender: def.female ? 0.05 : 0.95, age: 0.35 });
-  app.scale = 1;
-  const rig = new HumanoidRig(app, { castShadow: false, fixedLod: 2, priority: -100 });
+  const rig = new HumanoidRig(personLook(seed, def.female ? 0.05 : 0.95, 0.35), { castShadow: false, fixedLod: 2, priority: -100 });
   rig.setEquipment(def.eq);
   let done = false;
   void rig.ready.then(() => { done = true; });

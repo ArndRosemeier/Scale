@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { HumanoidRig } from './HumanoidRig';
-import { randomAppearance } from '../appearance';
+import { personLook } from '../actors/config';
 import type { EquipmentVisuals, ItemVisual } from '../../items/types';
 
 type C3 = [number, number, number];
@@ -50,7 +50,7 @@ const OUTFITS: { gender: number; eq: EquipmentVisuals }[] = [
 export function warmRigs(parent: THREE.Object3D, at: THREE.Vector3): Promise<unknown> {
   // Each outfit at every Actors detail level (full, medium, crowd): each level draws with its own materials.
   const rigs = [0, 1, 2].flatMap((lod) => OUTFITS.map((o, i) => {
-    const rig = new HumanoidRig(randomAppearance('human', 9100 + i, { gender: o.gender, age: 0.4 }), { castShadow: true, priority: -5, fixedLod: lod });
+    const rig = new HumanoidRig(personLook(9100 + i, o.gender, 0.4), { castShadow: true, priority: -5, fixedLod: lod });
     rig.setEquipment(o.eq);
     rig.object.name = 'warm-rig';
     rig.object.position.copy(at);
