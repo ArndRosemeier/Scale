@@ -44,7 +44,7 @@ import type { Cause } from '../Stimuli';
 import type { BuildingRef } from '../../world/WorldIndex';
 import { angriestInReach } from '../response/forces/BattleModel';
 import { boneLayout } from './rig/skin';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from './aggro';
+import { decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from './aggro';
 import { monsterKnock, monsterKnockAround, monsterHitsHero, nearFalloff, type HeroBlowFeel } from './monsterBlows';
 
 /** Its blows as the army's units feel them (response/forces): breath ticks, tail sweeps, footfalls, slams, roars, its fall. */
@@ -300,10 +300,7 @@ export class Strider implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (this.defeated || this.mode === 'gone' || amount <= 0) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('back');
+    const Z = hitZone<ThreatZone>(this, zone, src, 'back', this.y, this.z);
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, STRIDER.weakMul);
     this.hp = Math.max(0, this.hp - dealt);
@@ -311,8 +308,7 @@ export class Strider implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    const key = src.key ?? src.cause;
-    bookAggro(this.aggro, key, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(STRIDER.karma.weak, 'hit the monster where it hurts');
     this.react(Z, dealt, weak, src);
     return { dealt, zone: Z, weak };
@@ -1117,7 +1113,7 @@ export class Strider implements ThreatEvent, ThreatActor {
       g.physics.prefetchGround(this.x + this.rig.fx * 40, this.z + this.rig.fz * 40, 90);
       g.stimuli.emit('threat', this.x, g.terrain.height(this.x, this.z) + 10, this.z, 6, 160, { cause: 'threat' });
       // Drivers near it turn round or leave their cars.
-      for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - this.x, v.z - this.z) < 150) v.fear = Math.max(v.fear, 1);
+      g.traffic.scare(this.x, this.z, 150);
     }
     this.newsT -= dt;
     if (this.newsT <= 0 && this.mode !== 'dead' && this.mode !== 'emerge') { this.newsT = 35; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }

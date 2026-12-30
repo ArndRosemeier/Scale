@@ -33,7 +33,7 @@ import { DAMAGE_PER_IMPULSE } from '../ThreatEvent';
 import type { Cause } from '../../Stimuli';
 import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
-import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt, hitZone, bookHit } from '../aggro';
 import { monsterKnock, monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
 import { playerPath, playerSpawn } from '../rampageRules';
 import { bodyMass, stepEnergy } from '../../GiantBody';
@@ -199,10 +199,7 @@ export class Roc implements ThreatEvent, ThreatActor {
 
   damage(zone: ThreatZone | string | null, amount: number, src: DamageSource): DamageResult {
     if (!this.targetable || amount <= 0) return { dealt: 0, zone: null, weak: false };
-    let Z: ThreatZone;
-    if (typeof zone === 'string') Z = this.zone(zone);
-    else if (zone) Z = zone;
-    else Z = (src.x !== undefined ? this.zoneAt(src.x, src.y ?? this.y, src.z ?? this.z)?.zone : null) ?? this.zone('body');
+    const Z = hitZone<ThreatZone>(this, zone, src, 'body', this.y, this.z);
     const weak = Z.weak && Z.exposed;
     const dealt = zoneDealt(amount, Z.armour, weak, ROC_T.weakMul);
     this.hp = Math.max(0, this.hp - dealt);
@@ -210,7 +207,7 @@ export class Roc implements ThreatEvent, ThreatActor {
     this.recentHit += dealt;
     this.stats.damage += dealt;
     if (weak) this.stats.weakHits++;
-    bookAggro(this.aggro, src.key ?? src.cause, dealt + amount * 0.02 + (src.aggro ?? 0));
+    bookHit(this.aggro, src, dealt, amount);
     if (src.cause === 'player' && weak && dealt > 20) this.g.progress.addKarma(ROC_T.karma.weak, 'hit the roc where it hurts');
     // A hard blow while it carries something: it lets go.
     if (this.act === 'carry' && this.recentHit > 160) this.drop(false);
@@ -862,7 +859,7 @@ export class Roc implements ThreatEvent, ThreatActor {
       const gy = g.world.groundHeight(this.x, this.z), low = this.y - gy < 45;
       g.stimuli.emit('threat', this.x, this.y, this.z, 6, low ? 160 : 90, { cause: 'threat' });
       // Drivers under a low pass or by its perch stop.
-      if (low) for (const v of g.traffic.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - this.x, v.z - this.z) < 70) v.fear = Math.max(v.fear, 1);
+      if (low) g.traffic.scare(this.x, this.z, 70);
     }
     this.newsT -= dt;
     if (this.newsT <= 0) { this.newsT = 40; g.future.drones.incident(DKind.News, this.x, this.z, g.player.pos.x, g.player.pos.z); }

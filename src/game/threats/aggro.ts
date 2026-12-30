@@ -43,3 +43,27 @@ export function lastHitBy(lastBy: Cause | null | undefined, lastT: number, now: 
 export function zoneDealt(amount: number, armour: number, weak: boolean, weakMul: number, weakArmour = 0.05): number {
   return amount * (1 - (weak ? weakArmour : armour)) * (weak ? weakMul : 1);
 }
+
+/**
+ * Which zone a hit lands on: the zone given (or named), else the one nearest where the blow came from
+ * (`src` x/y/z; a missing height reads as `centreY`), else `fallback`.
+ */
+export function hitZone<Z>(m: { zone(id: string): Z; zoneAt(x: number, y: number, z: number): { zone: Z } | null },
+  zone: Z | string | null, src: { x?: number; y?: number; z?: number }, fallback: string, centreY: number, centreZ: number): Z {
+  if (typeof zone === 'string') return m.zone(zone);
+  if (zone) return zone;
+  return (src.x !== undefined ? m.zoneAt(src.x, src.y ?? centreY, src.z ?? centreZ)?.zone : null) ?? m.zone(fallback);
+}
+
+/** Share of a blow's raw amount that angers a monster even when its armour soaks the blow. */
+export const HIT_CHIP_ANGER = 0.02;
+
+/**
+ * Book a hit's anger to whoever dealt it (`src.key`, else its cause): what got through, 2 % of what was
+ * thrown (armour that soaks a blow still notices it), plus any extra the source asks for (a distraction).
+ */
+export function bookHit(m: AggroTable, src: { cause: Cause; key?: string; aggro?: number }, dealt: number, amount: number): string {
+  const key = src.key ?? src.cause;
+  bookAggro(m, key, dealt + amount * HIT_CHIP_ANGER + (src.aggro ?? 0));
+  return key;
+}

@@ -885,6 +885,14 @@ export class Traffic {
   }
 
   /** Flatten a car (giant foot, debris). */
+  /**
+   * Drivers within `r` of (x, z) who are just driving (no job, no siren duty) are scared off: they turn
+   * round or leave the car (`fear` at least `fear`; it fades by itself). `also`: a further filter.
+   */
+  scare(x: number, z: number, r: number, fear = 1, also?: (v: Vehicle) => boolean): void {
+    for (const v of this.vehicles) if (v.state === VState.Drive && !v.task && Math.hypot(v.x - x, v.z - z) < r && (!also || also(v))) v.fear = Math.max(v.fear, fear);
+  }
+
   crush(v: Vehicle): void {
     if (v.state === VState.Crushed) return;
     v.state = VState.Crushed;
