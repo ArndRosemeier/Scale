@@ -33,7 +33,6 @@ import { PState, type PedAgent } from '../../sim/Pedestrians';
 import { Role, type Citizen } from '../../sim/Population';
 import { makeActor, release, STREET_OWNER, PEOPLE_OWNER, GRANDMA_OWNER, type Actor, type Mood } from '../../sim/actors/Actor';
 import { cityName, streetName } from '../../plan/names';
-import { gameTimeLabel } from '../save/model';
 import type { MapMarker } from '../../ui/map/GameMap';
 import { nameOf, traitsOf, temperamentOf, jobOf, interestOf, moodOf, moodWord, yearsOf, MOOD_LABEL, type Traits, type Temperament, type Job } from './identity';
 import { RuleBackend, ruleAnswer, dirWord, type TalkBackend, type TalkFacts, type Picked } from './talk';
@@ -46,6 +45,7 @@ import { hashCombine, hashToFloat, deriveSeed } from '../../core/rng';
 import { SOCIAL, hearsay, needsOf, needsMood, pressing, visitTarget, asksFavour, type Told, type Favour } from './social';
 import { Chat, type ChatSession } from './Chat';
 import type { Effects } from './chat/respond';
+import { hourOfDay, gameDay, dayClock, dayClockAt } from '../../core/clock';
 
 /** Roles and actor states of people other systems drive who will still talk to you. */
 const TALK_ROLES = new Set<string>(['bystander', 'shopkeeper', 'owner', 'police', 'medic', 'worker', 'soldier', 'victim']);
@@ -299,7 +299,7 @@ export class People {
       if (k && this.time - last < 20) return k;
     }
     const where = street ? ` on ${street}` : '';
-    const day = gameTimeLabel(Math.floor(now / 24), now % 24);
+    const day = dayClockAt(now);
     if (!k) {
       k = newKnown(a.cit, this.person(a.cit).full, now, a.x, a.z, street);
       remember(this.known, k, now);
@@ -566,7 +566,7 @@ export class People {
 
   /** What words did: opinion, reputation, what they remember of you, a calmer (or fleeing) person. */
   private chatEffects(s: Session, e: Effects): void {
-    const k = s.k, now = this.g.sky.hoursAbs, when = gameTimeLabel(Math.floor(now / 24), now % 24);
+    const k = s.k, now = this.g.sky.hoursAbs, when = dayClockAt(now);
     if (e.opinion) k.chat = Math.max(PEOPLE.chatMin, Math.min(PEOPLE.chatMax, (k.chat ?? 0) + e.opinion));
     if (e.opinion) for (const f of this.onWords) f(s.a, e.opinion);
     if (e.rep) this.g.crime?.reward({ rep: e.rep, why: 'threatened a citizen' });
@@ -614,7 +614,7 @@ export class People {
     const fv = s.k.favour;
     if (fv && (fv.done !== undefined || fv.lost) && (facts.favour === 'done' || facts.favour === 'lost') && /^(h4[5-7]|f2[12])#/.test(rule.id)) delete s.k.favour;
     if (topic !== 'hello' && topic !== 'bye' && topic !== 'way' && !s.k.notes.some((n) => n.text.endsWith(`asked about ${topic}`))) {
-      addNote(s.k, this.g.sky.hoursAbs, `${gameTimeLabel(Math.floor(this.g.sky.hoursAbs / 24), this.g.sky.hoursAbs % 24)}: the hero asked about ${topic}`);
+      addNote(s.k, this.g.sky.hoursAbs, `${dayClockAt(this.g.sky.hoursAbs)}: the hero asked about ${topic}`);
     }
     if (this.backend.id !== 'rules') {
       const mine = s;
@@ -629,7 +629,7 @@ export class People {
     const sub = `${s.job.title.charAt(0).toUpperCase()}${s.job.title.slice(1)} · ${age} · ${p.temper} · ${MOOD_LABEL[f.moodWord]}`;
     const k = s.k;
     const known = s.metBefore > 0
-      ? `Met ${s.metBefore === 1 ? 'once' : `${s.metBefore} times`} · first on ${gameTimeLabel(Math.floor(k.first / 24), k.first % 24)} · ${opinionWord(f.opinion)}`
+      ? `Met ${s.metBefore === 1 ? 'once' : `${s.metBefore} times`} · first on ${dayClockAt(k.first)} · ${opinionWord(f.opinion)}`
       : `A stranger · ${opinionWord(f.opinion)}`;
     return { name: p.full, sub, known };
   }
@@ -644,7 +644,7 @@ export class People {
     const trouble = this.troubleAt(a.x, a.z);
     const weather = g.weather?.kind ?? 'fair';
     const needs = needsOf(p.cit, p.traits, g.sky.hour, this.homeHours(p.cit, now));
-    const mood = Math.max(-1, Math.min(1, moodOf(p.cit, p.traits, { day: Math.floor(now / 24), hour: g.sky.hour, weather, trouble, opinion }) + needsMood(needs)));
+    const mood = Math.max(-1, Math.min(1, moodOf(p.cit, p.traits, { day: gameDay(now), hour: g.sky.hour, weather, trouble, opinion }) + needsMood(needs)));
     const fv = k.favour;
     const favour = !fv ? 'none' as const : fv.done !== undefined ? 'done' as const : fv.lost ? 'lost' as const : 'open' as const;
     const f = g.crime?.factionAt(a.x, a.z) ?? null;
@@ -691,7 +691,7 @@ export class People {
 
   /** Hours they spent at home before going out (lonely if long; 0 while at home or out a while). */
   private homeHours(c: Citizen, now: number): number {
-    const day = Math.floor(now / 24), plan = this.g.peds.pop.dayPlan(c, day);
+    const day = gameDay(now), plan = this.g.peds.pop.dayPlan(c, day);
     let best = 0;
     for (const st of plan.stays) {
       if (st.place.kind !== 'home' || st.to > now || st.from < day * 24 + c.wake) continue;
@@ -704,7 +704,7 @@ export class People {
 
   /** Asked "Can I do anything for you?": someone who likes you may ask a favour now. */
   private maybeAsk(s: Session): boolean {
-    const k = s.k, g = this.g, now = g.sky.hoursAbs, day = Math.floor(now / 24);
+    const k = s.k, g = this.g, now = g.sky.hoursAbs, day = gameDay(now);
     if (s.foreign || k.favour) return false;
     const u = hashToFloat(deriveSeed(k.cit.seed, 'favour', day));
     if (!asksFavour(this.opinion(k.cit), Math.max(k.met, s.metBefore), false, u)) return false;
@@ -715,7 +715,7 @@ export class People {
 
   /** The person you talk to asks a favour of this kind (look in on someone close, clear the gang off their street). */
   private makeFavour(s: Session, kind: Favour['kind']): void {
-    const k = s.k, g = this.g, now = g.sky.hoursAbs, day = Math.floor(now / 24);
+    const k = s.k, g = this.g, now = g.sky.hoursAbs, day = gameDay(now);
     const group = g.crime?.factionAt(s.a.x, s.a.z) ?? null;
     const f: Favour = { kind, asked: now, until: now + SOCIAL.favourHours };
     if (f.kind === 'streets') { f.x = s.a.x; f.z = s.a.z; f.group = group?.name ?? null; }
@@ -738,7 +738,7 @@ export class People {
         S.place(info.id, { x: s.a.x, z: s.a.z, label: `Their street ${S.where(s.a.x, s.a.z)}`.trim() });
       }
     }
-    const d = gameTimeLabel(day, now % 24);
+    const d = dayClock(day, hourOfDay(now));
     addNote(k, now, f.kind === 'visit' ? `${d}: asked the hero to look in on their ${f.word} ${f.whoName}` : `${d}: asked the hero to deal with the trouble on their street`);
     this.markKey = '#stale';
     this.persist();
@@ -750,7 +750,7 @@ export class People {
     const now = this.g.sky.hoursAbs;
     f.done = now;
     k.favours++;
-    addNote(k, now, `${gameTimeLabel(Math.floor(now / 24), now % 24)}: the hero ${f.kind === 'visit' ? `looked in on their ${f.word} ${f.whoName}` : 'cleared the trouble on their street'}`);
+    addNote(k, now, `${dayClockAt(now)}: the hero ${f.kind === 'visit' ? `looked in on their ${f.word} ${f.whoName}` : 'cleared the trouble on their street'}`);
     const html = f.kind === 'visit' ? `You looked in on <b>${f.whoName}</b> for ${k.name}` : `You dealt with the trouble on <b>${k.name}</b>'s street`;
     if (this.g.story) this.g.story.close(favourThread(k), 'Done', html);
     else this.g.powerHud?.toast(html, 'info');
@@ -766,7 +766,7 @@ export class People {
       f.lost = true;
       k.letDown++;
       this.g.story?.close(favourThread(k), 'Let down: the time ran out');
-      addNote(k, now, `${gameTimeLabel(Math.floor(now / 24), now % 24)}: the hero never did what they asked`);
+      addNote(k, now, `${dayClockAt(now)}: the hero never did what they asked`);
       this.markKey = '#stale';
     }
   }
@@ -910,7 +910,7 @@ export class People {
       const at = spot.exact ? '' : ' · somewhere around here';
       const asked = f && f.done === undefined && !f.lost ? ` · asked you a favour` : '';
       if (k.sidekick) { list.push({ x: spot.x, z: spot.z, color, kind: 'dot', place: !spot.exact, title: `${p.full} — your sidekick${at}` }); continue; }
-      list.push({ x: spot.x, z: spot.z, color, kind: 'faint', place: !spot.exact, title: `${p.full}, ${k.title ?? p.job.title} — ${times}, last on ${gameTimeLabel(Math.floor(k.last / 24), k.last % 24)} · ${opinionWord(op)}${asked}${at}` });
+      list.push({ x: spot.x, z: spot.z, color, kind: 'faint', place: !spot.exact, title: `${p.full}, ${k.title ?? p.job.title} — ${times}, last on ${dayClockAt(k.last)} · ${opinionWord(op)}${asked}${at}` });
     }
     const key = list.map((m) => `${m.x.toFixed(0)},${m.z.toFixed(0)},${m.color}`).join(';');
     if (key !== this.markKey) { this.markKey = key; g.map.setMarkers('people', list); }

@@ -16,6 +16,7 @@ import { HelpDialog, type HelpTab } from './HelpDialog';
 import { SoundEffects } from './SoundEffects';
 import { isAction, keyLabel } from '../game/keybinds';
 import { clipStore, clipTime, exportClip, CLIP_MAX_S } from './Recorder';
+import { clockHM } from '../core/clock';
 
 export class Menu {
   private el: HTMLDivElement;
@@ -139,8 +140,7 @@ export class Menu {
     (document.getElementById('pHour') as HTMLInputElement).value = String(g.sky.hour);
     // (Drizzle / overcast, set from the console, show as their nearest menu entry.)
     if (g.weather) { const s = g.weather.setting; (document.getElementById('pWeather') as HTMLSelectElement).value = s === 'drizzle' ? 'rain' : s === 'overcast' ? 'cloudy' : s; }
-    const hh = Math.floor(g.sky.hour), mm = Math.floor((g.sky.hour - hh) * 60);
-    document.getElementById('pHourV')!.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    document.getElementById('pHourV')!.textContent = clockHM(g.sky.hour);
     (document.getElementById('pVol') as HTMLInputElement).value = String(g.audio.volume);
     (document.getElementById('pMute') as HTMLInputElement).checked = g.audio.muted;
     (document.getElementById('pMusic') as HTMLInputElement).checked = g.audio.musicOn;

@@ -35,7 +35,6 @@ import { StarFx } from '../intro/StarFx';
 import { IntroSound } from '../intro/IntroSound';
 import { addNote } from '../people/memory';
 import { yearsOf } from '../people/identity';
-import { gameTimeLabel } from '../save/model';
 import { deriveSeed, hashToFloat } from '../../core/rng';
 import { Companion, type MateSave } from './Companion';
 import { MATE, MATE_POWERS, graveSpot } from './companionRules';
@@ -45,6 +44,7 @@ import {
   SHARD, shardCells, resolveShard, sceptic, hasMatter, offerAnswer, accepts, answerLine, awakeningLines,
   type ShardSite, type OfferAnswer,
 } from './shardRules';
+import { dayClockAt } from '../../core/clock';
 
 export type ShardPhase = 'locked' | 'reported' | 'carried' | 'bonded' | 'parted';
 
@@ -508,7 +508,7 @@ export class Sidekick {
     this.mate.dismiss();
     g.people.setSidekick(this.who, false);
     const k = g.people.find(this.who);
-    if (k) addNote(k, g.sky.hoursAbs, `${gameTimeLabel(Math.floor(g.sky.hoursAbs / 24), g.sky.hoursAbs % 24)}: left the hero when the city turned against them`);
+    if (k) addNote(k, g.sky.hoursAbs, `${dayClockAt(g.sky.hoursAbs)}: left the hero when the city turned against them`);
     const left = `<b>${this.name}</b> has left you. They can't stand by a hero the city has turned against`;
     if (g.story) g.story.close(shardThread(this.name), 'They left you when the city turned against you', left, { kind: 'warn', ms: 8000 });
     else g.powerHud.toast(left, 'warn', 8000);
@@ -603,7 +603,7 @@ export class Sidekick {
     g.people.setSidekick(a.cit.id, true);
     this.mate.start(a.cit.id, name);
     const k = g.people.find(a.cit.id);
-    if (k) addNote(k, g.sky.hoursAbs, `${gameTimeLabel(Math.floor(g.sky.hoursAbs / 24), g.sky.hoursAbs % 24)}: took the shard from the hero and gained powers`);
+    if (k) addNote(k, g.sky.hoursAbs, `${dayClockAt(g.sky.hoursAbs)}: took the shard from the hero and gained powers`);
     this.persist();
   }
 

@@ -16,6 +16,7 @@ import { deriveSeed, hashToFloat, hash32 } from '../../core/rng';
 import type { District } from '../../plan/types';
 import { crimesPerMinute, SETTING_MAX, type CrimeSetting } from './CrimeIndex';
 import { GROUP_KINDS, type CrimeKind } from './Crime';
+import { hourOfDay, gameDay } from '../../core/clock';
 
 export const DIRECTOR = { tick: 4, cooldown: { off: 0, calm: 60, normal: 25, chaos: 6 } as Record<CrimeSetting, number>, minGap: 20 };
 
@@ -23,7 +24,7 @@ export interface CrimeRoll { slot: number; kind: CrimeKind; seed: number }
 
 /** Relative weights of the kinds in a district at an hour. */
 export function kindWeights(d: District, hour: number): Record<CrimeKind, number> {
-  const h = ((hour % 24) + 24) % 24;
+  const h = hourOfDay(hour);
   const night = h >= 21 || h < 5;
   const evening = h >= 18 && h < 21;
   const shopsOpen = h >= 8 && h < 22;
@@ -153,7 +154,7 @@ export class CrimeDirector {
       else if (--this.pending.tries <= 0) { this.stats.noSite++; this.pending = null; }
       return;
     }
-    const day = Math.floor(abs / 24), hour = abs - day * 24;
+    const day = gameDay(abs), hour = abs - day * 24;
     const roll = rollSlot(this.seed, day, hour, slot, cell.cell, cell.index, cell.district, this.setting, cell.ops ?? null);
     if (!roll) return;
     this.stats.rolls++;
