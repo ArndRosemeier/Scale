@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.364 — 2026-12-30
+
+- **Behind the scenes: the army forgets units that have left.** After every battle the game kept a few notes on each army vehicle and squad that had already driven off, for the rest of the session. They are now let go when the unit leaves. Nothing you can see changes.
+
 ## 0.363 — 2026-12-30
 
 - **Smoother frames in calm streets.** Once everyone nearby had been worked out, the game still looked up every house within half a kilometre each frame to see whether anybody new was due to set out. It now looks again only after you've moved 20 m or half a second has passed, and the police, hospital and fire station markers take one look-up instead of three. In a test the people's share of each frame roughly halved. Everyone keeps their routine.
