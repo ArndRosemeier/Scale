@@ -156,16 +156,36 @@ export class Population {
     return Math.hypot(ca[0] - cb[0], ca[1] - cb[1]);
   }
 
+  /**
+   * The cells' centres and districts in flat arrays (nearbyCell looks at 24 random cells for every
+   * errand of every citizen scanned: going through the cell objects was most of a day plan's cost).
+   */
+  private flat: { x: Float64Array; z: Float64Array; district: Uint32Array; id: Int32Array; bit: Map<string, number> } | null = null;
+
+  private flatCells() {
+    if (this.flat) return this.flat;
+    const C = this.macro.cells, n = C.length, bit = new Map<string, number>();
+    const f = { x: new Float64Array(n), z: new Float64Array(n), district: new Uint32Array(n), id: new Int32Array(n), bit };
+    C.forEach((c, i) => {
+      if (!bit.has(c.district)) bit.set(c.district, 2 ** bit.size);
+      f.x[i] = c.centroid[0]; f.z[i] = c.centroid[1]; f.district[i] = bit.get(c.district)!; f.id[i] = c.id;
+    });
+    return (this.flat = f);
+  }
+
   /** A nearby cell for errands (shops, food, parks) chosen deterministically. */
   private nearbyCell(from: number, r: Rng, want: string[]): number {
     const c0 = this.macro.cells[from];
     if (!c0) return from;
+    const F = this.flatCells(), n = this.macro.cells.length, x0 = c0.centroid[0], z0 = c0.centroid[1];
+    let mask = 0;
+    for (const w of want) mask |= F.bit.get(w) ?? 0;
     let best = from, bs = -Infinity;
     for (let k = 0; k < 24; k++) {
-      const c = this.macro.cells[(r.nextU32() % this.macro.cells.length)];
-      const d = Math.hypot(c.centroid[0] - c0.centroid[0], c.centroid[1] - c0.centroid[1]);
-      const s = (want.includes(c.district) ? 1 : 0) - d / 900 + r.float() * 0.3;
-      if (s > bs) { bs = s; best = c.id; }
+      const i = r.nextU32() % n;
+      const d = Math.hypot(F.x[i] - x0, F.z[i] - z0);
+      const s = ((F.district[i] & mask) !== 0 ? 1 : 0) - d / 900 + r.float() * 0.3;
+      if (s > bs) { bs = s; best = F.id[i]; }
     }
     return bs > -0.3 ? best : from;
   }
