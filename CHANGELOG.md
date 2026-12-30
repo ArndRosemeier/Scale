@@ -2,6 +2,10 @@
 
 Every push raises the version by 0.001. Newest first.
 
+## 0.358 — 2026-12-30
+
+- **Behind the scenes: the big creatures share one body builder.** The mech, the roc, the giant worm, the gargoyle and the other creatures build and pose their bodies with the same code now. They look and move exactly as before.
+
 ## 0.357 — 2026-12-30
 
 - **Behind the scenes: your hero's size is worked out in one place.** Nothing you can see changes; handcuffs, manhole climbs, rescues, weather and sounds all read the same size factor now.
