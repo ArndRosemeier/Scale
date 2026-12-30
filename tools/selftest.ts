@@ -5303,6 +5303,51 @@ section('threat aggro: one home', async () => {
   check(hand.length === 0, `threats: aggro and armour through threats/aggro.ts (${hand.join(', ') || 'none'})`);
 });
 
+// A threat knocking someone down, and a big monster hurting the hero, go through game/threats/monsterBlows.ts:
+// the six big monsters each had their own copies (no same-side rule; the tree forgot the size rule).
+section('monster blows: one home', async () => {
+  const { threatKnock, monsterKnockAround, monsterHitsHero } = await import('../src/game/threats/monsterBlows');
+  const { PlayerHealth } = await import('../src/game/PlayerHealth');
+  const knocked: string[] = [], booked: string[] = [];
+  const person = (id: string, y: number, inside = false) => ({ id, x: 0, y, z: 0, inside, state: 0 });
+  const crowd = [person('street', 0), person('sewer', -6), person('indoors', 0, true)];
+  const fakeG = (k: number) => {
+    const player = { k, height: 1.8 * k, radius: 0.4, flying: false, grounded: true, downT: 0, pos: { x: 3, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 } };
+    return {
+      underground: { sameSide: (_ax: number, ay: number, _az: number, _bx: number, by: number) => (ay < -2) === (by < -2) },
+      reactions: { knockDown: (a: { id: string }) => knocked.push(a.id) },
+      consequences: { record: (power: string, _t: string, _e: string, _x: number, _z: number, a: { id: string }) => booked.push(`${power}:${a.id}`) },
+      peds: { neighbours: () => crowd },
+      camRig: { addShake: () => {} },
+      player,
+      crime: { health: new PlayerHealth(player as never, false) },
+    };
+  };
+  const g = fakeG(1);
+  const m = { height: 40, hurt: 0, stats: { knocked: 0, playerHits: 0 } };
+  monsterKnockAround(g as never, m, 'strider', 0, 0, 0, 5, 6);
+  check(knocked.join() === 'street' && booked.join() === 'strider:street' && m.hurt === 1 && m.stats.knocked === 1,
+    `monsters: a street stomp floors the passer-by, not the sewer worker below or anyone indoors, and books it (${knocked.join()} / ${booked.join()})`);
+  check(!threatKnock(g as never, 'brood', crowd[0] as never, 0, 0, 3, -6), 'monsters: a blow down in the sewer does not reach the street');
+  // Damage as for a 1.8 m body: PlayerHealth divides by k³, the monster multiplies it back (the tree used to forget).
+  const lost = (k: number) => { const G = fakeG(k), H = G.crime.health, hp0 = H.hp; monsterHitsHero(G as never, { height: 40, hurt: 0, stats: { knocked: 0, playerHits: 0 } }, 30, 0, 0, 0, 0, { down: 1.2, shake: 0.3 }); return hp0 - H.hp; };
+  const a = lost(1), b = lost(1.5);
+  check(a > 0 && Math.abs(a - b) < 1e-6, `monsters: a monster towering over the hero hurts a bigger hero just as much (${a.toFixed(1)} vs ${b.toFixed(1)})`);
+  const hand: string[] = [];
+  const walkB = (dir: string): void => {
+    for (const f of readdirSync(dir)) {
+      const full = `${dir}/${f}`;
+      if (statSync(full).isDirectory()) { walkB(full); continue; }
+      if (!f.endsWith('.ts') || full.endsWith('threats/monsterBlows.ts')) continue;
+      const txt = readFileSync(full, 'utf8');
+      if (/consequences\.record\([^;]*'person', 'knockdown'[^;]*'threat'\)/.test(txt)) hand.push(`${full} (knock)`);
+      if (full.includes('game/threats/') && !full.endsWith('PlayerRampage.ts') && /\.k \*\* 3/.test(txt)) hand.push(`${full} (hero blow)`);
+    }
+  };
+  walkB('src');
+  check(hand.length === 0, `monsters: knocks and blows on the hero through threats/monsterBlows.ts (${hand.join(', ') || 'none'})`);
+});
+
 // "Can I see / hit that target" goes through game.sight.clear (Targeting.sees): the Tab list, the click pick and the
 // fire wave used their own world.raycast with other tolerances (no cars, no wall holes) and disagreed with the powers.
 section('target sight: one test', async () => {

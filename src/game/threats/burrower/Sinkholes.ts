@@ -27,6 +27,7 @@ import { PState } from '../../../sim/Pedestrians';
 import { VState } from '../../../sim/Traffic';
 import { DecalKind } from '../../powers/ElementFx';
 import { closestOnPoly, distPointPolyEdge, pointInPoly } from '../../../core/geom2';
+import { threatKnock } from '../monsterBlows';
 
 export const SINK = {
   /** Depth of a hole (m), the least worth opening, ground kept over a tunnel. */
@@ -304,9 +305,7 @@ export class Sinkholes {
         const d = Math.hypot(a.x - h.x, a.z - h.z);
         if (d > R + 2.5) continue;
         // On it: down they go; at the edge: thrown off their feet.
-        g.reactions.knockDown(a, h.x, h.z, d < R ? 3 : 5, 'threat');
-        g.consequences.record('burrower', 'person', 'knockdown', a.x, a.z, a, 'threat');
-        this.stats.people++;
+        if (threatKnock(g, 'burrower', a, h.x, h.z, d < R ? 3 : 5, y)) this.stats.people++;
       }
       g.props.crush(h.x, h.z, R + 0.5);
       // The foot of a building beside it undermined.

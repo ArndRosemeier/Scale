@@ -98,6 +98,7 @@ Its open items are consolidated here one PR at a time.
 | Did the hero earn the win against a big monster? | `heroEarned(aggro, share = 0.25)`: angriest with the hero, or a quarter of all its anger | Your own share or HP threshold (Strider and the last-resort strike used to disagree) |
 | Who brought a machine down? | `lastHitBy(lastBy, lastT, now, window = 6)` | `now - lastT < 6` written out |
 | Damage through a zone's armour and weak spot | `zoneDealt(amount, armour, weak, weakMul, weakArmour?)` | `amount * (1 - armour) * (weak ? …)` by hand (**guarded**) |
+| A threat knocks a person down; a big monster hurts or throws the hero | `game/threats/monsterBlows.ts`: `threatKnock` (ledger entry, nobody indoors, down already or across the street), `monsterKnock` / `monsterKnockAround` for the big six (shrink-scaled, counted as hurt), `monsterHitsHero` / `monsterHitsHeroNear` (damage as for a 1.8 m body, a giant hero only staggers) | `reactions.knockDown` + `consequences.record(…'knockdown'…'threat')` by hand, or a private `hurtPlayer` with its own size maths (**guarded**; the tree forgot the size rule, and no copy kept sewer people safe from street stomps) |
 
 ## Small helpers
 

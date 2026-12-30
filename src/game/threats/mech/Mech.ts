@@ -27,7 +27,6 @@ import type { Game } from '../../Game';
 import { Rng } from '../../../core/rng';
 import { clamp, angleDiff } from '../../../core/math';
 import { closestOnPoly } from '../../../core/geom2';
-import { PState, type PedAgent } from '../../../sim/Pedestrians';
 import { VState } from '../../../sim/Traffic';
 import { DKind } from '../../../future/Drones';
 import { dealtBy } from '../../../shared/status';
@@ -40,10 +39,14 @@ import { angriestInReach } from '../../response/forces/BattleModel';
 import type { AirProvider, AirTarget, StriderBlow } from '../Strider';
 import { routeAt, nearestS } from '../StriderRoute';
 import { bookAggro, decayAggro, heroEarned, topAggro, zoneDealt } from '../aggro';
+import { monsterKnockAround, monsterHitsHeroNear, type HeroBlowFeel } from '../monsterBlows';
 import { bodyMass, stepEnergy } from '../../GiantBody';
 import { planBurrowerRoute, type BurrowRoute } from '../burrower/burrowerRoute';
 import { MechRig, MECH, MECH_BONES } from './mechRig';
 import type { MechMesh } from './MechMesh';
+
+/** A blow on the hero: down 1.2 s when thrown, shake 0.3. */
+const MECH_BLOW: HeroBlowFeel = { down: 1.2, shake: 0.3 };
 
 export const MECH_T = {
   hp: 2600,
@@ -420,8 +423,8 @@ export class Mech implements ThreatEvent, ThreatActor {
       g.consequences.record('mech', 'car', 'wreck', v.x, v.z, v, 'threat');
       this.stats.wrecked++; this.stats.crushed++;
     }
-    this.knockAround(x, y, z, 5 * sc, 5);
-    this.hurtPlayerNear(x, y + 1, z, 3 * sc, 30, 10);
+    monsterKnockAround(this.g, this, 'mech', x, y, z, 5 * sc, 5, 4);
+    monsterHitsHeroNear(this.g, this, x, y + 1, z, 3 * sc, 30, 10, MECH_BLOW);
     this.onBlow?.('step', x, y, z, 4 * sc);
     void i;
   }
@@ -570,8 +573,8 @@ export class Mech implements ThreatEvent, ThreatActor {
       g.consequences.record('mech', 'car', 'wreck', v.x, v.z, v, 'threat');
       this.stats.wrecked++;
     }
-    this.knockAround(x, y, z, r, 7);
-    this.hurtPlayerNear(x, y, z, r, 35, 12);
+    monsterKnockAround(this.g, this, 'mech', x, y, z, r, 7, 4);
+    monsterHitsHeroNear(this.g, this, x, y, z, r, 35, 12, MECH_BLOW);
     this.onBlow?.('slam', x, y, z, r);
     const d = Math.hypot(g.player.pos.x - x, g.player.pos.z - z);
     if (d < 200) g.camRig.addShake(Math.min(0.3, 10 / Math.max(25, d)));
@@ -604,7 +607,7 @@ export class Mech implements ThreatEvent, ThreatActor {
       if (a) {
         this.stats.airHits++;
         if (this.actT > MECH_T.burstT * 0.8) { const l = Math.hypot(a.x - this.x, a.z - this.z) || 1; a.swat(((a.x - this.x) / l) * 600, -200, ((a.z - this.z) / l) * 600); }
-      } else this.hurtPlayerNear(T.x, T.y, T.z, 3, 9, 3);
+      } else monsterHitsHeroNear(this.g, this, T.x, T.y, T.z, 3, 9, 3, MECH_BLOW);
     }
     if (this.actT > 0.6 + MECH_T.burstT) {
       this.stats.bursts++;
@@ -628,8 +631,8 @@ export class Mech implements ThreatEvent, ThreatActor {
       this.stats.smashes++;
       const h = R.hammer(_w), y = g.world.groundHeight(h.x, h.z);
       this.stats.broken += g.interactions.steps.land(h.x, y, h.z, stepEnergy(bodyMass(MECH_T.height, 1.4), MECH_T.height) * 1.5 * dealtBy(this), MECH_T.height, { cause: 'threat', own: false, sound: 'mech_step', ref: 110, maxR: 400, foot: 4 });
-      this.knockAround(h.x, y, h.z, 9, 8);
-      this.hurtPlayerNear(h.x, y + 1, h.z, 6, 70, 22);
+      monsterKnockAround(this.g, this, 'mech', h.x, y, h.z, 9, 8, 4);
+      monsterHitsHeroNear(this.g, this, h.x, y + 1, h.z, 6, 70, 22, MECH_BLOW);
       this.onBlow?.('slam', h.x, y, h.z, 7);
       for (let i = 0; i < 8; i++) g.dust.burst(h.x + this.rng.range(-3, 3), y + 0.5, h.z + this.rng.range(-3, 3), 5, 2, 5, 1.6, 3, DUST, 0.2, 0.5);
     }
@@ -744,8 +747,8 @@ export class Mech implements ThreatEvent, ThreatActor {
     if (u >= 1 && this.mode === 'dying') {
       const y = g.world.groundHeight(R.x + f.x * 8, R.z + f.z * 8), hx = R.x + f.x * 10, hz = R.z + f.z * 10;
       this.stats.broken += g.interactions.steps.land(hx, y, hz, stepEnergy(bodyMass(MECH_T.height, 1.4), MECH_T.height) * 5, MECH_T.height, { cause: 'threat', own: false, sound: 'mech_step', ref: 140, maxR: 650, foot: 9 });
-      this.knockAround(hx, y, hz, 16, 8);
-      this.hurtPlayerNear(hx, y + 1, hz, 9, 60, 20);
+      monsterKnockAround(this.g, this, 'mech', hx, y, hz, 16, 8, 4);
+      monsterHitsHeroNear(this.g, this, hx, y + 1, hz, 9, 60, 20, MECH_BLOW);
       for (let i = 0; i < 14; i++) g.dust.burst(hx + this.rng.range(-12, 12), y + 1, hz + this.rng.range(-12, 12), 6, 2.5, 4, 2, 5, DUST, 0.1, 0.6);
       g.audio.play('army_bomb', hx, y, hz, 1, 0.9, 80, g.renderer.camera.position);
       this.onBlow?.('fall', hx, y, hz, 14);
@@ -784,35 +787,6 @@ export class Mech implements ThreatEvent, ThreatActor {
   private sparks(x: number, y: number, z: number, n: number): void {
     const fx = this.g.elements.fx;
     for (let i = 0; i < n; i++) fx.glow(x, y, z, this.rng.range(-8, 8), this.rng.range(0, 9), this.rng.range(-8, 8), 0.4 + this.rng.range(0, 0.4), 0.15, 0.05, SPARK, FLASH_END, 1, 0.6, -9);
-  }
-
-  private knockAround(x: number, y: number, z: number, r: number, power: number): void {
-    for (const a of this.g.peds.neighbours(x, z, r, [])) if (Math.abs(a.y - y) < 4) this.knock(a, x, z, power);
-  }
-
-  private knock(a: PedAgent, fx: number, fz: number, power: number): void {
-    if (a.inside || a.state === PState.Down) return;
-    this.g.reactions.knockDown(a, fx, fz, power * dealtBy(this), 'threat');
-    this.g.consequences.record('mech', 'person', 'knockdown', a.x, a.z, a, 'threat');
-    this.hurt++;
-    this.stats.knocked++;
-  }
-
-  private hurtPlayerNear(x: number, y: number, z: number, r: number, dmg: number, fling: number): void {
-    const g = this.g, p = g.player;
-    const d = Math.hypot(p.pos.x - x, p.pos.z - z);
-    if (d > r + p.radius || Math.abs(p.pos.y + p.height * 0.4 - y) > r + p.height) return;
-    const k3 = p.k ** 3, rel = Math.min(1, Math.pow(this.height / Math.max(1, p.height), 0.8));
-    const dealt = g.crime.health.damage(dmg * (1 - (d / (r + p.radius + 1)) * 0.5) * k3 * Math.max(0.15, rel) * dealtBy(this), 'monster', x, z, y);
-    this.stats.playerHits++;
-    if (dealt <= 0 && !g.crime.health.invulnerable) return;
-    const dx = p.pos.x - x, dz = p.pos.z - z, l = Math.hypot(dx, dz) || 1, f = fling * rel;
-    if (f > 2 && !p.flying) {
-      p.vel.x += (dx / l) * f; p.vel.z += (dz / l) * f; p.vel.y = Math.max(p.vel.y, f * 0.45);
-      p.grounded = false;
-      if (rel > 0.5) p.downT = Math.max(p.downT, 1.2);
-    }
-    g.camRig.addShake(0.3);
   }
 
   // ---------------------------------------------------------------- finding things
